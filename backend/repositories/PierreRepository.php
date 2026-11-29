@@ -1216,6 +1216,7 @@ class PierreRepository
                     dados_raw->'credit_card_data'->>'installmentNumber' AS parcela,
                     dados_raw->'credit_card_data'->>'totalInstallments' AS total_parcelas,
                     dados_raw->'credit_card_data'->>'billPostDate' AS lancada_em,
+                    LEFT(dados_raw->'credit_card_data'->>'purchaseDate', 10) AS compra,
                     COALESCE(dados_raw->>'_fonte', '') = 'pluggy' AS pluggy
              FROM pierre_transacoes
              WHERE user_id = :u AND pierre_conta_id = :pid AND data >= :min
@@ -1234,7 +1235,13 @@ class PierreRepository
         // Parcelas que ainda vão cair (ocupam o limite, mas não são desta fatura): por compra, o que falta
         // depois da última parcela já lançada. Só Pluggy, que manda cada parcela lançada como um item.
         $ultimaParcela = [];
+        $canceladas = $this->parcelasCanceladas();
         foreach ($tx->fetchAll() as $r) {
+            // Compra cancelada (marcada pelo usuário): a parcela de cancelamento e as seguintes não são cobradas.
+            if ($canceladas && !empty($r['parcela']) && (int)$r['total_parcelas'] > 1) {
+                $ch = self::chaveParcela($pierreContaId, $r['descricao'], (int)$r['total_parcelas'], $r['compra'] ?: $r['data']);
+                if (isset($canceladas[$ch]) && (int)$r['parcela'] >= $canceladas[$ch]) continue;
+            }
             $dCompra = $paraData($r['ts']) ?? new DateTimeImmutable($r['data'], $fuso);
             $parcelado = !empty($r['parcela']) && (int)$r['total_parcelas'] > 1;
             $ciclo = null;
@@ -2391,6 +2398,36 @@ class PierreRepository
                 PRIMARY KEY (user_id, chave)
             )"
         ));
+        schemaOnce($this->pdo, 'pierre_parcelas_v2', function () {
+            // cancelada_desde: compra cancelada; essa parcela e as seguintes não são cobradas.
+            $this->pdo->exec('ALTER TABLE pierre_parcelas_responsavel ADD COLUMN IF NOT EXISTS cancelada_desde INT');
+            $this->pdo->exec('ALTER TABLE pierre_parcelas_responsavel ALTER COLUMN responsavel DROP NOT NULL');
+            $this->pdo->exec(
+                "CREATE TABLE IF NOT EXISTS pierre_parcelas_recebidas (
+                    user_id UUID NOT NULL,
+                    chave   VARCHAR(64) NOT NULL,
+                    parcela INT NOT NULL,
+                    recebido_em TIMESTAMPTZ DEFAULT NOW(),
+                    PRIMARY KEY (user_id, chave, parcela)
+                )"
+            );
+        });
+    }
+
+    /** Identifica a compra parcelada: cartão + estabelecimento + nº de parcelas + data da compra. */
+    private static function chaveParcela(string $contaId, string $descricao, int $total, string $compra): string
+    {
+        $desc = trim((string)preg_replace(['/\s*\d+\s*\/\s*\d+\s*$/', '/\s+/'], ['', ' '], $descricao));
+        return md5($contaId . '|' . mb_strtolower($desc) . '|' . $total . '|' . $compra);
+    }
+
+    /** chave => parcela a partir da qual a compra foi cancelada. */
+    private function parcelasCanceladas(): array
+    {
+        $this->ensureParcelasResponsavelTable();
+        $s = $this->pdo->prepare('SELECT chave, cancelada_desde FROM pierre_parcelas_responsavel WHERE user_id = :u AND cancelada_desde IS NOT NULL');
+        $s->execute([':u' => $this->userId]);
+        return array_map('intval', array_column($s->fetchAll(), 'cancelada_desde', 'chave'));
     }
 
     /**
@@ -2421,7 +2458,7 @@ class PierreRepository
         foreach ($stmt->fetchAll() as $r) {
             $desc = trim((string)preg_replace(['/\s*\d+\s*\/\s*\d+\s*$/', '/\s+/'], ['', ' '], $r['descricao']));
             $compra = $r['compra'] ?: $r['data'];
-            $chave = md5($r['pierre_conta_id'] . '|' . mb_strtolower($desc) . '|' . $r['total'] . '|' . $compra);
+            $chave = self::chaveParcela($r['pierre_conta_id'], $r['descricao'], (int)$r['total'], $compra);
             $g = &$grupos[$chave];
             $g ??= ['chave' => $chave, 'descricao' => $desc, 'cartao' => trim(($r['banco'] ?? '') . ' ' . ($r['cartao'] ?? '')),
                     'categoria' => $r['categoria'], 'compra' => $compra, 'total_parcelas' => (int)$r['total'],
@@ -2442,13 +2479,20 @@ class PierreRepository
         $resp = $this->pdo->prepare('SELECT chave, responsavel FROM pierre_parcelas_responsavel WHERE user_id = :u');
         $resp->execute([':u' => $this->userId]);
         $quem = array_column($resp->fetchAll(), 'responsavel', 'chave');
+        $canceladas = $this->parcelasCanceladas();
+        $rec = $this->pdo->prepare('SELECT chave, parcela FROM pierre_parcelas_recebidas WHERE user_id = :u');
+        $rec->execute([':u' => $this->userId]);
+        $recebidas = [];
+        foreach ($rec->fetchAll() as $x) $recebidas[$x['chave']][] = (int)$x['parcela'];
 
         $out = [];
         foreach ($grupos as $g) {
             if ($g['pagas'] === 0 || $g['soma'] <= 0.01) continue;        // só projeção, ou estorno
-            $faltam = max(0, $g['total_parcelas'] - $g['pagas']);
+            $cancelada = $canceladas[$g['chave']] ?? null;
+            if ($cancelada !== null) $g['pagas'] = min($g['pagas'], $cancelada - 1);   // cobradas antes do cancelamento
+            $faltam = $cancelada !== null ? 0 : max(0, $g['total_parcelas'] - $g['pagas']);
             $restante = 0.0;
-            for ($n = $g['pagas'] + 1; $n <= $g['total_parcelas']; $n++) $restante += $g['projetadas'][$n] ?? $g['valor_parcela'];
+            for ($n = $g['pagas'] + 1; $cancelada === null && $n <= $g['total_parcelas']; $n++) $restante += $g['projetadas'][$n] ?? $g['valor_parcela'];
             $fim = (new DateTimeImmutable($g['ultima_em']))->modify("first day of +$faltam month");
             $out[] = [
                 'chave' => $g['chave'], 'descricao' => $g['descricao'], 'cartao' => $g['cartao'],
@@ -2459,7 +2503,9 @@ class PierreRepository
                 'restante' => round($restante, 2), 'parcelas_restantes' => $faltam,
                 'termina_em' => $fim->format('Y-m'),
                 'ativa' => $faltam > 0,
+                'cancelada_desde' => $cancelada,
                 'responsavel' => $quem[$g['chave']] ?? null,
+                'recebidas' => array_values(array_filter($recebidas[$g['chave']] ?? [], static fn($n) => $n <= $g['pagas'])),
             ];
         }
         usort($out, static fn($a, $b) => [$b['ativa'], $b['compra']] <=> [$a['ativa'], $a['compra']]);
@@ -2471,14 +2517,37 @@ class PierreRepository
     {
         $this->ensureParcelasResponsavelTable();
         $responsavel = trim((string)$responsavel);
-        if ($responsavel === '') {
-            $this->pdo->prepare('DELETE FROM pierre_parcelas_responsavel WHERE user_id = :u AND chave = :c')
-                ->execute([':u' => $this->userId, ':c' => $chave]);
-            return;
-        }
         $this->pdo->prepare(
             'INSERT INTO pierre_parcelas_responsavel (user_id, chave, responsavel) VALUES (:u, :c, :r)
              ON CONFLICT (user_id, chave) DO UPDATE SET responsavel = EXCLUDED.responsavel, atualizado_em = NOW()'
-        )->execute([':u' => $this->userId, ':c' => $chave, ':r' => mb_substr($responsavel, 0, 80)]);
+        )->execute([':u' => $this->userId, ':c' => $chave, ':r' => $responsavel === '' ? null : mb_substr($responsavel, 0, 80)]);
+        $this->limparMarcaParcela($chave);
+    }
+
+    /** Marca a compra como cancelada a partir da parcela $desde (null desfaz). */
+    public function cancelarParcelamento(string $chave, ?int $desde): void
+    {
+        $this->ensureParcelasResponsavelTable();
+        $this->pdo->prepare(
+            'INSERT INTO pierre_parcelas_responsavel (user_id, chave, cancelada_desde) VALUES (:u, :c, :d)
+             ON CONFLICT (user_id, chave) DO UPDATE SET cancelada_desde = EXCLUDED.cancelada_desde, atualizado_em = NOW()'
+        )->execute([':u' => $this->userId, ':c' => $chave, ':d' => $desde !== null && $desde > 0 ? $desde : null]);
+        $this->limparMarcaParcela($chave);
+    }
+
+    /** Marca (ou desmarca) que a pessoa já pagou a parcela $parcela dessa compra. */
+    public function marcarParcelaRecebida(string $chave, int $parcela, bool $recebida): void
+    {
+        $this->ensureParcelasResponsavelTable();
+        $sql = $recebida
+            ? 'INSERT INTO pierre_parcelas_recebidas (user_id, chave, parcela) VALUES (:u, :c, :p) ON CONFLICT DO NOTHING'
+            : 'DELETE FROM pierre_parcelas_recebidas WHERE user_id = :u AND chave = :c AND parcela = :p';
+        $this->pdo->prepare($sql)->execute([':u' => $this->userId, ':c' => $chave, ':p' => $parcela]);
+    }
+
+    private function limparMarcaParcela(string $chave): void
+    {
+        $this->pdo->prepare('DELETE FROM pierre_parcelas_responsavel WHERE user_id = :u AND chave = :c AND responsavel IS NULL AND cancelada_desde IS NULL')
+            ->execute([':u' => $this->userId, ':c' => $chave]);
     }
 }

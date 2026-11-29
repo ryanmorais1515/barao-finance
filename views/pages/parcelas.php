@@ -29,6 +29,11 @@
     .pc-quem { display: flex; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-muted); }
     .pc-quem input { flex: 1; min-width: 0; border: 1.5px solid var(--border); border-radius: 8px; padding: .4rem .6rem; font-size: .85rem; background: var(--bg-card); color: var(--text-heading); }
     .pc-quem .ok { color: var(--success); font-size: .75rem; min-width: 3.5em; }
+    .pc-rec { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .75rem; color: var(--text-muted); }
+    .pc-rec button { border: 1.5px solid var(--border); background: var(--bg-card); color: var(--text-heading); border-radius: 6px; padding: .2rem .5rem; font-size: .75rem; cursor: pointer; }
+    .pc-rec button[aria-pressed="true"] { background: var(--success); border-color: var(--success); color: #fff; }
+    .pc-acoes { display: flex; justify-content: flex-end; }
+    .pc-link { background: none; border: 0; color: var(--text-muted); font-size: .75rem; text-decoration: underline; cursor: pointer; padding: 0; }
     .pc-vazio { padding: 2.5rem 1rem; text-align: center; color: var(--text-muted); font-size: .9rem; }
   </style>
 </head>
@@ -92,6 +97,12 @@
         c.append(el('small', null, quem === EU ? 'Minhas parcelas' : 'A cobrar de ' + quem),
                  el('b', null, brl(mes) + '/mês'),
                  el('span', null, `${dela.length} compra(s) · faltam ${brl(resta)}`));
+        if (quem !== EU) {
+          // Parcelas já cobradas no cartão que a pessoa ainda não pagou (de todas as compras dela, inclusive quitadas).
+          const aberto = parcelas.filter((p) => dono(p) === quem)
+            .reduce((s, p) => s + (p.parcela_atual - p.recebidas.length) * p.valor_parcela, 0);
+          c.appendChild(el('span', null, aberto > 0.005 ? ` · em aberto ${brl(aberto)}` : ' · tudo recebido'));
+        }
         resumo.appendChild(c);
       });
 
@@ -143,7 +154,8 @@
       const info = el('div', 'pc-info');
       const compra = new Date(p.compra + 'T12:00:00').toLocaleDateString('pt-BR');
       info.append(el('span', null, `Compra ${compra} · total ${brl(p.valor_total)}`),
-                  el('span', null, p.ativa ? `faltam ${brl(p.restante)} · até ${mesAno(p.termina_em)}` : 'quitada'));
+                  el('span', null, p.cancelada_desde ? `cancelada na parcela ${p.cancelada_desde}`
+                    : p.ativa ? `faltam ${brl(p.restante)} · até ${mesAno(p.termina_em)}` : 'quitada'));
 
       const quem = el('label', 'pc-quem');
       const inp = document.createElement('input');
@@ -174,7 +186,54 @@
       quem.append(el('span', null, 'De quem:'), inp, ok);
 
       c.append(top, barra, info, quem);
+
+      // De outra pessoa: cada parcela já cobrada no cartão pode ser marcada como recebida.
+      if (p.responsavel && p.parcela_atual > 0) {
+        const rec = el('div', 'pc-rec');
+        rec.appendChild(el('span', null, 'Recebido:'));
+        for (let n = 1; n <= p.parcela_atual; n++) {
+          const feito = p.recebidas.includes(n);
+          const b = el('button', null, `${n}/${p.total_parcelas}` + (feito ? ' ✓' : ''));
+          b.type = 'button';
+          b.setAttribute('aria-pressed', feito);
+          b.setAttribute('aria-label', `Parcela ${n} de ${p.total_parcelas}: ${feito ? 'recebida' : 'não recebida'}`);
+          b.onclick = () => enviar({ acao: 'recebida', chave: p.chave, parcela: n, recebida: !feito }, () => {
+            p.recebidas = feito ? p.recebidas.filter((x) => x !== n) : [...p.recebidas, n];
+          });
+          rec.appendChild(b);
+        }
+        c.appendChild(rec);
+      }
+
+      const acoes = el('div', 'pc-acoes');
+      const lk = el('button', 'pc-link', p.cancelada_desde ? 'Desfazer cancelamento' : 'Compra cancelada?');
+      lk.type = 'button';
+      lk.onclick = () => {
+        if (p.cancelada_desde) return enviar({ acao: 'cancelar', chave: p.chave, desde: null }, null, true);
+        const r = prompt(`A partir de qual parcela o banco não cobra mais? (1 a ${p.total_parcelas})\nEssa e as seguintes saem da fatura.`, p.parcela_atual);
+        const desde = parseInt(r, 10);
+        if (!desde || desde < 1 || desde > p.total_parcelas) return;
+        enviar({ acao: 'cancelar', chave: p.chave, desde }, null, true);
+      };
+      acoes.appendChild(lk);
+      c.appendChild(acoes);
       return c;
+    }
+
+    // Grava e redesenha; recarregar = os números (parcela atual, quanto falta) mudam no servidor.
+    async function enviar(corpo, aplicar, recarregar) {
+      try {
+        const res = await fetch(_apiBase() + '/pierre/parcelas.php', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        if (recarregar) return carregar();
+        if (aplicar) aplicar();
+        render();
+      } catch (e) {
+        alert('Não foi possível salvar. Tente de novo.');
+      }
     }
 
     carregar();
