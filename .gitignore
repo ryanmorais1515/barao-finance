@@ -7,6 +7,7 @@ backend/config/assistente.php
 backend/config/whatsapp.php
 backend/config/jarvis.php
 backend/config/alfred.php
+backend/config/pluggy.php
 
 # ── Dependências (futuro) ──
 /vendor/

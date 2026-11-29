@@ -1,0 +1,295 @@
+<?php
+/**
+ * SERVICE — PluggyClient
+ *
+ * Lê as contas do próprio usuário pelo Meu Pluggy (gratuito, uso pessoal) e devolve os dados
+ * no MESMO formato que a Pierre entregava, para o resto do sistema (repositório, telas) não mudar.
+ *
+ * Config em backend/config/pluggy.php (fora do git):
+ *   PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET e PLUGGY_ITEMS = ['<itemId>' => '<nome do banco>', ...].
+ *   O itemId de cada banco aparece no dashboard da Pluggy depois de conectar o Meu Pluggy na aplicação.
+ *
+ * O Meu Pluggy atualiza os bancos sozinho a cada 24 h; a conexão vista pela aplicação não aceita
+ * atualização manual, então não há equivalente ao "manual-update" da Pierre.
+ */
+
+class PluggyClient
+{
+    private const BASE = 'https://api.pluggy.ai';
+
+    private ?string $apiKey = null;
+    /** @var array<string,string> itemId => nome do banco */
+    private array $itens;
+    private ?array $contasCache = null;
+
+    public static function configurado(): bool
+    {
+        $arq = __DIR__ . '/../config/pluggy.php';
+        if (!is_file($arq)) return false;
+        require_once $arq;
+        return defined('PLUGGY_CLIENT_ID') && PLUGGY_CLIENT_ID !== ''
+            && defined('PLUGGY_ITEMS') && !empty(PLUGGY_ITEMS);
+    }
+
+    public function __construct()
+    {
+        $this->itens = PLUGGY_ITEMS;
+    }
+
+    /* ── Equivalentes dos endpoints da Pierre ─────────────────────────── */
+
+    /**
+     * Atende os mesmos pedidos que PierreService::getMany: chave => [endpoint, params].
+     * Contas vêm primeiro (faturas e transações dependem delas); o resto sai em paralelo.
+     */
+    public function getMany(array $pedidos): array
+    {
+        $out = [];
+        try {
+            $contas = $this->contas();
+        } catch (\Throwable $e) {
+            $erro = ['success' => false, 'message' => 'Pluggy: ' . $e->getMessage()];
+            return array_map(static fn() => $erro, $pedidos);
+        }
+
+        foreach ($pedidos as $chave => [$endpoint]) {
+            $params = $pedidos[$chave][1] ?? [];
+            try {
+                $out[$chave] = match ($endpoint) {
+                    'get-accounts'     => ['success' => true, 'data' => $contas],
+                    'get-bills'        => ['success' => true, 'data' => $this->faturas($contas)],
+                    'get-transactions' => ['success' => true, 'data' => $this->transacoes($contas, $params['startDate'] ?? null, $params['endDate'] ?? null)],
+                    default            => ['success' => false, 'message' => "Pluggy: '$endpoint' não disponível."],
+                };
+            } catch (\Throwable $e) {
+                $out[$chave] = ['success' => false, 'message' => 'Pluggy: ' . $e->getMessage()];
+            }
+        }
+        return $out;
+    }
+
+    /** Contas de todos os bancos, no formato da Pierre (get-accounts). */
+    public function contas(): array
+    {
+        if ($this->contasCache !== null) return $this->contasCache;
+
+        $ids = array_keys($this->itens);
+        $reqs = [];
+        foreach ($ids as $id) {
+            $reqs["item:$id"] = '/items/' . rawurlencode($id);
+            $reqs["contas:$id"] = '/accounts?itemId=' . rawurlencode($id);
+        }
+        $r = $this->paralelo($reqs);
+
+        $contas = [];
+        foreach ($ids as $id) {
+            $item = $r["item:$id"];
+            $banco = $this->itens[$id] ?: ($item['connector']['name'] ?? null);
+            foreach ($r["contas:$id"]['results'] ?? [] as $a) {
+                $contas[] = [
+                    'id'                => $a['id'],
+                    'name'              => $a['name'] ?? null,
+                    'marketingName'     => $a['marketingName'] ?? null,
+                    'type'              => $a['type'] ?? null,
+                    'subtype'           => $a['subtype'] ?? null,
+                    'number'            => $a['number'] ?? null,
+                    'balance'           => $a['balance'] ?? 0,
+                    'currencyCode'      => $a['currencyCode'] ?? 'BRL',
+                    'itemId'            => $id,
+                    'connectorName'     => $banco,
+                    'connectorImageUrl' => $item['connector']['imageUrl'] ?? null,
+                    'itemLastUpdatedAt' => $item['lastUpdatedAt'] ?? null,
+                    'itemStatus'        => $item['status'] ?? null,
+                    'itemIsActive'      => ($item['status'] ?? '') !== 'LOGIN_ERROR',
+                    'creditData'        => $a['creditData'] ?? null,
+                    'bankData'          => $a['bankData'] ?? null,
+                    '_fonte'            => 'pluggy',
+                ];
+            }
+        }
+        return $this->contasCache = $contas;
+    }
+
+    /** Faturas dos cartões (get-bills): mesmos campos, com o accountId que a Pierre incluía. */
+    public function faturas(array $contas): array
+    {
+        $reqs = [];
+        foreach ($contas as $c) {
+            if (($c['type'] ?? '') === 'CREDIT') $reqs[$c['id']] = '/bills?accountId=' . rawurlencode($c['id']);
+        }
+        $out = [];
+        foreach ($this->paralelo($reqs) as $contaId => $res) {
+            foreach ($res['results'] ?? [] as $b) {
+                $b['accountId'] = $contaId;
+                $out[] = $b;
+            }
+        }
+        return $out;
+    }
+
+    /** Transações (get-transactions) de todas as contas no período, no formato da Pierre. */
+    public function transacoes(array $contas, ?string $inicio, ?string $fim): array
+    {
+        $porConta = [];
+        foreach ($contas as $c) $porConta[$c['id']] = $c;
+
+        $base = [];
+        foreach ($porConta as $id => $_) {
+            $q = ['accountId' => $id];
+            if ($inicio) $q['dateFrom'] = $inicio;
+            if ($fim)    $q['dateTo'] = $fim;
+            $base[$id] = '/v2/transactions?' . http_build_query($q);
+        }
+
+        $brutas = [];
+        $pendentes = $base;
+        for ($pagina = 0; $pendentes && $pagina < 50; $pagina++) {
+            $proximas = [];
+            foreach ($this->paralelo($pendentes) as $id => $res) {
+                foreach ($res['results'] ?? [] as $t) $brutas[] = $t;
+                // 'next' (já com os filtros) vai anexado ao caminho do endpoint; null no fim.
+                $next = (string)($res['next'] ?? '');
+                if ($next !== '') {
+                    $next = preg_replace('#^https?://[^/]+#', '', $next);
+                    $proximas[$id] = $next[0] === '/' ? $next : '/v2/transactions' . ($next[0] === '?' ? '' : '?') . $next;
+                }
+            }
+            $pendentes = $proximas;
+        }
+
+        $categorias = $this->categorias();
+        return array_map(function (array $t) use ($porConta, $categorias) {
+            $c = $porConta[$t['accountId']] ?? [];
+            $cc = $t['creditCardMetadata'] ?? null;
+            $cat = $categorias[$t['categoryId'] ?? ''] ?? ($t['category'] ?? null);
+            return [
+                'id'                   => $t['id'],
+                'account_id'           => $t['accountId'],
+                'description'          => $t['description'] ?? 'Sem descrição',
+                'original_description' => $t['descriptionRaw'] ?? null,
+                'amount'               => (float)($t['amount'] ?? 0),
+                'amount_in_account_currency' => $t['amountInAccountCurrency'] ?? null,
+                'currency_code'        => $t['currencyCode'] ?? 'BRL',
+                'date'                 => $t['date'] ?? null,
+                'installment_due_date' => $t['date'] ?? null,
+                'type'                 => $t['type'] ?? null,
+                'status'               => $t['status'] ?? null,
+                'category'             => $cat,
+                'original_category'    => $cat,
+                'operation_type'       => $t['operationType'] ?? null,
+                'operationType'        => $t['operationType'] ?? null,
+                'payment_data'         => $t['paymentData'] ?? null,
+                'merchant'             => $t['merchant'] ?? null,
+                'provider_id'          => $t['providerId'] ?? ($t['providerCode'] ?? null),
+                'account_name'         => $c['connectorName'] ?? null,
+                'account_type'         => $c['type'] ?? null,
+                'account_subtype'      => $c['subtype'] ?? null,
+                'account_item_id'      => $c['itemId'] ?? null,
+                'connector_name'       => $c['connectorName'] ?? null,
+                'connector_image_url'  => $c['connectorImageUrl'] ?? null,
+                'credit_card_data'     => $cc ? [
+                    'billId'            => $cc['billId'] ?? null,
+                    'payeeMCC'          => $cc['payeeMCC'] ?? null,
+                    'totalAmount'       => $cc['totalAmount'] ?? null,
+                    'purchaseDate'      => $cc['purchaseDate'] ?? null,
+                    'installmentNumber' => $cc['installmentNumber'] ?? null,
+                    'totalInstallments' => $cc['totalInstallments'] ?? null,
+                    'cardNumber'        => $cc['cardNumber'] ?? null,
+                ] : null,
+                '_fonte'               => 'pluggy',
+            ];
+        }, $brutas);
+    }
+
+    /** categoryId => nome em português (o que a Pierre gravava). Guardado por 1 dia. */
+    private function categorias(): array
+    {
+        $arq = sys_get_temp_dir() . '/pluggy_categorias.json';
+        if (is_file($arq) && filemtime($arq) > time() - 86400) {
+            $c = json_decode((string)file_get_contents($arq), true);
+            if (is_array($c)) return $c;
+        }
+        $mapa = [];
+        try {
+            foreach ($this->paralelo(['c' => '/categories'])['c']['results'] ?? [] as $c) {
+                $mapa[$c['id']] = $c['descriptionTranslated'] ?? $c['description'];
+            }
+            if ($mapa) @file_put_contents($arq, json_encode($mapa, JSON_UNESCAPED_UNICODE), LOCK_EX);
+        } catch (\Throwable $e) {
+            // sem mapa: usa o texto que vier na transação
+        }
+        return $mapa;
+    }
+
+    /* ── HTTP ─────────────────────────────────────────────────────────── */
+
+    /** API key vale 2 h; guardada em arquivo por 1h50 para não pedir uma por requisição. */
+    private function chave(bool $renovar = false): string
+    {
+        if ($this->apiKey && !$renovar) return $this->apiKey;
+        $arq = sys_get_temp_dir() . '/pluggy_key_' . md5(PLUGGY_CLIENT_ID) . '.txt';
+        if (!$renovar && is_file($arq) && filemtime($arq) > time() - 6600) {
+            return $this->apiKey = trim((string)file_get_contents($arq));
+        }
+        $ch = curl_init(self::BASE . '/auth');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 20,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
+            CURLOPT_POSTFIELDS => json_encode(['clientId' => PLUGGY_CLIENT_ID, 'clientSecret' => PLUGGY_CLIENT_SECRET]),
+        ]);
+        $res = json_decode((string)curl_exec($ch), true);
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($http !== 200 || empty($res['apiKey'])) {
+            throw new RuntimeException('autenticação recusada (' . ($res['codeDescription'] ?? $res['message'] ?? "HTTP $http") . ').');
+        }
+        @file_put_contents($arq, $res['apiKey'], LOCK_EX);
+        @chmod($arq, 0600);
+        return $this->apiKey = $res['apiKey'];
+    }
+
+    /**
+     * GETs em paralelo: chave => caminho. Devolve chave => JSON decodificado.
+     * Chave expirada (401) renova uma vez e repete.
+     */
+    private function paralelo(array $caminhos, bool $renovado = false): array
+    {
+        if (!$caminhos) return [];
+        $multi = curl_multi_init();
+        $hs = [];
+        foreach ($caminhos as $k => $p) {
+            $ch = curl_init(self::BASE . $p);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_HTTPHEADER => ['X-API-KEY: ' . $this->chave(), 'Accept: application/json'],
+            ]);
+            curl_multi_add_handle($multi, $ch);
+            $hs[$k] = $ch;
+        }
+        do {
+            $st = curl_multi_exec($multi, $ativos);
+            if ($ativos) curl_multi_select($multi, 1.0);
+        } while ($ativos && $st === CURLM_OK);
+
+        $out = [];
+        $expirou = false;
+        foreach ($hs as $k => $ch) {
+            $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $json = json_decode((string)curl_multi_getcontent($ch), true);
+            $erro = curl_error($ch);
+            curl_multi_remove_handle($multi, $ch);
+            if ($http === 401) { $expirou = true; continue; }
+            if ($http !== 200) {
+                throw new RuntimeException("$caminhos[$k] → " . ($json['message'] ?? ($erro ?: "HTTP $http")));
+            }
+            $out[$k] = $json;
+        }
+        curl_multi_close($multi);
+
+        if ($expirou) {
+            if ($renovado) throw new RuntimeException('chave da API recusada.');
+            $this->chave(true);
+            return $this->paralelo($caminhos, true);
+        }
+        return $out;
+    }
+}

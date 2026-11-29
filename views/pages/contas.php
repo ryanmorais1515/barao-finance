@@ -179,7 +179,7 @@
               <div class="conta-saldo-label">Saldo disponível</div>
               <div class="conta-saldo-valor">${saldo}</div>
               ${quando ? `<div class="conta-atualizado${parada ? ' parada' : ''}">${parada
-                ? `Saldo de ${quando}: a conexão deste banco parou na Pierre. Reconecte-o no app da Pierre.`
+                ? `Saldo de ${quando}: a conexão deste banco parou. Reconecte-o no Meu Pluggy (meu.pluggy.ai).`
                 : `Atualizado em ${quando}`}</div>` : ''}
             </div>
           `;

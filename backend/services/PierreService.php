@@ -2,23 +2,26 @@
 /**
  * SERVICE — PierreService
  *
- * Cliente HTTP para a API Pierre Finance.
- * Toda comunicação com o Pierre Finance passa por aqui.
- * Nunca expõe a API key ao frontend.
+ * Fonte dos dados bancários. Com backend/config/pluggy.php configurado, os dados vêm do
+ * Meu Pluggy (PluggyClient, no mesmo formato); senão, da API Pierre Finance.
+ * Nunca expõe chaves ao frontend.
  */
 
-require_once __DIR__ . '/../config/pierre.php';
+if (is_file(__DIR__ . '/../config/pierre.php')) require_once __DIR__ . '/../config/pierre.php';
 require_once __DIR__ . '/../repositories/PierreRepository.php';
+require_once __DIR__ . '/PluggyClient.php';
 
 class PierreService
 {
     private string $apiKey;
     private string $baseUrl;
+    private ?PluggyClient $pluggy;
 
     public function __construct()
     {
-        $this->apiKey  = PIERRE_API_KEY;
-        $this->baseUrl = PIERRE_BASE_URL;
+        $this->apiKey  = defined('PIERRE_API_KEY') ? PIERRE_API_KEY : '';
+        $this->baseUrl = defined('PIERRE_BASE_URL') ? PIERRE_BASE_URL : '';
+        $this->pluggy  = PluggyClient::configurado() ? new PluggyClient() : null;
     }
 
     /* ────────────────────────────────────────────
@@ -63,6 +66,8 @@ class PierreService
     ──────────────────────────────────────────── */
     public function sincronizar(): array
     {
+        // A conexão do Meu Pluggy não aceita atualização manual: o Meu Pluggy atualiza os bancos a cada 24 h.
+        if ($this->pluggy) return ['success' => true, 'message' => 'O Meu Pluggy atualiza os bancos a cada 24 h.'];
         return $this->post('manual-update');
     }
 
@@ -108,6 +113,7 @@ class PierreService
                     break;
                 }
             }
+            if ($this->pluggy) $repo->adotarContas($contas);
             $totalContas = $repo->upsertContas($contas);
         } else {
             $erros[] = 'Contas: ' . ($resContas['message'] ?? 'erro desconhecido');
@@ -178,6 +184,7 @@ class PierreService
 
         $totalContas = 0;
         if ($r['contas']['success'] ?? false) {
+            if ($this->pluggy) $repo->adotarContas($r['contas']['data'] ?? []);
             $totalContas = $repo->upsertContas($r['contas']['data'] ?? []);
         } else {
             $erros[] = 'Contas: ' . ($r['contas']['message'] ?? 'erro desconhecido');
@@ -223,6 +230,8 @@ class PierreService
     ════════════════════════════════════════════ */
     private function get(string $endpoint, array $params = []): array
     {
+        if ($this->pluggy) return $this->pluggy->getMany(['r' => [$endpoint, $params]])['r'];
+
         $url = rtrim($this->baseUrl, '/') . '/' . ltrim($endpoint, '/');
 
         if (!empty($params)) {
@@ -308,6 +317,8 @@ class PierreService
      */
     private function getMany(array $pedidos): array
     {
+        if ($this->pluggy) return $this->pluggy->getMany($pedidos);
+
         $multi = curl_multi_init();
         $handles = [];
         foreach ($pedidos as $chave => $pedido) {

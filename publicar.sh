@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REMOTO=baraofinance
-EXTRA='^backend/config/(assistente|database|icloud|pierre|registro|whatsapp|jarvis|alfred)\.php$|^database/|^\.env|^\.githooks/'
+EXTRA='^backend/config/(assistente|database|icloud|pierre|registro|whatsapp|jarvis|alfred|pluggy)\.php$|^database/|^\.env|^\.githooks/'
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "Há alterações sem commit. Faça o commit antes de publicar."; exit 1

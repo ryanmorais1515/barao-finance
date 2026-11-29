@@ -237,6 +237,58 @@ class PierreRepository
         }, $rows);
     }
 
+    /**
+     * Troca de fonte (Pierre -> Meu Pluggy): as contas chegam com IDs novos. Cada conta nova assume a
+     * conta antiga equivalente (mesmo tipo, subtipo e nome; banco quando houver), trocando o ID em todas as
+     * tabelas. Assim histórico, faturas, investimentos e o que foi configurado continuam ligados a ela.
+     * Só adota quando há exatamente uma candidata; o resto entra como conta nova.
+     */
+    public function adotarContas(array $contas): int
+    {
+        $idsNovos = array_map(static fn($c) => (string)($c['id'] ?? ''), $contas);
+        $existentes = $this->idsContas();
+        $antigas = $this->pdo->prepare(
+            "SELECT pierre_id, banco, nome FROM pierre_contas
+             WHERE user_id = :u AND tipo = :t AND COALESCE(subtipo, '') = :s
+               AND COALESCE(dados_raw->>'_fonte', '') <> 'pluggy'"
+        );
+        $adotadas = 0;
+        foreach ($contas as $c) {
+            $novo = (string)($c['id'] ?? '');
+            if ($novo === '' || in_array($novo, $existentes, true)) continue;
+
+            $antigas->execute([':u' => $this->userId, ':t' => (string)($c['type'] ?? ''), ':s' => (string)($c['subtype'] ?? '')]);
+            $nome = trim((string)($c['name'] ?? ''));
+            $banco = mb_strtolower(trim((string)($c['connectorName'] ?? '')));
+            $cands = array_filter($antigas->fetchAll(), function ($a) use ($nome, $banco, $idsNovos) {
+                if (in_array($a['pierre_id'], $idsNovos, true)) return false;
+                if (trim((string)$a['nome']) !== $nome) return false;
+                return $banco === '' || $a['banco'] === null || mb_strtolower(trim($a['banco'])) === $banco;
+            });
+            if (count($cands) !== 1) continue;
+            $antigo = reset($cands)['pierre_id'];
+
+            $this->pdo->beginTransaction();
+            try {
+                foreach ([
+                    'UPDATE pierre_contas SET pierre_id = :n WHERE user_id = :u AND pierre_id = :a',
+                    'UPDATE pierre_transacoes SET pierre_conta_id = :n WHERE user_id = :u AND pierre_conta_id = :a',
+                    'UPDATE pierre_faturas SET conta_pierre_id = :n WHERE user_id = :u AND conta_pierre_id = :a',
+                    'UPDATE investimentos_manuais SET pierre_conta_id = :n WHERE user_id = :u AND pierre_conta_id = :a',
+                ] as $sql) {
+                    $this->pdo->prepare($sql)->execute([':n' => $novo, ':u' => $this->userId, ':a' => $antigo]);
+                }
+                $this->pdo->commit();
+                $existentes[] = $novo;
+                $adotadas++;
+            } catch (\Throwable $e) {
+                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                throw $e;
+            }
+        }
+        return $adotadas;
+    }
+
     /** pierre_id de todas as contas do usuário, ativas ou ocultas. */
     public function idsContas(): array
     {
@@ -293,43 +345,62 @@ class PierreRepository
         // Uma consulta traz o que já existe: assim só inserimos o novo e só atualizamos o que mudou.
         $menorData = min(array_column($linhas, 'data'));
         $stmtExist = $this->pdo->prepare(
-            "SELECT pierre_id, pierre_conta_id, data::text AS data, descricao, valor::float8 AS valor,
-                    categoria, status, dados_raw->'credit_card_data'->>'billId' AS bill_id
+            "SELECT id, pierre_id, pierre_conta_id, data::text AS data, descricao, valor::float8 AS valor,
+                    categoria, status, dados_raw->'credit_card_data'->>'billId' AS bill_id,
+                    COALESCE(dados_raw->>'_fonte', '') AS fonte
              FROM pierre_transacoes
              WHERE user_id = :user_id AND data >= :min"
         );
         $stmtExist->execute([':user_id' => $this->userId, ':min' => date('Y-m-d', strtotime($menorData . ' -2 days'))]);
         $existentes = [];
+        // Lançamentos gravados por outra fonte (Pierre), por conta + valor: a mesma transação chega
+        // do Pluggy com outro ID e deve substituir a antiga, não duplicar.
+        $daOutraFonte = [];
         foreach ($stmtExist->fetchAll() as $r) {
             $existentes[$r['pierre_id']] = $r;
+            if ($r['fonte'] !== 'pluggy') {
+                $daOutraFonte[$r['pierre_conta_id'] . '|' . number_format((float)$r['valor'], 2, '.', '')][] = $r;
+            }
         }
 
         $novas = [];
         $mudadas = [];
+        $renomear = [];   // id da linha antiga => novo pierre_id
         foreach ($linhas as $id => $l) {
             $e = $existentes[$id] ?? null;
+            if ($e === null && str_contains($l['dados_raw'], '"_fonte":"pluggy"')) {
+                $e = $this->casarComOutraFonte($l, $daOutraFonte);
+                if ($e !== null) $renomear[$e['id']] = $l['pierre_id'];
+            }
             if ($e === null) {
                 $novas[] = $l;
             } elseif (
-                $e['pierre_conta_id'] !== $l['pierre_conta_id'] || $e['data'] !== $l['data']
+                isset($renomear[$e['id']])
+                || $e['pierre_conta_id'] !== $l['pierre_conta_id'] || $e['data'] !== $l['data']
                 || $e['descricao'] !== $l['descricao'] || abs($e['valor'] - $l['valor']) > 0.001
-                || $e['categoria'] !== $l['categoria'] || $e['status'] !== $l['status']
+                || ($l['categoria'] !== null && $e['categoria'] !== $l['categoria']) || $e['status'] !== $l['status']
                 || $e['bill_id'] !== $l['bill_id']
             ) {
                 $mudadas[] = $l;
             }
         }
+        $this->preencherCategorias($novas);
 
+        // Categoria vazia (o Pluggy gratuito pode não mandar) não apaga a que já existe.
         $stmtUpdate = $this->pdo->prepare("
             UPDATE pierre_transacoes
             SET pierre_conta_id = :pierre_conta_id, data = :data, descricao = :descricao, valor = :valor,
-                tipo = :tipo, categoria = :categoria, conta_nome = :conta_nome, conta_tipo = :conta_tipo,
+                tipo = :tipo, categoria = COALESCE(:categoria, categoria), conta_nome = :conta_nome, conta_tipo = :conta_tipo,
                 status = :status, dados_raw = :dados_raw::jsonb, sincronizado_em = NOW()
             WHERE user_id = :user_id AND pierre_id = :pierre_id
         ");
 
         $this->pdo->beginTransaction();
         try {
+            $stmtRenomear = $this->pdo->prepare('UPDATE pierre_transacoes SET pierre_id = :novo WHERE user_id = :u AND id = :id');
+            foreach ($renomear as $linhaId => $novo) {
+                $stmtRenomear->execute([':novo' => $novo, ':u' => $this->userId, ':id' => $linhaId]);
+            }
             foreach ($mudadas as $l) {
                 $stmtUpdate->execute([
                     ':user_id' => $this->userId, ':pierre_id' => $l['pierre_id'],
@@ -374,6 +445,52 @@ class PierreRepository
 
         $this->ultimoInseridos = count($novas);
         return count($linhas);
+    }
+
+    /**
+     * Acha, entre os lançamentos da fonte anterior, o mesmo lançamento: mesma conta, mesmo valor
+     * e data a até 1 dia (as fontes podem diferir no fuso). Prefere a mesma data. Cada antigo casa uma vez só.
+     */
+    private function casarComOutraFonte(array $l, array &$daOutraFonte): ?array
+    {
+        $chave = $l['pierre_conta_id'] . '|' . number_format((float)$l['valor'], 2, '.', '');
+        if (empty($daOutraFonte[$chave])) return null;
+        $melhor = null;
+        $melhorDif = 2;
+        foreach ($daOutraFonte[$chave] as $i => $r) {
+            $dif = abs((strtotime($r['data']) - strtotime($l['data'])) / 86400);
+            if ($dif < $melhorDif) { $melhor = $i; $melhorDif = $dif; }
+        }
+        if ($melhor === null || $melhorDif > 1) return null;
+        $r = $daOutraFonte[$chave][$melhor];
+        unset($daOutraFonte[$chave][$melhor]);
+        return $r;
+    }
+
+    /**
+     * Lançamentos novos sem categoria recebem a categoria mais usada no histórico para a mesma
+     * descrição (sem números). Ex.: "Pix enviado|Fulano" volta a ser o que já foi antes.
+     */
+    private function preencherCategorias(array &$novas): void
+    {
+        $semCat = array_filter($novas, static fn($l) => $l['categoria'] === null || $l['categoria'] === '');
+        if (!$semCat) return;
+        $chave = static fn(string $d) => trim((string)preg_replace('/\s+/u', ' ', preg_replace('/[0-9]+/u', '', mb_strtolower($d))));
+        $stmt = $this->pdo->prepare(
+            "SELECT TRIM(REGEXP_REPLACE(REGEXP_REPLACE(LOWER(descricao), '[0-9]+', '', 'g'), '\\s+', ' ', 'g')) AS d,
+                    MODE() WITHIN GROUP (ORDER BY categoria) AS categoria
+             FROM pierre_transacoes
+             WHERE user_id = :u AND categoria IS NOT NULL AND categoria <> ''
+             GROUP BY 1"
+        );
+        $stmt->execute([':u' => $this->userId]);
+        $mapa = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach ($novas as &$l) {
+            if (($l['categoria'] ?? '') !== '') continue;
+            $cat = $mapa[$chave($l['descricao'])] ?? null;
+            if ($cat !== null) $l['categoria'] = $cat;
+        }
+        unset($l);
     }
 
     /**
