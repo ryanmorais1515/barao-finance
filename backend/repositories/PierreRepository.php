@@ -662,7 +662,13 @@ class PierreRepository
     private function nomeAssinatura(?string $marca, string $descricao): string
     {
         if ($marca === null) {
-            return trim(preg_replace('/\s+/', ' ', $descricao));
+            // Tira o mês de referência que o banco põe no fim ("SCP ESSENCIAL- NOV/26" -> "SCP Essencial").
+            $nome = trim(preg_replace('/\s+/', ' ', $descricao));
+            $nome = trim((string)preg_replace('/[\s\-–]*\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\s*\/?\s*\d{2,4}$/iu', '', $nome));
+            if ($nome === mb_strtoupper($nome)) {   // TUDO MAIÚSCULO: palavras longas em Título, siglas ficam
+                $nome = implode(' ', array_map(static fn($w) => mb_strlen($w) > 3 ? mb_convert_case($w, MB_CASE_TITLE) : $w, explode(' ', $nome)));
+            }
+            return $nome;
         }
         $mapa = [
             'youtube' => 'YouTube Premium', 'google' => 'Google', 'apple' => 'Apple (App Store/iCloud)',
@@ -775,7 +781,10 @@ class PierreRepository
                 $novas[] = [
                     'descricao' => $nome, 'valor' => round((float)$ultima['valor'], 2), 'per' => $per,
                     'ultima' => $ultima['data'], 'proxima' => $proxima->format('Y-m-d'),
-                    'categoria' => $ultima['categoria'], 'conta_nome' => $ultima['conta_nome'],
+                    // Serviço digital conhecido com categoria genérica do banco (ex.: Claude como "Transferências").
+                    'categoria' => ($ultima['unica'] && preg_match('/transfer|pix|outros|^$/iu', (string)$ultima['categoria']))
+                                   ? 'Serviços digitais' : $ultima['categoria'],
+                    'conta_nome' => $ultima['conta_nome'],
                     'conta_tipo' => $ultima['conta_tipo'], 'banco' => $ultima['banco'], 'icone' => $ultima['icone'],
                 ];
             }
