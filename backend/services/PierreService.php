@@ -152,6 +152,12 @@ class PierreService
             $totalAssinaturas = count($repo->getAssinaturas());
         }
 
+        // Investimentos (só Pluggy): falha aqui não derruba o resto da sincronização.
+        if ($this->pluggy && ($totalContas > 0 || $totalTransacoes > 0)) {
+            try { $repo->salvarInvestimentos($this->pluggy->investimentos()); }
+            catch (\Throwable $e) { $erros[] = 'Investimentos: ' . $e->getMessage(); }
+        }
+
         // Banco que não respondeu (instabilidade da Pluggy): os outros foram atualizados; ele entra na próxima.
         if ($this->pluggy && $this->pluggy->bancosComFalha) {
             $erros[] = 'Sem resposta agora, tente de novo mais tarde: ' . implode(', ', $this->pluggy->bancosComFalha);

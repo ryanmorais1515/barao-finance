@@ -33,6 +33,23 @@
     .linha b.pos { color: var(--success); }
     .alerta { font-size: 0.8rem; color: var(--danger-text); background: var(--danger-light); border: 1px solid rgba(217,79,79,0.5); border-radius: 12px; padding: 0.55rem 0.7rem; }
     .empty { padding: 1.2rem 0.3rem; color: var(--text-muted); font-size: 0.88rem; }
+    .inv-top { display: flex; align-items: center; gap: 0.65rem; }
+    .inv-top img { width: 32px; height: 32px; border-radius: 9px; background: #fff; padding: 2px; flex: none; }
+    .inv-top .nomes { flex: 1; min-width: 0; }
+    .inv-valor { text-align: right; white-space: nowrap; }
+    .inv-valor b { display: block; font-size: 1.15rem; font-weight: 800; color: var(--text-heading); }
+    .inv-valor small { font-size: 0.7rem; color: var(--text-muted); }
+    .faixa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; }
+    .faixa div { padding: 0.5rem 0.6rem; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); min-width: 0; }
+    .faixa div + div { border-left: 1px solid var(--border); }
+    .faixa b { display: block; font-size: 0.84rem; color: var(--text-heading); text-transform: none; letter-spacing: 0; margin-top: 0.12rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .faixa b.pos { color: var(--success); }
+    .apl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; font-size: 0.8rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+    .apl:last-child { border-bottom: 0; }
+    .apl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-body); }
+    .apl b { color: var(--text-heading); }
+    .link { align-self: flex-end; background: none; border: 0; padding: 0.2rem 0; color: var(--primary); font-weight: 700; font-size: 0.8rem !important; cursor: pointer; }
+    .conta { gap: 0.6rem; }
     .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: var(--overlay); z-index: 50; padding: 1rem; }
     .overlay.open { display: flex; }
     .sheet { width: 100%; max-width: 480px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem; box-shadow: 0 22px 44px var(--sombra-cor); }
@@ -101,11 +118,6 @@
       return json.data;
     }
     function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-    function linha(rotulo, valor, pos) {
-      const l = el('div', 'linha'); const b = el('b', pos ? 'pos' : '', valor);
-      l.append(el('span', null, rotulo), b); return l;
-    }
-
     let contas = [];
     let editando = null;
 
@@ -117,7 +129,7 @@
       const topo = $('topo'); topo.textContent = '';
       const t = el('div', 'panel total');
       t.append(el('small', null, 'Total investido'), el('div', 'big', brl(dados.total)));
-      t.appendChild(el('div', 'aviso', 'O banco não informa o saldo dos seus investimentos: só o dinheiro que rende na própria conta e as movimentações. Para o total ficar certo, toque em "Informar saldo" em cada conta e digite o valor do app do banco.'));
+      t.appendChild(el('div', 'aviso', 'CDBs, caixinhas e fundos de cada banco, lidos pelo Pluggy. O saldo da conta corrente não entra. Se algum investimento não aparecer, toque em "Informar valor" no banco.'));
       topo.appendChild(t);
 
       const box = $('contas'); box.textContent = '';
@@ -127,30 +139,36 @@
 
     function cartao(c) {
       const card = el('div', 'panel conta');
-      const top = el('div', 'conta-top');
-      if (c.icone_url) { const i = document.createElement('img'); i.src = c.icone_url; i.alt = ''; i.loading = 'lazy'; top.appendChild(i); }
-      const nomes = el('div'); nomes.append(el('div', 'conta-nome', c.banco), el('div', 'conta-sub', c.conta)); top.appendChild(nomes);
-      card.appendChild(top);
-
       const usaManual = c.saldo_informado !== null;
       const valor = usaManual ? c.saldo_informado : c.saldo_api;
-      const d = el('div', 'destaque');
-      d.append(el('small', null, 'Investido'), el('div', 'big', brl(valor)),
-        el('div', 'fonte', usaManual ? 'Informado por você' + (c.informado_em ? ' em ' + new Date(c.informado_em).toLocaleDateString('pt-BR') : '') : 'Informado pelo banco (saldo que rende na conta)'));
-      card.appendChild(d);
+
+      const top = el('div', 'inv-top');
+      if (c.icone_url) { const i = document.createElement('img'); i.src = c.icone_url; i.alt = ''; i.loading = 'lazy'; top.appendChild(i); }
+      const nomes = el('div', 'nomes'); nomes.append(el('div', 'conta-nome', c.banco), el('div', 'conta-sub', 'Conta: ' + brl(c.saldo_conta)));
+      const v = el('div', 'inv-valor'); v.append(el('b', null, brl(valor)), el('small', null, usaManual ? 'informado por você' : 'investido'));
+      top.append(nomes, v);
+      card.appendChild(top);
 
       if (c.cheque_especial_usado > 0) card.appendChild(el('div', 'alerta', `Cheque especial em uso: ${brl(c.cheque_especial_usado)}. Isso é dívida, não investimento.`));
 
-      const linhas = el('div', 'linhas');
-      c.reservas.filter((r) => r.valor > 0).forEach((r) => linhas.appendChild(linha('Reserva · ' + r.nome, brl(r.valor))));
-      if (c.aplicado_180d || c.resgatado_180d) {
-        linhas.appendChild(linha('Aplicado (180 dias)', brl(c.aplicado_180d)));
-        linhas.appendChild(linha('Resgatado (180 dias)', brl(c.resgatado_180d)));
+      // O que está aplicado (CDB, caixinhas, reservas).
+      const itens = [...(c.aplicacoes || []).map((a) => [a.nome, a.valor]), ...c.reservas.filter((r) => r.valor > 0).map((r) => ['Caixinha · ' + r.nome, r.valor])];
+      if (itens.length) {
+        const lista = el('div');
+        itens.forEach(([n, val]) => { const r = el('div', 'apl'); r.append(el('span', null, n), el('b', null, brl(val))); r.firstChild.title = n; lista.appendChild(r); });
+        card.appendChild(lista);
       }
-      if (c.rendimentos_180d) linhas.appendChild(linha('Rendimentos creditados (180 dias)', brl(c.rendimentos_180d), true));
-      if (linhas.children.length) card.appendChild(linhas);
 
-      const b = el('button', 'btn outline small', 'Informar saldo'); b.type = 'button';
+      if (c.aplicado_180d || c.resgatado_180d || c.rendimentos_180d) {
+        const f = el('div', 'faixa');
+        [['Aplicou', brl(c.aplicado_180d)], ['Resgatou', brl(c.resgatado_180d)], ['Rendeu', brl(c.rendimentos_180d), 'pos']].forEach(([r, val, cls]) => {
+          const d = el('div'); d.append(document.createTextNode(r), el('b', cls || null, val)); f.appendChild(d);
+        });
+        f.setAttribute('title', 'Últimos 180 dias');
+        card.appendChild(f);
+      }
+
+      const b = el('button', 'link', usaManual ? 'Alterar valor informado' : 'Informar valor'); b.type = 'button';
       b.addEventListener('click', () => abrir(c));
       card.appendChild(b);
       return card;

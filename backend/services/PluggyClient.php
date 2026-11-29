@@ -124,6 +124,31 @@ class PluggyClient
         return $this->contasCache = $contas;
     }
 
+    /**
+     * Investimentos de cada banco (CDB, caixinhas/RDB, fundos…). O campo automaticallyInvestedBalance das contas
+     * vem igual ao saldo da conta corrente no Pluggy, então o investido de verdade vem daqui.
+     * Banco que não responder fica de fora (e em $bancosComFalha), sem apagar o que já estava salvo.
+     */
+    public function investimentos(): array
+    {
+        $reqs = [];
+        foreach (array_keys($this->itens) as $id) $reqs[$id] = '/investments?pageSize=200&itemId=' . rawurlencode($id);
+        $lidas = $this->paralelo($reqs, false, true);
+        $out = [];
+        foreach (array_diff_key($reqs, $lidas) as $id => $_) $this->falhou($id);
+        foreach ($lidas as $itemId => $res) {
+            $out[$this->itens[$itemId]] = array_map(static fn($i) => [
+                'id'     => (string)$i['id'],
+                'nome'   => (string)($i['name'] ?? 'Investimento'),
+                'tipo'   => trim(($i['type'] ?? '') . ' ' . ($i['subtype'] ?? '')),
+                'saldo'  => (float)($i['balance'] ?? 0),
+                'status' => (string)($i['status'] ?? ''),
+                'data'   => isset($i['date']) ? substr((string)$i['date'], 0, 10) : null,
+            ], $res['results'] ?? []);
+        }
+        return $out;   // banco => lista
+    }
+
     /** Faturas dos cartões (get-bills): mesmos campos, com o accountId que a Pierre incluía. */
     public function faturas(array $contas): array
     {

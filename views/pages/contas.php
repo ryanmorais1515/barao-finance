@@ -68,9 +68,22 @@
     .loading-state { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 0.875rem; padding: 2rem; }
     .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .conta-card { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+    .conta-card { cursor: pointer; transition: border-color .15s, box-shadow .15s; gap: .7rem; padding: 1rem 1.1rem; }
+    .ct-top { display: flex; align-items: center; gap: .7rem; }
+    .ct-top .nomes { flex: 1; min-width: 0; }
+    .ct-saldo { text-align: right; white-space: nowrap; }
+    .ct-saldo b { display: block; font-size: 1.2rem; font-weight: 800; color: var(--text-heading); }
+    .ct-saldo b.neg { color: var(--danger); }
+    .ct-saldo small { font-size: .68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+    .ct-rodape { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+    .ct-rodape .conta-atualizado { margin-top: 0; }
+    .ct-resumo { margin-bottom: 1rem; padding: 1rem 1.1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .ct-resumo small { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+    .ct-resumo b { font-size: 1.5rem; font-weight: 800; color: var(--text-heading); }
+    .ct-resumo span { font-size: .8rem; color: var(--text-muted); text-align: right; }
+    @media (max-width: 640px) { .contas-grid { gap: .75rem; } .conta-numero { display: none; } }
     .conta-card:hover { border-color: var(--primary); }
-    .conta-ver { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--primary); font-weight: 700; font-size: .82rem; cursor: pointer; }
+    .conta-ver { align-self: flex-start; background: none; border: 0; padding: .3rem 0; color: var(--primary); font-weight: 700; font-size: .82rem !important; cursor: pointer; white-space: nowrap; }
     /* Movimentações da conta */
     .mv-overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: var(--overlay); padding: 1rem; }
     .mv-overlay.open { display: flex; }
@@ -125,6 +138,7 @@
     Carregando contas...
   </div>
 
+  <div class="card ct-resumo" id="ct-resumo" style="display:none"><div><small>Saldo nas contas</small><b id="ct-total">—</b></div><span id="ct-qtd"></span></div>
   <div class="contas-grid" id="contas-grid" style="display:none"></div>
 
   <div class="card empty-contas" id="contas-empty" style="display:none">
@@ -228,32 +242,35 @@
           div.className = 'conta-card';
           div.addEventListener('click', () => abrirMovimentacoes(c));
           div.innerHTML = `
-            <div class="conta-card-header">
+            <div class="ct-top">
               <div class="conta-icon">
                 ${logo
-                  ? `<img src="${logo}" alt="Logo da instituição" class="institution-logo" loading="lazy" />`
+                  ? `<img src="${logo}" alt="" class="institution-logo" loading="lazy" />`
                   : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
                     </svg>`}
               </div>
-              <div>
+              <div class="nomes">
                 <div class="conta-banco">${c.providerCode || c.accountName}</div>
                 <div class="conta-tipo">${subtipo}</div>
+                ${numero ? `<div class="conta-numero">${numero}</div>` : ''}
               </div>
+              <div class="ct-saldo"><small>Saldo</small><b class="${(c.accountBalance ?? 0) < 0 ? 'neg' : ''}">${saldo}</b></div>
             </div>
-            ${numero ? `<div class="conta-numero">${numero}</div>` : ''}
-            <div>
-              <div class="conta-saldo-label">Saldo disponível</div>
-              <div class="conta-saldo-valor">${saldo}</div>
+            <div class="ct-rodape">
               ${quando ? `<div class="conta-atualizado${parada ? ' parada' : ''}">${parada
-                ? `Saldo de ${quando}: a conexão deste banco parou. Reconecte-o no Meu Pluggy (meu.pluggy.ai).`
-                : `Atualizado em ${quando}`}</div>` : ''}
+                ? `Saldo de ${quando}: a conexão parou. Reconecte no Meu Pluggy.`
+                : `Atualizado em ${quando}`}</div>` : '<span></span>'}
+              <button type="button" class="conta-ver">Movimentações ›</button>
             </div>
-            <button type="button" class="conta-ver">Ver movimentações ›</button>
           `;
           grid.appendChild(div);
         });
         grid.style.display = 'grid';
+        const total = contas.reduce((s, c) => s + (Number(c.accountBalance) || 0), 0);
+        document.getElementById('ct-total').textContent = formatBRL(total);
+        document.getElementById('ct-qtd').textContent = `${contas.length} conta(s) · toque numa conta para ver o extrato`;
+        document.getElementById('ct-resumo').style.display = 'flex';
       } catch (e) {
         document.getElementById('loading').style.display = 'none';
         document.getElementById('contas-erro-msg').textContent = 'Erro de conexão. Tente novamente.';

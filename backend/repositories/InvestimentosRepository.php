@@ -88,13 +88,30 @@ class InvestimentosRepository
         $movs = [];
         foreach ($mov->fetchAll() as $r) $movs[(string)$r['banco']] = $r;
 
+        // Investimentos lidos do Pluggy (CDB, caixinhas, fundos), por banco. Só os que ainda têm saldo.
+        $aplicacoes = [];
+        try {
+            $ip = $this->pdo->prepare(
+                "SELECT banco, nome, tipo, saldo::float8 AS saldo FROM investimentos_pluggy
+                 WHERE user_id = :u AND saldo > 0 ORDER BY saldo DESC"
+            );
+            $ip->execute([':u' => $this->userId]);
+            foreach ($ip->fetchAll() as $r) $aplicacoes[$r['banco']][] = ['nome' => $r['nome'], 'tipo' => $r['tipo'], 'valor' => round((float)$r['saldo'], 2)];
+        } catch (\Throwable $e) {
+            // tabela criada na primeira sincronização pelo Pluggy
+        }
+
         $out = [];
         foreach ($contas->fetchAll() as $c) {
             $raw  = json_decode($c['dados_raw'] ?? '{}', true) ?: [];
             $bank = $raw['bankData'] ?? [];
             $id   = $c['pierre_id'];
 
-            $automatico = (float)($bank['automaticallyInvestedBalance'] ?? 0);
+            // No Pluggy, automaticallyInvestedBalance vem igual ao saldo da conta corrente: não é investimento.
+            $ehPluggy = ($raw['_fonte'] ?? '') === 'pluggy';
+            $automatico = $ehPluggy ? 0.0 : (float)($bank['automaticallyInvestedBalance'] ?? 0);
+            $apl = $aplicacoes[(string)$c['banco']] ?? [];
+            $totalApl = array_sum(array_column($apl, 'valor'));
             $reservas = [];
             $totalReservas = 0.0;
             foreach ((array)($bank['reservedBalances'] ?? []) as $rb) {
@@ -114,8 +131,10 @@ class InvestimentosRepository
                 'subtipo'         => $c['subtipo'],
                 'icone_url'       => $raw['connectorImageUrl'] ?? null,
                 // Saldo que rende automaticamente (positivo). Negativo = cheque especial, não é investimento.
-                'saldo_api'       => round(max(0, $automatico) + $totalReservas, 2),
+                'saldo_api'       => round(max(0, $automatico) + $totalReservas + $totalApl, 2),
                 'reservas'        => $reservas,
+                'aplicacoes'      => $apl,
+                'saldo_conta'     => (float)($bank['closingBalance'] ?? 0),
                 'cheque_especial_usado' => (float)($bank['overdraftUsedLimit'] ?? 0),
                 'aplicado_180d'   => round((float)$mv['aplicado'], 2),
                 'resgatado_180d'  => round((float)$mv['resgatado'], 2),

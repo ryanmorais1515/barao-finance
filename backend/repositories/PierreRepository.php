@@ -2438,6 +2438,47 @@ class PierreRepository
         return md5($contaId . '|' . mb_strtolower($desc) . '|' . $total . '|' . $compra);
     }
 
+    /** Guarda os investimentos lidos do Pluggy: por banco, troca a lista inteira (o que foi resgatado some). */
+    public function salvarInvestimentos(array $porBanco): int
+    {
+        schemaOnce($this->pdo, 'investimentos_pluggy_v1', fn() => $this->pdo->exec(
+            'CREATE TABLE IF NOT EXISTS investimentos_pluggy (
+                user_id       UUID          NOT NULL,
+                id            VARCHAR(100)  NOT NULL,
+                banco         TEXT          NOT NULL,
+                nome          TEXT,
+                tipo          TEXT,
+                saldo         NUMERIC(15,2) NOT NULL DEFAULT 0,
+                status        TEXT,
+                data          DATE,
+                atualizado_em TIMESTAMPTZ   DEFAULT NOW(),
+                PRIMARY KEY (user_id, id)
+            )'
+        ));
+        $n = 0;
+        $this->pdo->beginTransaction();
+        try {
+            $del = $this->pdo->prepare('DELETE FROM investimentos_pluggy WHERE user_id = :u AND banco = :b');
+            $ins = $this->pdo->prepare(
+                'INSERT INTO investimentos_pluggy (user_id, id, banco, nome, tipo, saldo, status, data)
+                 VALUES (:u, :id, :b, :n, :t, :s, :st, :d) ON CONFLICT (user_id, id) DO NOTHING'
+            );
+            foreach ($porBanco as $banco => $lista) {
+                $del->execute([':u' => $this->userId, ':b' => $banco]);
+                foreach ($lista as $i) {
+                    $ins->execute([':u' => $this->userId, ':id' => $i['id'], ':b' => $banco, ':n' => $i['nome'], ':t' => $i['tipo'],
+                                   ':s' => round($i['saldo'], 2), ':st' => $i['status'], ':d' => $i['data']]);
+                    $n++;
+                }
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+        return $n;
+    }
+
     /** Dias de fechamento e vencimento informados à mão para um cartão (null = usa as faturas do banco). */
     private function cicloManual(string $pierreContaId): ?array
     {
