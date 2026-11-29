@@ -1205,7 +1205,9 @@ class PierreRepository
                     dados_raw->'credit_card_data'->>'billId' AS bill_id,
                     dados_raw->'credit_card_data'->>'billForecastDate' AS forecast,
                     dados_raw->'credit_card_data'->>'installmentNumber' AS parcela,
-                    dados_raw->'credit_card_data'->>'totalInstallments' AS total_parcelas
+                    dados_raw->'credit_card_data'->>'totalInstallments' AS total_parcelas,
+                    dados_raw->'credit_card_data'->>'billPostDate' AS lancada_em,
+                    COALESCE(dados_raw->>'_fonte', '') = 'pluggy' AS pluggy
              FROM pierre_transacoes
              WHERE user_id = :u AND pierre_conta_id = :pid AND data >= :min
                AND NOT (tipo = 'CREDIT' AND (LOWER(descricao) ~ 'pagamento|pgto|pgt |fatura|deb\\. autom'
@@ -1220,11 +1222,24 @@ class PierreRepository
         };
 
         $ciclos = ['anterior' => [], 'atual' => [], 'proxima' => []];
+        // Parcelas que ainda vão cair (ocupam o limite, mas não são desta fatura): por compra, o que falta
+        // depois da última parcela já lançada. Só Pluggy, que manda cada parcela lançada como um item.
+        $ultimaParcela = [];
         foreach ($tx->fetchAll() as $r) {
             $dCompra = $paraData($r['ts']) ?? new DateTimeImmutable($r['data'], $fuso);
             $parcelado = !empty($r['parcela']) && (int)$r['total_parcelas'] > 1;
             $ciclo = null;
             $fonte = 'data';
+
+            if ($r['pluggy'] && $parcelado) {
+                // Parcela futura que o banco projeta (sem data de lançamento): entra só no total de parcelas futuras.
+                if (empty($r['lancada_em'])) continue;
+                $k = mb_strtolower(trim((string)preg_replace('/\s*\d+\s*\/\s*\d+\s*$/', '', $r['descricao']))) . '|' . (int)$r['total_parcelas'];   // "Airbnb 2/6" = "Airbnb 3/6"
+                if (!isset($ultimaParcela[$k]) || (int)$r['parcela'] > $ultimaParcela[$k]['n']) {
+                    $ultimaParcela[$k] = ['n' => (int)$r['parcela'], 'total' => (int)$r['total_parcelas'],
+                                          'valor' => abs((float)$r['valor']), 'em' => $r['lancada_em']];
+                }
+            }
 
             if (!empty($r['bill_id'])) {
                 // 1) O banco já amarrou o item a uma fatura: é a fonte mais confiável (bate o total em centavos).
@@ -1238,7 +1253,8 @@ class PierreRepository
                 } else {
                     $ciclo = 'atual';                            // fatura nova que o banco ainda não listou
                 }
-            } elseif ($parcelado && !empty($r['forecast'])) {
+            } elseif ($parcelado && !empty($r['forecast']) && !$r['pluggy']) {
+                // (O Pluggy etiqueta a parcela por banco de um jeito diferente: lá vale a data de lançamento, abaixo.)
                 // 2) Parcela: a Pierre informa o mês de fechamento da fatura em que ela cai.
                 $fonte = 'parcela';
                 foreach ($mesesCiclo as $nome => $mesTag) {
@@ -1247,10 +1263,12 @@ class PierreRepository
                 if ($ciclo === null) continue;
             } else {
                 // 3) Ainda sem fatura: data da compra contra o fechamento. No dia do fechamento já é a próxima fatura.
+                // No Pluggy, a data em que o banco lançou na fatura (às vezes dias depois da compra) é a que conta.
+                $dRef = ($r['pluggy'] && !empty($r['lancada_em'])) ? new DateTimeImmutable($r['lancada_em'], $fuso) : $dCompra;
                 $encargo = (bool)preg_match('/encargo|iof|juros|multa|rotativo/i', $r['descricao']);
-                if ($dCompra >= $C0 && !($encargo && $dCompra == $C0)) $ciclo = 'proxima';
-                elseif ($dCompra >= $Cm1)                              $ciclo = 'atual';
-                elseif ($dCompra >= $Cm2)                              $ciclo = 'anterior';
+                if ($dRef >= $C0 && !($encargo && $dCompra == $C0)) $ciclo = 'proxima';
+                elseif ($dRef >= $Cm1)                                 $ciclo = 'atual';
+                elseif ($dRef >= $Cm2)                                 $ciclo = 'anterior';
             }
             if ($C0 > $hoje && $ciclo === 'proxima') $ciclo = 'atual';   // fatura atual ainda aberta
             if ($ciclo === null) continue;
@@ -1273,8 +1291,16 @@ class PierreRepository
 
         $saldo = $conta['fatura_atual'] !== null ? (float)$conta['fatura_atual'] : abs((float)$conta['saldo']);
         $totais = ['anterior' => $total($ciclos['anterior']), 'atual' => $total($ciclos['atual']), 'proxima' => $total($ciclos['proxima'])];
+        $futuras = 0.0;
+        foreach ($ultimaParcela as $p) {
+            if (new DateTimeImmutable($p['em'], $fuso) >= $Cm2) $futuras += ($p['total'] - $p['n']) * $p['valor'];
+        }
+        $futuras = round($futuras, 2);
 
         return $cache[$chave] = [
+            'parcelas_futuras' => $futuras,
+            // Fatura que vence primeiro = limite usado − parcelas que ainda vão cair − o que já é da próxima.
+            'total_atual' => max(0, round($saldo - $futuras - ($C0 <= $hoje ? $totais['proxima']['liquido'] : 0), 2)),
             'cartao'      => $conta['nome_marketing'] ?: trim(($conta['banco'] ?? '') . ' ' . ($conta['nome'] ?? '')),
             'dia_fechamento' => $dia,
             'saldo'       => $saldo,
@@ -1316,7 +1342,7 @@ class PierreRepository
         if ($periodo === 'proxima') {
             $totalFatura = $t['liquido'];
         } elseif ($periodo === 'atual') {
-            $totalFatura = max(0, round($c['saldo'] - ($c['fechada'] ? $c['totais']['proxima']['liquido'] : 0), 2));
+            $totalFatura = $c['total_atual'];
         } else {
             foreach ($c['faturas'] as $f) {
                 if (abs((int)(new DateTimeImmutable($f['vencimento']))->diff(new DateTimeImmutable($c['vencimentos']['anterior']))->format('%r%a')) <= 4) $totalFatura = (float)$f['total'];
@@ -1337,8 +1363,9 @@ class PierreRepository
             'saldo_cartao'    => $c['saldo'],
             'resumo_cartao'   => [
                 'saldo'   => $c['saldo'],
-                'atual'   => max(0, round($c['saldo'] - ($c['fechada'] ? $c['totais']['proxima']['liquido'] : 0), 2)),
+                'atual'   => $c['total_atual'],
                 'proxima' => $c['totais']['proxima']['liquido'],
+                'parcelas_futuras' => $c['parcelas_futuras'],
                 'vencimento_atual'   => $c['vencimentos']['atual'],
                 'vencimento_proxima' => $c['vencimentos']['proxima'],
                 'fechada' => $c['fechada'],
@@ -1376,7 +1403,7 @@ class PierreRepository
             $c = $this->ciclosDoCartao($pid);
             if ($c === null) { $semFaturas = true; continue; }
 
-            $atual = max(0, round($c['saldo'] - ($c['fechada'] ? $c['totais']['proxima']['liquido'] : 0), 2));
+            $atual = $c['total_atual'];
             $linhas = [
                 ['venc' => $c['vencimentos']['atual'],   'valor' => $atual,                                'rotulo' => ''],
                 ['venc' => $c['vencimentos']['proxima'], 'valor' => $c['totais']['proxima']['liquido'],    'rotulo' => ' (parcial, ainda abre)'],
@@ -1483,9 +1510,20 @@ class PierreRepository
             return null;
         }
 
+        // Sem vencimento informado (ex.: cartão novo no Pluggy): o mês de fatura mais recente dos lançamentos.
+        $ultimoMes = null;
+        if (empty($conta['vencimento'])) {
+            $m = $this->pdo->prepare(
+                "SELECT MAX(dados_raw->'credit_card_data'->>'billForecastDate') FROM pierre_transacoes
+                 WHERE user_id = :u AND pierre_conta_id = :pid
+                   AND dados_raw->'credit_card_data'->>'billForecastDate' ~ '^20[0-9]{2}-[0-9]{2}$'"
+            );
+            $m->execute([':u' => $this->userId, ':pid' => $pierreContaId]);
+            $ultimoMes = $m->fetchColumn() ?: null;
+        }
         $base = !empty($conta['vencimento'])
             ? new DateTimeImmutable(substr((string)$conta['vencimento'], 0, 7) . '-01')
-            : new DateTimeImmutable('first day of this month');
+            : new DateTimeImmutable(($ultimoMes ?? date('Y-m')) . '-01');
         $anterior = $periodo === 'anterior';
         $mesFatura = ($anterior ? $base->modify('-1 month') : $base)->format('Y-m');
 
@@ -1715,12 +1753,13 @@ class PierreRepository
         ]);
     }
 
-    public function getUltimaSincronizacao(): ?array
+    public function getUltimaSincronizacao(?string $status = null): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT * FROM pierre_sincronizacoes WHERE user_id = :user_id ORDER BY sincronizado_em DESC LIMIT 1'
+            'SELECT * FROM pierre_sincronizacoes WHERE user_id = :user_id'
+            . ($status !== null ? ' AND status = :status' : '') . ' ORDER BY sincronizado_em DESC LIMIT 1'
         );
-        $stmt->execute([':user_id' => $this->userId]);
+        $stmt->execute([':user_id' => $this->userId] + ($status !== null ? [':status' => $status] : []));
         $row = $stmt->fetch();
         return $row ?: null;
     }

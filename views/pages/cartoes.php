@@ -378,7 +378,8 @@
 
         if (f.modo === 'ciclo') {
           const r = f.resumo_cartao;
-          nota(`Total usado no cartão: ${formatBRL(r.saldo)} = fatura ${r.fechada ? 'fechada' : 'atual'} ${formatBRL(r.atual)}` + (r.proxima > 0 ? ` + próxima fatura ${formatBRL(r.proxima)}.` : '.'));
+          nota(`Total usado no cartão: ${formatBRL(r.saldo)} = fatura ${r.fechada ? 'fechada' : 'atual'} ${formatBRL(r.atual)}` + (r.proxima > 0 ? ` + próxima fatura ${formatBRL(r.proxima)}` : '')
+            + (r.parcelas_futuras > 0 ? ` + parcelas futuras ${formatBRL(r.parcelas_futuras)}.` : '.'));
           nota(`Fecha todo dia ${f.dia_fechamento}. Compra feita no dia do fechamento ou depois já entra na fatura seguinte.`);
         }
 

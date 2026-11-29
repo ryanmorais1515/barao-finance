@@ -88,7 +88,8 @@ class PierreService
         $contasNovas = false;
 
         // Janela das transações: primeira execução 90 dias; depois, desde a última sync (com folga de 3 dias).
-        $ultimaSync = $repo->getUltimaSincronizacao();
+        // Só conta a última sync COMPLETA: depois de uma falha, a janela volta até ela e nada fica para trás.
+        $ultimaSync = $repo->getUltimaSincronizacao('sucesso');
         $inicio = !empty($ultimaSync['sincronizado_em'])
             ? date('Y-m-d', strtotime($ultimaSync['sincronizado_em'] . ' -3 days'))
             : date('Y-m-d', strtotime('-90 days'));
@@ -151,6 +152,10 @@ class PierreService
             $totalAssinaturas = count($repo->getAssinaturas());
         }
 
+        // Banco que não respondeu (instabilidade da Pluggy): os outros foram atualizados; ele entra na próxima.
+        if ($this->pluggy && $this->pluggy->bancosComFalha) {
+            $erros[] = 'Sem resposta agora, tente de novo mais tarde: ' . implode(', ', $this->pluggy->bancosComFalha);
+        }
         $status = empty($erros) ? 'sucesso' : (($totalContas > 0 || $totalTransacoes > 0) ? 'parcial' : 'erro');
 
         // 4. Registra no log
@@ -195,6 +200,10 @@ class PierreService
             $erros[] = 'Faturas: ' . $e->getMessage();
         }
 
+        // Banco que não respondeu (instabilidade da Pluggy): os outros foram atualizados; ele entra na próxima.
+        if ($this->pluggy && $this->pluggy->bancosComFalha) {
+            $erros[] = 'Sem resposta agora, tente de novo mais tarde: ' . implode(', ', $this->pluggy->bancosComFalha);
+        }
         $status = empty($erros) ? 'sucesso' : ($totalContas > 0 ? 'parcial' : 'erro');
         return [
             'success' => $status !== 'erro', 'status' => $status,

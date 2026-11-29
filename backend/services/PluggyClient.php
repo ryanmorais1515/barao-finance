@@ -26,6 +26,8 @@ class PluggyClient
     /** @var array<string,string> itemId => nome do banco */
     private array $itens;
     private ?array $contasCache = null;
+    /** Bancos que não responderam nesta leitura (os outros seguem normalmente). */
+    public array $bancosComFalha = [];
 
     public static function configurado(): bool
     {
@@ -84,10 +86,12 @@ class PluggyClient
             $reqs["item:$id"] = '/items/' . rawurlencode($id);
             $reqs["contas:$id"] = '/accounts?itemId=' . rawurlencode($id);
         }
-        $r = $this->paralelo($reqs);
+        $r = $this->paralelo($reqs, false, true);
+        if (!$r) throw new RuntimeException('nenhum banco respondeu (' . implode('; ', $this->falhas) . ')');
 
         $contas = [];
         foreach ($ids as $id) {
+            if (!isset($r["item:$id"], $r["contas:$id"])) { $this->falhou($id); continue; }
             $item = $r["item:$id"];
             $banco = $this->itens[$id] ?: ($item['connector']['name'] ?? null);
             $logo = $item['connector']['imageUrl'] ?? null;
@@ -128,7 +132,9 @@ class PluggyClient
             if (($c['type'] ?? '') === 'CREDIT') $reqs[$c['id']] = '/bills?accountId=' . rawurlencode($c['id']);
         }
         $out = [];
-        foreach ($this->paralelo($reqs) as $contaId => $res) {
+        $lidas = $this->paralelo($reqs, false, true);
+        foreach (array_diff_key($reqs, $lidas) as $contaId => $_) $this->falhou($this->itemDaConta($contas, $contaId));
+        foreach ($lidas as $contaId => $res) {
             foreach ($res['results'] ?? [] as $b) {
                 $b['accountId'] = $contaId;
                 $out[] = $b;
@@ -155,7 +161,9 @@ class PluggyClient
         $pendentes = $base;
         for ($pagina = 0; $pendentes && $pagina < 50; $pagina++) {
             $proximas = [];
-            foreach ($this->paralelo($pendentes) as $id => $res) {
+            $lidas = $this->paralelo($pendentes, false, true);
+            foreach (array_diff_key($pendentes, $lidas) as $id => $_) $this->falhou($porConta[$id]['itemId'] ?? null);
+            foreach ($lidas as $id => $res) {
                 foreach ($res['results'] ?? [] as $t) $brutas[] = $t;
                 // 'next' (já com os filtros) vai anexado ao caminho do endpoint; null no fim.
                 $next = (string)($res['next'] ?? '');
@@ -254,7 +262,23 @@ class PluggyClient
      * GETs em paralelo: chave => caminho. Devolve chave => JSON decodificado.
      * Chave expirada (401) renova uma vez e repete.
      */
-    private function paralelo(array $caminhos, bool $renovado = false): array
+    private function falhou(?string $itemId): void
+    {
+        $banco = $this->itens[$itemId ?? ''] ?? null;
+        if ($banco && !in_array($banco, $this->bancosComFalha, true)) $this->bancosComFalha[] = $banco;
+    }
+
+    private function itemDaConta(array $contas, string $contaId): ?string
+    {
+        foreach ($contas as $c) if ($c['id'] === $contaId) return $c['itemId'];
+        return null;
+    }
+
+    /** @var array<string,string> pedido => motivo da falha (modo tolerante) */
+    private array $falhas = [];
+
+    /** Tolerante: um pedido que falha fica fora do resultado (e em $falhas) em vez de derrubar todos. */
+    private function paralelo(array $caminhos, bool $renovado = false, bool $tolerante = false): array
     {
         if (!$caminhos) return [];
         $multi = curl_multi_init();
@@ -282,7 +306,10 @@ class PluggyClient
             curl_multi_remove_handle($multi, $ch);
             if ($http === 401) { $expirou = true; continue; }
             if ($http !== 200) {
-                throw new RuntimeException("$caminhos[$k] → " . ($json['message'] ?? ($erro ?: "HTTP $http")));
+                $msg = "$caminhos[$k] → " . ($json['message'] ?? ($erro ?: "HTTP $http"));
+                if (!$tolerante) throw new RuntimeException($msg);
+                $this->falhas[$k] = $msg;
+                continue;
             }
             $out[$k] = $json;
         }
@@ -291,7 +318,7 @@ class PluggyClient
         if ($expirou) {
             if ($renovado) throw new RuntimeException('chave da API recusada.');
             $this->chave(true);
-            return $this->paralelo($caminhos, true);
+            return $this->paralelo($caminhos, true, $tolerante);
         }
         return $out;
     }
