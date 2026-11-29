@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
   <title>Senhas</title>
-  <link rel="stylesheet" href="../../css/app.css" />
-  <link rel="stylesheet" href="../../css/ferramentas.css" />
-  <script src="../../js/app-runtime.js"></script>
-  <script src="../../js/cofre-crypto.js"></script>
+  <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
+  <link rel="stylesheet" href="../../css/ferramentas.css?v=<?= @filemtime(__DIR__ . '/../../css/ferramentas.css') ?>" />
+  <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
+  <script src="../../js/cofre-crypto.js?v=<?= @filemtime(__DIR__ . '/../../js/cofre-crypto.js') ?>"></script>
   <style>
     .oculto-visual { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
     .centro { max-width: 520px; margin: 0 auto; }

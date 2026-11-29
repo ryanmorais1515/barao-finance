@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Consulta VB ⇄ SQL</title>
-  <link rel="stylesheet" href="../../css/app.css" />
-  <link rel="stylesheet" href="../../css/ferramentas.css" />
-  <script src="../../js/app-runtime.js"></script>
-  <script src="../../js/consulta-tools.js"></script>
+  <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
+  <link rel="stylesheet" href="../../css/ferramentas.css?v=<?= @filemtime(__DIR__ . '/../../css/ferramentas.css') ?>" />
+  <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
+  <script src="../../js/consulta-tools.js?v=<?= @filemtime(__DIR__ . '/../../js/consulta-tools.js') ?>"></script>
   <style>
     .saida { white-space: pre; overflow: auto; min-height: 140px; max-height: 55vh; }
     .vars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }

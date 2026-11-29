@@ -1333,20 +1333,24 @@ h1, h2, h3, .card-title { font-family: var(--f-titulo); letter-spacing: -0.015em
 .campo { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
 .ctrl {
   -webkit-appearance: none; appearance: none;
-  box-sizing: border-box; width: 100%; min-width: 0; height: 44px; margin: 0;
-  padding: 0 0.85rem; border: 1.5px solid var(--border); border-radius: 12px;
+  box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin: 0;
+  padding: 0 0.85rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
   background-color: var(--bg-input); color: var(--text-heading);
-  font: inherit; font-size: 0.9rem; font-weight: 500; letter-spacing: 0; text-transform: none; line-height: normal;
+  font: inherit; font-size: 1rem; font-weight: 500; letter-spacing: 0; text-transform: none; line-height: normal;
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
 .ctrl::placeholder { color: var(--text-muted); opacity: 1; }
 .ctrl:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
 .ctrl:focus, .ctrl:focus-visible { outline: none; border-color: var(--primary); background-color: var(--bg-card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
-select.ctrl {
-  padding-right: 2.4rem; cursor: pointer; text-overflow: ellipsis; white-space: nowrap;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237C8BA1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 16px;
+/* Combo: mesmo visual do filtro de Parcelamentos (fundo do card, sombra leve, texto forte, seta azul). */
+select.ctrl, select.input, select.modal-input {
+  -webkit-appearance: none; appearance: none; min-height: 46px; border-radius: 12px !important;
+  padding-right: 2.6rem; cursor: pointer; text-overflow: ellipsis; white-space: nowrap;
+  background-color: var(--bg-card); box-shadow: var(--shadow-card); font-weight: 600;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232F66D5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 0.85rem center; background-size: 16px;
 }
+select.ctrl:hover, select.input:hover, select.modal-input:hover { border-color: var(--primary); }
 .ctrl::-webkit-date-and-time-value { text-align: left; }
 .ctrl::-webkit-datetime-edit, .ctrl::-webkit-datetime-edit-fields-wrapper { color: var(--text-heading); padding: 0; }
 .ctrl::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }

@@ -26,8 +26,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Barao Finance" />
-  <link rel="stylesheet" href="../css/app.css" />
-  <script src="../js/app-runtime.js"></script>
+  <link rel="stylesheet" href="../css/app.css?v=<?= @filemtime(__DIR__ . '/../css/app.css') ?>" />
+  <script src="../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../js/app-runtime.js') ?>"></script>
 </head>
 <body>
 <div class="app-layout">
@@ -343,8 +343,8 @@
   </div>
 </section>
 
-<script src="../js/pwa.js"></script>
-<script src="../js/models/User.js"></script>
+<script src="../js/pwa.js?v=<?= @filemtime(__DIR__ . '/../js/pwa.js') ?>"></script>
+<script src="../js/models/User.js?v=<?= @filemtime(__DIR__ . '/../js/models/User.js') ?>"></script>
 <script>
   // ── Verificação de sessão ────────────────────────────────────
   const session = UserModel.getSession();

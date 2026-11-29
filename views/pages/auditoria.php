@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Auditoria</title>
-  <link rel="stylesheet" href="../../css/app.css" />
-  <script src="../../js/app-runtime.js"></script>
+  <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
+  <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
   <style>
     .au-filtro { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; font-size: .8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
     .au-select { position: relative; display: inline-flex; align-items: center; }
     .au-select select {
-      appearance: none; -webkit-appearance: none; min-height: 42px; min-width: 240px; padding: 0 2.6rem 0 1rem;
+      appearance: none; -webkit-appearance: none; min-height: 46px; min-width: 240px; padding: 0 2.6rem 0 1rem;
       border: 1.5px solid var(--border); border-radius: 12px; background: var(--bg-card); color: var(--text-heading);
       font: inherit; font-size: .92rem; font-weight: 600; text-transform: none; letter-spacing: 0; box-shadow: var(--shadow-card); cursor: pointer;
     }
@@ -109,7 +109,7 @@
         }
         const item = el('div', 'au-item');
         const ic = el('div', 'au-ic' + (i.ok ? '' : ' falha'));
-        ic.appendChild(Icone.el(ICONE[i.tipo] || 'arquivo'));
+        try { ic.appendChild(Icone.el(ICONE[i.tipo] || 'arquivo')); } catch (_) { /* ícone ausente não pode esconder a lista */ }
         const main = el('div');
         const titulo = el('div', 'au-titulo', i.titulo);
         if (!i.ok) titulo.appendChild(el('span', 'au-falha', i.tipo === 'bancos' ? 'atenção' : 'falhou'));

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Parcelamentos</title>
-  <link rel="stylesheet" href="../../css/app.css" />
-  <script src="../../js/app-runtime.js"></script>
+  <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
+  <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
   <style>
     .pc-resumo { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
     .pc-resumo .card { padding: 1rem; }
@@ -16,7 +16,7 @@
     .pc-select { position: relative; display: inline-flex; align-items: center; }
     .pc-select select {
       appearance: none; -webkit-appearance: none;
-      min-height: 42px; min-width: 220px; padding: 0 2.6rem 0 1rem;
+      min-height: 46px; min-width: 220px; padding: 0 2.6rem 0 1rem;
       border: 1.5px solid var(--border); border-radius: 12px;
       background: var(--bg-card); color: var(--text-heading);
       font: inherit; font-size: .92rem; font-weight: 600; text-transform: none; letter-spacing: 0;
@@ -44,7 +44,7 @@
     .pc-barra i { display: block; height: 100%; background: var(--primary); }
     .pc-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .15rem .75rem; font-size: .78rem; color: var(--text-muted); }
     .pc-quem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-muted); }
-    .pc-quem input { height: 40px; }
+
     .pc-quem .ok { color: var(--success); font-size: .75rem; }
     .pc-rec { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .75rem; color: var(--text-muted); }
     .pc-rec button { border: 1.5px solid var(--border); background: var(--bg-card); color: var(--text-heading); border-radius: 6px; padding: .2rem .5rem; font-size: .75rem; cursor: pointer; }

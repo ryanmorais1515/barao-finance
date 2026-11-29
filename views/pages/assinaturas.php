@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Assinaturas</title>
-  <link rel="stylesheet" href="../../css/app.css" />
-  <script src="../../js/app-runtime.js"></script>
-  <script src="../../js/pierre-sync.js"></script>
+  <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
+  <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
+  <script src="../../js/pierre-sync.js?v=<?= @filemtime(__DIR__ . '/../../js/pierre-sync.js') ?>"></script>
   <style>
     .btn-inline {
       text-decoration: none;
