@@ -588,8 +588,8 @@
                 <strong>${a.categoria || '—'}</strong>
               </div>
               <div>
-                Tipo de conta
-                <strong>${a.conta_tipo || '—'}</strong>
+                Pago com
+                <strong>${({ CREDIT: 'Cartão de crédito', BANK: 'Conta / débito' })[a.conta_tipo] || a.conta_tipo || '—'}</strong>
               </div>
             </div>
             <div class="assinatura-actions">

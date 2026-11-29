@@ -46,7 +46,6 @@ function evolution(string $metodo, string $caminho, ?array $corpo = null): array
     ] + ($corpo !== null ? [CURLOPT_POSTFIELDS => json_encode($corpo)] : []));
     $txt = curl_exec($ch);
     $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
     return [$http, json_decode((string)$txt, true)];
 }
 

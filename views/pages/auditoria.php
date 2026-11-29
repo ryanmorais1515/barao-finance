@@ -20,9 +20,9 @@
     .au-lista { padding: .25rem 1rem; }
     .au-item { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: .75rem; padding: .75rem 0; border-bottom: 1px solid var(--border); align-items: start; }
     .au-item:last-child { border-bottom: none; }
-    .au-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 1rem; }
-    .au-ic.whatsapp { background: color-mix(in srgb, #25D366 16%, transparent); }
-    .au-ic.bancos { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+    .au-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-light); color: var(--primary); }
+    .au-ic svg { width: 18px; height: 18px; }
+    .au-ic.falha { background: var(--danger-light); color: var(--danger-text); }
     .au-titulo { font-size: .9rem; font-weight: 700; color: var(--text-heading); display: flex; align-items: center; gap: .4rem; }
     .au-falha { font-size: .68rem; font-weight: 800; color: var(--danger-text); background: var(--danger-light); padding: .1rem .45rem; border-radius: 999px; }
     .au-det { font-size: .8rem; color: var(--text-body); margin-top: .15rem; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -62,7 +62,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-    const ICONE = { whatsapp: '💬', bancos: '🏦' };
+    const ICONE = { whatsapp: 'conversa', bancos: 'banco' };
     const FUSO = 'America/Sao_Paulo';
 
     function apiBase() {
@@ -108,8 +108,8 @@
           box.appendChild(lista);
         }
         const item = el('div', 'au-item');
-        const ic = el('div', 'au-ic ' + i.tipo, ICONE[i.tipo] || '•');
-        ic.setAttribute('aria-hidden', 'true');
+        const ic = el('div', 'au-ic' + (i.ok ? '' : ' falha'));
+        ic.appendChild(Icone.el(ICONE[i.tipo] || 'arquivo'));
         const main = el('div');
         const titulo = el('div', 'au-titulo', i.titulo);
         if (!i.ok) titulo.appendChild(el('span', 'au-falha', i.tipo === 'bancos' ? 'atenção' : 'falhou'));

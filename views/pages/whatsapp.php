@@ -41,6 +41,7 @@
     .wa-rodape { display: flex; justify-content: center; gap: .4rem; flex-wrap: wrap; }
 
     .wa-saude { padding: .4rem 1.1rem; }
+    .wa [hidden] { display: none !important; }
     .wa-saude summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: .88rem; font-weight: 700; color: var(--text-heading); }
     .wa-saude summary::-webkit-details-marker { display: none; }
     .wa-saude summary .resumo { font-weight: 600; color: var(--text-muted); font-size: .82rem; }

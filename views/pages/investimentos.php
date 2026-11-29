@@ -73,7 +73,7 @@
       <div class="field">
         <label class="label" for="ov-valor">Quanto você tem investido nesta conta hoje</label>
         <input class="input" id="ov-valor" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" />
-        <span class="hint">Veja o valor no app do banco. Deixe em branco para voltar a usar só o que a Pierre informa.</span>
+        <span class="hint">Veja o valor no app do banco. Deixe em branco para voltar a usar só o que o banco informa.</span>
       </div>
       <div class="sheet-msg" id="ov-msg"></div>
       <div class="sheet-actions">
@@ -117,7 +117,7 @@
       const topo = $('topo'); topo.textContent = '';
       const t = el('div', 'panel total');
       t.append(el('small', null, 'Total investido'), el('div', 'big', brl(dados.total)));
-      t.appendChild(el('div', 'aviso', 'A Pierre não informa o saldo dos seus investimentos: ela só mostra o dinheiro que rende na própria conta e as movimentações. Para o total ficar certo, toque em "Informar saldo" em cada conta e digite o valor do app do banco.'));
+      t.appendChild(el('div', 'aviso', 'O banco não informa o saldo dos seus investimentos: só o dinheiro que rende na própria conta e as movimentações. Para o total ficar certo, toque em "Informar saldo" em cada conta e digite o valor do app do banco.'));
       topo.appendChild(t);
 
       const box = $('contas'); box.textContent = '';
@@ -136,7 +136,7 @@
       const valor = usaManual ? c.saldo_informado : c.saldo_api;
       const d = el('div', 'destaque');
       d.append(el('small', null, 'Investido'), el('div', 'big', brl(valor)),
-        el('div', 'fonte', usaManual ? 'Informado por você' + (c.informado_em ? ' em ' + new Date(c.informado_em).toLocaleDateString('pt-BR') : '') : 'Informado pela Pierre (saldo que rende na conta)'));
+        el('div', 'fonte', usaManual ? 'Informado por você' + (c.informado_em ? ' em ' + new Date(c.informado_em).toLocaleDateString('pt-BR') : '') : 'Informado pelo banco (saldo que rende na conta)'));
       card.appendChild(d);
 
       if (c.cheque_especial_usado > 0) card.appendChild(el('div', 'alerta', `Cheque especial em uso: ${brl(c.cheque_especial_usado)}. Isso é dívida, não investimento.`));

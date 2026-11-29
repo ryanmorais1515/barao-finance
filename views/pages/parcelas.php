@@ -26,7 +26,7 @@
     .pc-select select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
     .pc-select svg { position: absolute; right: .85rem; width: 16px; height: 16px; color: var(--primary); pointer-events: none; }
     @media (max-width: 640px) { .pc-filtros { flex-direction: column; align-items: stretch; gap: .35rem; } .pc-select select { width: 100%; } }
-    .pc-form input { border: 1.5px solid var(--border); border-radius: 8px; padding: .45rem .6rem; font-size: .9rem; background: var(--bg-card); color: var(--text-heading); }
+    .pc-form input:not(.ctrl) { border: 1.5px solid var(--border); border-radius: 8px; padding: .45rem .6rem; font-size: .9rem; background: var(--bg-card); color: var(--text-heading); }
     .pc-form { padding: 1rem; margin-bottom: 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
     .pc-form[hidden] { display: none; }
     .pc-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .78rem; color: var(--text-muted); }
@@ -42,15 +42,16 @@
     .pc-valor small { display: block; font-weight: 400; font-size: .72rem; color: var(--text-muted); }
     .pc-barra { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
     .pc-barra i { display: block; height: 100%; background: var(--primary); }
-    .pc-info { display: flex; justify-content: space-between; font-size: .78rem; color: var(--text-muted); }
-    .pc-quem { display: flex; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-muted); }
-    .pc-quem input { flex: 1; min-width: 0; border: 1.5px solid var(--border); border-radius: 8px; padding: .4rem .6rem; font-size: .85rem; background: var(--bg-card); color: var(--text-heading); }
-    .pc-quem .ok { color: var(--success); font-size: .75rem; min-width: 3.5em; }
+    .pc-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .15rem .75rem; font-size: .78rem; color: var(--text-muted); }
+    .pc-quem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-muted); }
+    .pc-quem input { height: 40px; }
+    .pc-quem .ok { color: var(--success); font-size: .75rem; }
     .pc-rec { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .75rem; color: var(--text-muted); }
     .pc-rec button { border: 1.5px solid var(--border); background: var(--bg-card); color: var(--text-heading); border-radius: 6px; padding: .2rem .5rem; font-size: .75rem; cursor: pointer; }
     .pc-rec button[aria-pressed="true"] { background: var(--success); border-color: var(--success); color: #fff; }
     .pc-acoes { display: flex; justify-content: flex-end; }
-    .pc-link { background: none; border: 0; color: var(--text-muted); font-size: .75rem; text-decoration: underline; cursor: pointer; padding: 0; }
+    .pc-link { background: none; border: 0; color: var(--text-muted); font-size: .78rem !important; font-weight: 600; cursor: pointer; padding: .25rem 0; }
+    .pc-link:hover { color: var(--primary); }
     .pc-vazio { padding: 2.5rem 1rem; text-align: center; color: var(--text-muted); font-size: .9rem; }
   </style>
 </head>
@@ -67,12 +68,12 @@
   </div>
 
   <form class="card pc-form" id="pc-form" hidden>
-    <label>Descrição *<input name="descricao" required maxlength="200" placeholder="Ex.: MacBook" /></label>
-    <label>Cartão ou loja<input name="cartao" maxlength="80" placeholder="Ex.: cartão da Maria" /></label>
-    <label>Valor da parcela (R$) *<input name="valor_parcela" required type="number" min="0.01" step="0.01" inputmode="decimal" /></label>
-    <label>Nº de parcelas *<input name="parcelas" required type="number" min="1" max="120" step="1" inputmode="numeric" /></label>
-    <label>Mês da 1ª parcela *<input name="primeiro_mes" required type="month" /></label>
-    <label>De quem<input name="responsavel" maxlength="80" list="pc-pessoas" placeholder="Vazio = minha" /></label>
+    <label class="campo">Descrição *<input class="ctrl" name="descricao" required maxlength="200" placeholder="Ex.: MacBook" /></label>
+    <label class="campo">Cartão ou loja<input class="ctrl" name="cartao" maxlength="80" placeholder="Ex.: cartão da Maria" /></label>
+    <label class="campo">Valor da parcela (R$) *<input class="ctrl" name="valor_parcela" required type="number" min="0.01" step="0.01" inputmode="decimal" /></label>
+    <label class="campo">Nº de parcelas *<input class="ctrl" name="parcelas" required type="number" min="1" max="120" step="1" inputmode="numeric" /></label>
+    <label class="campo">Mês da 1ª parcela *<input class="ctrl" name="primeiro_mes" required type="month" /></label>
+    <label class="campo">De quem<input class="ctrl" name="responsavel" maxlength="80" list="pc-pessoas" placeholder="Vazio = minha" /></label>
     <div class="pc-form-acoes">
       <span class="erro" id="pc-form-erro" aria-live="polite"></span>
       <button class="btn-sync secondary" type="button" id="pc-cancelar">Cancelar</button>
@@ -202,8 +203,10 @@
       const quem = el('label', 'pc-quem');
       const inp = document.createElement('input');
       inp.type = 'text';
+      inp.className = 'ctrl';
       inp.maxLength = 80;
-      inp.placeholder = 'Minha (ou nome de quem usou o cartão)';
+      inp.placeholder = 'Minha';
+      inp.setAttribute('aria-label', 'De quem é esta compra (vazio = minha)');
       inp.value = p.responsavel || '';
       inp.setAttribute('list', 'pc-pessoas');
       const ok = el('span', 'ok');

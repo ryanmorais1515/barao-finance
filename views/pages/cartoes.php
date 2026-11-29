@@ -161,7 +161,7 @@
       <line x1="1" y1="10" x2="23" y2="10"/>
     </svg>
     <strong>Nenhum cartão encontrado</strong>
-    <p>Seus cartões aparecerão aqui após serem conectados via <strong>Pierre Finance</strong>.</p>
+    <p>Seus cartões aparecerão aqui após serem conectados no <strong>Meu Pluggy</strong>.</p>
   </div>
 
   <div class="card empty-cartoes" id="cartoes-erro" style="display:none">

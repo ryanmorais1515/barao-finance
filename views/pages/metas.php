@@ -84,7 +84,10 @@
     .transf-btn { justify-self: end; min-height: 30px; padding: 0 0.7rem; border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg-card); color: var(--text-muted); font-size: 0.72rem; font-weight: 700; cursor: pointer; }
     .transf-btn:hover { border-color: var(--primary); color: var(--primary); }
     .como { margin-top: 0.6rem; font-size: 0.76rem; color: var(--text-muted); }
-    .como summary { cursor: pointer; font-weight: 700; color: var(--text-body); min-height: 32px; display: flex; align-items: center; }
+    .como summary { cursor: pointer; font-weight: 700; color: var(--text-body); min-height: 32px; display: flex; align-items: center; gap: .35rem; list-style: none; }
+    .como summary::-webkit-details-marker { display: none; }
+    .como summary::after { content: '›'; font-size: 1.1rem; transition: transform .15s; }
+    .como[open] summary::after { transform: rotate(90deg); }
     .como p { margin: 0.2rem 0 0; line-height: 1.45; }
     @media (max-width: 560px) {
       .kpis { grid-template-columns: 1fr 1fr; }

@@ -223,7 +223,7 @@
   <div class="card nb-summary" id="card-hoje" style="cursor:pointer" role="button" tabindex="0" aria-label="Abrir metas">
     <div class="nb-summary-top">
       <span class="nb-summary-title">Posso gastar hoje</span>
-      <span class="nb-feed-sub">Assistente IA ›</span>
+      <span class="nb-feed-sub">Metas ›</span>
     </div>
     <div class="nb-summary-value" id="hoje-valor">R$ —</div>
     <div class="nb-feed-sub" id="hoje-sub"></div>

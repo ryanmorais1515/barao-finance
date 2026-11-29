@@ -17,7 +17,8 @@
     .conta-card {
       background: var(--bg-card);
       border: 1.5px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
       padding: 1.25rem;
       display: flex;
       flex-direction: column;
@@ -78,10 +79,9 @@
     .mv-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); }
     .mv-sub { font-size: .76rem; color: var(--text-muted); margin-top: .15rem; }
     .mv-close { width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-body); font-size: 1.1rem; cursor: pointer; flex: none; }
-    .mv-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin-bottom: .6rem; }
-    .mv-filtros label { display: flex; flex-direction: column; gap: .2rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
-    .mv-filtros select, .mv-filtros input { min-height: 40px; border: 1.5px solid var(--border); border-radius: 10px; padding: 0 .6rem; background: var(--bg-input); color: var(--text-heading); font: inherit; font-size: .88rem; text-transform: none; letter-spacing: 0; font-weight: 500; }
-    .mv-filtros select:focus-visible, .mv-filtros input:focus-visible { outline: none; border-color: var(--primary); }
+    .mv-filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-bottom: .8rem; }
+    .mv-filtros .inteiro { grid-column: 1 / -1; }
+    .mv-filtros [hidden] { display: none; }
     .mv-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; padding: .25rem; margin-bottom: .8rem; border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border); }
     .mv-seg button { min-height: 36px; border: none; border-radius: 9px; background: transparent; color: var(--text-muted); font-weight: 700; font-size: .84rem; cursor: pointer; }
     .mv-seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
@@ -105,7 +105,6 @@
     @media (max-width: 640px) {
       .mv-overlay { align-items: flex-end; padding: 0; }
       .mv-sheet { max-width: none; border-radius: 22px 22px 0 0; }
-      .mv-filtros { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -134,7 +133,7 @@
       <line x1="2" y1="10" x2="22" y2="10"/>
     </svg>
     <strong>Nenhuma conta bancária encontrada</strong>
-    <p>Conecte suas contas bancárias via <strong>Pierre Finance</strong> para visualizar saldos.</p>
+    <p>Conecte seus bancos no <strong>Meu Pluggy</strong> para ver os saldos aqui.</p>
   </div>
 
   <div class="card empty-contas" id="contas-erro" style="display:none">
@@ -142,7 +141,7 @@
       <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
     </svg>
     <strong>Erro ao carregar contas</strong>
-    <p id="contas-erro-msg">Não foi possível conectar ao Pierre Finance.</p>
+    <p id="contas-erro-msg">Não foi possível carregar as contas.</p>
   </div>
 
   <div class="mv-overlay" id="mv-overlay">
@@ -155,11 +154,11 @@
         <button type="button" class="mv-close" id="mv-close" aria-label="Fechar">✕</button>
       </div>
       <div class="mv-filtros">
-        <label>Período<select id="mv-periodo"></select></label>
-        <label id="mv-de-l" hidden>De<input type="date" id="mv-de" /></label>
-        <label id="mv-ate-l" hidden>Até<input type="date" id="mv-ate" /></label>
-        <label>Para o que foi<select id="mv-cat"><option value="">Todas as categorias</option></select></label>
-        <label>Buscar<input type="search" id="mv-busca" placeholder="Nome, PIX, loja…" /></label>
+        <input class="ctrl inteiro" type="search" id="mv-busca" placeholder="Buscar por nome, PIX, loja…" aria-label="Buscar" />
+        <label class="campo">Período<select class="ctrl" id="mv-periodo"></select></label>
+        <label class="campo">Para o que foi<select class="ctrl" id="mv-cat"><option value="">Todas</option></select></label>
+        <label class="campo" id="mv-de-l" hidden>De<input class="ctrl" type="date" id="mv-de" /></label>
+        <label class="campo" id="mv-ate-l" hidden>Até<input class="ctrl" type="date" id="mv-ate" /></label>
       </div>
       <div class="mv-seg" role="group" aria-label="Tipo de movimentação">
         <button type="button" data-tipo="" aria-pressed="true">Todas</button>
@@ -220,7 +219,7 @@
           const saldo   = formatBRL(c.accountBalance ?? 0);
           const numero  = c.bankData?.transferNumber ? `Ag. ${c.bankData.transferNumber}` : '';
           const logo    = logoInstituicao(c);
-          // Data em que o banco atualizou na Pierre. Conexão parada = saldo antigo, não o atual.
+          // Data em que o banco atualizou no Meu Pluggy. Conexão parada = saldo antigo, não o atual.
           const atualizadoEm = new Date(c.itemLastUpdatedAt || c._sincronizado_em || NaN);
           const parada = !isNaN(atualizadoEm) && (Date.now() - atualizadoEm) > 2 * 864e5;
           const quando = isNaN(atualizadoEm) ? ''
@@ -325,7 +324,7 @@
         // Categorias do período, para o filtro "Para o que foi".
         const sel = mv('mv-cat'), atual = sel.value;
         const cats = [...new Set(mvTxs.map((t) => t.category || 'Sem categoria'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-        sel.replaceChildren(Object.assign(mvEl('option', null, 'Todas as categorias'), { value: '' }));
+        sel.replaceChildren(Object.assign(mvEl('option', null, 'Todas'), { value: '' }));
         cats.forEach((c) => sel.appendChild(Object.assign(mvEl('option', null, c), { value: c })));
         sel.value = cats.includes(atual) ? atual : '';
         mvRender();

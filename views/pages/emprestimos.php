@@ -72,7 +72,7 @@
   <div class="page-header">
     <div class="page-header-left">
       <h1>Empréstimos</h1>
-      <p>Contratos, parcelas e quando terminam. Entram sozinhos nas despesas previstas.</p>
+      <p>Contratos, parcelas e quando terminam.</p>
     </div>
   </div>
 
@@ -185,7 +185,7 @@
 
       const box = $('contratos'); box.textContent = '';
       if (!d.contratos.length) {
-        const e = el('div', 'empty', 'Nenhum contrato cadastrado. A Pierre não informa os dados do contrato (parcelas e início), então confirme abaixo os pagamentos que encontrei ou toque em + para cadastrar.');
+        const e = el('div', 'empty', 'Nenhum contrato cadastrado. O banco não informa os dados do contrato (parcelas e início), então confirme abaixo os pagamentos que encontrei ou toque em + para cadastrar.');
         e.style.gridColumn = '1 / -1'; box.appendChild(e);
       }
       d.contratos.forEach((c) => box.appendChild(cartao(c)));
@@ -301,7 +301,7 @@
 
     async function excluir() {
       if (!editando) return;
-      if (!(await BFApp.modalConfirm(`Excluir o contrato "${editando.nome}"? Ele deixa de aparecer nas despesas previstas.`, 'Excluir contrato'))) return;
+      if (!(await BFApp.modalConfirm(`Excluir o contrato "${editando.nome}"? Ele deixa de contar no seu gasto mensal.`, 'Excluir contrato'))) return;
       try { await api({ acao: 'excluir', id: editando.id }); fechar(); await carregar(); }
       catch (e) { $('f-msg').textContent = e.message; }
     }
