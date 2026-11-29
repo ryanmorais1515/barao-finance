@@ -16,6 +16,11 @@
 class PluggyClient
 {
     private const BASE = 'https://api.pluggy.ai';
+    /** Conector do Meu Pluggy: o item não diz o banco de origem, então a logo vem do nome do banco. */
+    private const CONECTOR_MEU_PLUGGY = 200;
+    /** Nome do banco (minúsculo) => id do conector na Pluggy, que dá a logo em connector-icons/{id}.svg. */
+    /** Banco fora da lista fica sem logo (a tela mostra o ícone genérico). */
+    private const LOGOS = ['santander' => 208, 'nubank' => 212, 'inter' => 215, 'mercado pago' => 206];
 
     private ?string $apiKey = null;
     /** @var array<string,string> itemId => nome do banco */
@@ -85,6 +90,11 @@ class PluggyClient
         foreach ($ids as $id) {
             $item = $r["item:$id"];
             $banco = $this->itens[$id] ?: ($item['connector']['name'] ?? null);
+            $logo = $item['connector']['imageUrl'] ?? null;
+            if ((int)($item['connector']['id'] ?? 0) === self::CONECTOR_MEU_PLUGGY) {
+                $cod = self::LOGOS[mb_strtolower(trim((string)$banco))] ?? null;
+                $logo = $cod ? "https://cdn.pluggy.ai/assets/connector-icons/$cod.svg" : null;
+            }
             foreach ($r["contas:$id"]['results'] ?? [] as $a) {
                 $contas[] = [
                     'id'                => $a['id'],
@@ -97,7 +107,7 @@ class PluggyClient
                     'currencyCode'      => $a['currencyCode'] ?? 'BRL',
                     'itemId'            => $id,
                     'connectorName'     => $banco,
-                    'connectorImageUrl' => $item['connector']['imageUrl'] ?? null,
+                    'connectorImageUrl' => $logo,
                     'itemLastUpdatedAt' => $item['lastUpdatedAt'] ?? null,
                     'itemStatus'        => $item['status'] ?? null,
                     'itemIsActive'      => ($item['status'] ?? '') !== 'LOGIN_ERROR',
