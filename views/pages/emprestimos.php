@@ -28,9 +28,19 @@
     .bar > i { display: block; height: 100%; border-radius: 99px; background: var(--page-accent); }
     .prog { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem; }
     .prog b { color: var(--text-heading); }
-    .datas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-    .datas div { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: 0.5rem 0.65rem; font-size: 0.72rem; color: var(--text-muted); }
-    .datas b { display: block; font-size: 0.86rem; color: var(--text-heading); margin-top: 0.1rem; }
+    .datas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; }
+    .datas div { padding: 0.5rem 0.6rem; font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; min-width: 0; }
+    .datas div + div { border-left: 1px solid var(--border); }
+    .datas b { display: block; font-size: 0.86rem; color: var(--text-heading); margin-top: 0.15rem; text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.3rem; }
+    .chip { font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--bg-input); color: var(--text-muted); border: 1px solid var(--border); }
+    .chip.futuro { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); border-color: transparent; }
+    .det summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.35rem; min-height: 36px; font-size: 0.8rem; font-weight: 700; color: var(--text-body); }
+    .det summary::-webkit-details-marker { display: none; }
+    .det summary::after { content: '›'; font-size: 1.1rem; transition: transform .15s; }
+    .det[open] summary::after { transform: rotate(90deg); }
+    .det > div { display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 0.3rem; }
+    .kpi span { display: block; font-size: 0.68rem; color: var(--text-muted); margin-top: 0.15rem; }
     .adiant { border-top: 1px solid var(--border); padding-top: 0.6rem; }
     .adiant-h { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.3rem; }
     .adiant-i { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-body); padding: 0.25rem 0; }
@@ -39,7 +49,8 @@
     .adiant-i button { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-muted); cursor: pointer; }
     .economia { color: var(--success); font-weight: 700; }
     .acoes { display: flex; gap: 0.5rem; }
-    .acoes .btn { flex: 1; }
+    .acoes .btn { flex: 1; min-height: 40px; }
+    .acoes .btn.acento { background: var(--bg-card); color: var(--page-accent); border-color: color-mix(in srgb, var(--page-accent) 55%, var(--border)); }
     .nota { font-size: 0.74rem; color: var(--text-muted); line-height: 1.45; }
     .sug { display: flex; flex-direction: column; gap: 0.5rem; }
     .sug-t { font-weight: 800; color: var(--text-heading); }
@@ -60,6 +71,9 @@
     .sheet-msg { min-height: 1rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--danger); }
     @media (max-width: 640px) {
       .inner-page { padding: 1rem 0.85rem; padding-bottom: 5.8rem; }
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .kpis .kpi:first-child { grid-column: 1 / -1; }
+      .kpis .kpi:first-child b { font-size: 1.25rem; }
       .grid { grid-template-columns: 1fr; }
       .overlay { align-items: flex-end; padding: 0; }
       .sheet { max-width: none; border-radius: 22px 22px 0 0; padding-bottom: 1.2rem; }
@@ -188,7 +202,18 @@
       try { d = await api(); } catch (e) { BFApp.modalAlert(e.message, 'Empréstimos'); return; }
 
       $('kpis').textContent = '';
-      $('kpis').append(kpi('Parcelas por mês', brl(d.resumo.parcela_mensal_total)), kpi('Ainda a pagar', brl(d.resumo.valor_restante_total)), kpi('Contratos ativos', String(d.resumo.contratos_ativos)));
+      // Próximo mês de cobrança: soma só as parcelas que vencem nele (contrato que ainda não começou fica de fora).
+      const ativos = d.contratos.filter((c) => !c.quitado && c.proxima_parcela);
+      const mesProx = ativos.map((c) => c.proxima_parcela.slice(0, 7)).sort()[0];
+      const noMes = ativos.filter((c) => c.proxima_parcela.slice(0, 7) === mesProx).reduce((s, c) => s + c.valor_parcela, 0);
+      const cheio = ativos.reduce((s, c) => s + c.valor_parcela, 0);
+      const nomeMes = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' }); };
+      const k1 = kpi(mesProx ? 'Parcelas em ' + nomeMes(mesProx) : 'Parcelas por mês', brl(mesProx ? noMes : 0));
+      if (mesProx && cheio - noMes > 0.005) {
+        const futuros = ativos.filter((c) => c.proxima_parcela.slice(0, 7) > mesProx).map((c) => c.proxima_parcela.slice(0, 7)).sort();
+        k1.appendChild(el('span', null, `${brl(cheio)}/mês a partir de ${nomeMes(futuros[futuros.length - 1])}`));
+      }
+      $('kpis').append(k1, kpi('Falta pagar', brl(d.resumo.valor_restante_total)), kpi('Contratos', String(d.resumo.contratos_ativos)));
 
       const box = $('contratos'); box.textContent = '';
       if (!d.contratos.length) {
@@ -202,30 +227,43 @@
       d.sugestoes.forEach((s) => sb.appendChild(sugestao(s)));
     }
 
+    const mesAno = (iso) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('. de ', '/').replace('.', '');
+
     function cartao(c) {
       const card = el('div', 'panel contrato');
+      const naoComecou = c.primeira_parcela && new Date(c.primeira_parcela + 'T12:00:00') > new Date() && c.parcelas_pagas === 0;
+
       const top = el('div', 'c-top');
-      const l = el('div'); l.append(el('div', 'c-nome', c.nome), el('div', 'c-sub', (c.credor || 'Credor não informado') + (c.forma === 'folha' ? ' · desconto em folha' : '')));
+      const l = el('div');
+      l.append(el('div', 'c-nome', c.nome));
+      const chips = el('div', 'chips');
+      chips.append(el('span', 'chip', c.credor || 'Credor não informado'), el('span', 'chip', c.forma === 'folha' ? 'Desconto em folha' : 'Débito em conta'));
+      if (naoComecou) chips.appendChild(el('span', 'chip futuro', 'Começa em ' + dataBR(c.primeira_parcela)));
+      l.appendChild(chips);
       const p = el('div', 'c-parcela', brl(c.valor_parcela)); p.appendChild(el('small', null, 'por mês'));
       top.append(l, p); card.appendChild(top);
 
       const prog = el('div'); const bar = el('div', 'bar'); const f = document.createElement('i'); f.style.width = c.progresso + '%'; bar.appendChild(f);
+      bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${c.progresso}% pago`);
       const line = el('div', 'prog');
       const esq = el('span');
-      esq.append(document.createTextNode('Pagas '), el('b', null, `${c.parcelas_pagas}`));
-      if (c.parcelas_adiantadas > 0) esq.append(document.createTextNode(' + '), el('b', null, `${c.parcelas_adiantadas} adiantada(s)`));
-      esq.append(document.createTextNode(` de ${c.total_parcelas}`));
-      line.append(esq, el('span', null, c.quitado ? 'Quitado' : `Faltam ${c.parcelas_restantes}`));
+      esq.append(el('b', null, `${c.parcelas_pagas}`), document.createTextNode(` de ${c.total_parcelas} pagas`));
+      if (c.parcelas_adiantadas > 0) esq.append(document.createTextNode(' + '), el('b', null, `${c.parcelas_adiantadas}`), document.createTextNode(' adiantadas'));
+      line.append(esq, el('span', null, c.quitado ? 'Quitado' : `faltam ${c.parcelas_restantes}`));
       prog.append(bar, line); card.appendChild(prog);
 
       const datas = el('div', 'datas');
-      [['Começou em', dataBR(c.primeira_parcela)], ['Termina em', dataBR(c.ultima_parcela)],
-       ['Próxima parcela', c.proxima_parcela ? dataBR(c.proxima_parcela) : '—'], ['Falta pagar', brl(c.valor_restante)]]
+      [['Próxima', c.proxima_parcela ? dataBR(c.proxima_parcela).slice(0, 5) : '—'], ['Termina', mesAno(c.ultima_parcela)], ['Falta', brl(c.valor_restante)]]
         .forEach(([r, v]) => { const d = el('div'); d.append(document.createTextNode(r), el('b', null, v)); datas.appendChild(d); });
       card.appendChild(datas);
 
-      if (c.parcela_final !== null) card.appendChild(el('div', 'nota', `A última parcela fica em ${brl(c.parcela_final)} por causa dos adiantamentos.`));
-      if (c.ultima_parcela !== c.termino_original) card.appendChild(el('div', 'nota', `Término original: ${dataBR(c.termino_original)}. Com os adiantamentos, termina em ${dataBR(c.ultima_parcela)}.`));
+      // O que é detalhe fica recolhido: no celular cada card ocupava a tela inteira.
+      const det = el('details', 'det');
+      const resumo = el('summary', null, 'Detalhes');
+      const corpo = el('div');
+      corpo.appendChild(el('div', 'nota', `1ª parcela em ${dataBR(c.primeira_parcela)} · última em ${dataBR(c.ultima_parcela)} · total do contrato ${brl(c.valor_total)}.`));
+      if (c.parcela_final !== null) corpo.appendChild(el('div', 'nota', `A última parcela fica em ${brl(c.parcela_final)} por causa dos adiantamentos.`));
+      if (c.ultima_parcela !== c.termino_original) corpo.appendChild(el('div', 'nota', `Término original: ${dataBR(c.termino_original)}. Com os adiantamentos, termina em ${dataBR(c.ultima_parcela)}.`));
 
       if (c.adiantamentos.length) {
         const box = el('div', 'adiant');
@@ -241,18 +279,20 @@
           x.addEventListener('click', () => removerAdiantamento(a.id));
           row.append(t, x); box.appendChild(row);
         });
-        card.appendChild(box);
+        corpo.appendChild(box);
       }
 
-      card.appendChild(el('div', 'nota', c.forma === 'folha'
-        ? `Parcelas pagas: ${c.parcelas_pagas}. Desconto em folha: vem abatido do salário, então não aparece no extrato e conta pelo calendário.`
+      corpo.appendChild(el('div', 'nota', c.forma === 'folha'
+        ? 'Vem descontado do salário: não aparece no extrato, então as parcelas pagas contam pelo calendário.'
         : c.origem_pagas === 'extrato'
-        ? `Parcelas pagas: ${c.parcelas_pagas}, contadas pelo seu extrato (o calendário indicaria ${c.pagas_calendario}).`
-        : `Parcelas pagas: ${c.parcelas_pagas}, contadas pelos vencimentos que já passaram` + (c.pagas_extrato ? ` (o extrato mostra ${c.pagas_extrato} pagamento(s) recentes).` : '. Se pagou fora de dia, ajuste a data da 1ª parcela.')));
+        ? `Parcelas pagas contadas pelo seu extrato (o calendário indicaria ${c.pagas_calendario}).`
+        : 'Parcelas pagas contadas pelos vencimentos que já passaram' + (c.pagas_extrato ? ` (o extrato mostra ${c.pagas_extrato} pagamento(s) recentes).` : '. Se pagou fora de dia, ajuste a data da 1ª parcela.')));
+      det.append(resumo, corpo);
+      card.appendChild(det);
 
       const acoes = el('div', 'acoes');
       if (!c.quitado) {
-        const ad = el('button', 'btn small', 'Adiantar parcelas'); ad.type = 'button';
+        const ad = el('button', 'btn small acento', 'Adiantar'); ad.type = 'button';
         ad.addEventListener('click', () => abrirAdiantamento(c)); acoes.appendChild(ad);
       }
       const b = el('button', 'btn outline small', 'Editar'); b.type = 'button';
