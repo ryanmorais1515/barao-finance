@@ -5,7 +5,7 @@
  * Situação do robô do WhatsApp (instância da Evolution API) e ações para corrigir pelo app.
  * Só o dono do robô (user_email em config/whatsapp.php) usa; a chave da Evolution fica no servidor.
  *
- * GET  → estado da conexão, número, webhook e últimas ações pedidas pelo WhatsApp
+ * GET  → estado da conexão, número e webhook (as ações pedidas pelo WhatsApp ficam na Auditoria)
  * POST {acao: 'conectar', numero?} → QR Code (e código de pareamento quando vem o número)
  * POST {acao: 'reiniciar'}         → reinicia a instância
  * POST {acao: 'corrigir_webhook'}  → aponta o webhook da instância para este servidor
@@ -15,7 +15,6 @@ require_once __DIR__ . '/../config/cors.php';
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/auth.php';
 require_once __DIR__ . '/../models/UserModel.php';
-require_once __DIR__ . '/../repositories/AssistenteRepository.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -142,5 +141,4 @@ jsonResponse(true, 'Situação do WhatsApp.', [
     'motivo'          => $motivo,
     'numero_autorizado' => $autorizado,
     'webhook_ok'      => $webhookOk,
-    'acoes'           => (new AssistenteRepository($userId))->acoesRecentes(15, 'whatsapp'),
 ]);

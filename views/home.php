@@ -137,12 +137,11 @@
 
       <span class="sidebar-section-label" style="margin-top:0.5rem;">Organização</span>
 
-      <a class="sidebar-nav-item" data-page="pages/categorias-selecao.php" href="#">
+      <a class="sidebar-nav-item" data-page="pages/auditoria.php" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="9 11 12 14 22 4"/>
-          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
         </svg>
-        Seleção de categorias
+        Auditoria
       </a>
 
       <span class="sidebar-section-label" style="margin-top:0.5rem;">Ferramentas</span>
@@ -310,12 +309,11 @@
       </svg>
       Assinaturas
     </a>
-    <a class="mobile-more-item" data-page="pages/categorias-selecao.php" href="#">
+    <a class="mobile-more-item" data-page="pages/auditoria.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="9 11 12 14 22 4"></polyline>
-        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
       </svg>
-      Categorias
+      Auditoria
     </a>
     <a class="mobile-more-item" data-page="pages/senhas.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

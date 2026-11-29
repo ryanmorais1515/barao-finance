@@ -96,6 +96,11 @@
     .mv-item-cat { font-size: .72rem; color: var(--text-muted); }
     .mv-item-val { font-size: .88rem; font-weight: 800; color: var(--text-heading); white-space: nowrap; }
     .mv-item-val.entrada { color: var(--success); }
+    .mv-catl { display: grid; grid-template-columns: minmax(0, 9rem) 1fr auto; align-items: center; gap: .6rem; width: 100%; padding: .4rem 0; border: 0; background: none; font: inherit; font-size: .82rem; color: var(--text-body); cursor: pointer; text-align: left; }
+    .mv-catl b { color: var(--text-heading); white-space: nowrap; }
+    .mv-catn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mv-catbar { height: 8px; border-radius: 4px; background: var(--bg-input); overflow: hidden; }
+    .mv-catbar i { display: block; height: 100%; border-radius: 4px; background: var(--danger); opacity: .7; }
     .mv-vazio { padding: 1.5rem .2rem; color: var(--text-muted); font-size: .86rem; text-align: center; }
     @media (max-width: 640px) {
       .mv-overlay { align-items: flex-end; padding: 0; }
@@ -348,6 +353,25 @@
       const box = mv('mv-lista');
       box.textContent = '';
       if (!lista.length) { box.appendChild(mvEl('div', 'mv-vazio', 'Nenhuma movimentação com esses filtros.')); return; }
+
+      // Onde foi o dinheiro: saídas do período por categoria (substitui a antiga tela de Categorias).
+      const porCat = {};
+      lista.forEach((t) => { if (BFFinance.classificar(t) === 'despesa') { const c = t.category || 'Sem categoria'; porCat[c] = (porCat[c] || 0) + Math.abs(Number(t.amount) || 0); } });
+      const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+      if (cats.length > 1 && !mv('mv-cat').value) {
+        box.appendChild(mvEl('div', 'mv-dia', 'Onde foi o dinheiro'));
+        const topo = cats[0][1];
+        cats.slice(0, 6).forEach(([c, v]) => {
+          const linha = mvEl('button', 'mv-catl');
+          linha.type = 'button';
+          linha.title = 'Ver só ' + c;
+          const bar = mvEl('span', 'mv-catbar'); const i = mvEl('i'); i.style.width = Math.round(100 * v / topo) + '%'; bar.appendChild(i);
+          linha.append(mvEl('span', 'mv-catn', c), bar, mvEl('b', null, formatBRL(v)));
+          linha.addEventListener('click', () => { mv('mv-cat').value = c; mvRender(); });
+          box.appendChild(linha);
+        });
+        box.appendChild(mvEl('div', 'mv-dia', 'Movimentações'));
+      }
       let dia = '';
       lista.forEach((t) => {
         const d = BFFinance.formatarDataHora(t.date).slice(0, 10);

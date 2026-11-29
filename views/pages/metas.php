@@ -68,12 +68,29 @@
     .switch { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; margin-top: 0.7rem; font-size: 0.86rem; color: var(--text-body); cursor: pointer; }
     .switch input { width: 22px; height: 22px; accent-color: var(--primary); flex: none; }
     .switch b { color: var(--text-heading); }
-    .transf { margin-top: 0.8rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
-    .transf-h { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin: 0.5rem 0 0.25rem; }
-    .transf-row { display: flex; justify-content: space-between; gap: 0.8rem; font-size: 0.8rem; color: var(--text-body); padding: 0.28rem 0; border-bottom: 1px solid var(--border); }
-    .transf-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .transf-row b { color: var(--text-heading); white-space: nowrap; }
-    .transf-btn { flex: none; min-height: 32px; padding: 0 0.6rem; border-radius: 8px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-muted); font-size: 0.7rem; font-weight: 700; cursor: pointer; }
+    .transf { margin-top: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.4rem; }
+    .transf-h { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin: 0.7rem 0 0.35rem; }
+    /* Mês: nome · barra proporcional · valor */
+    .mes-row { display: grid; grid-template-columns: 5.2rem 1fr auto; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--text-body); padding: 0.3rem 0; }
+    .mes-row b { color: var(--text-heading); white-space: nowrap; font-size: 0.82rem; }
+    .mes-bar { height: 8px; border-radius: 4px; background: var(--bg-input); overflow: hidden; }
+    .mes-bar i { display: block; height: 100%; border-radius: 4px; background: color-mix(in srgb, var(--page-accent, var(--primary)) 70%, transparent); }
+    /* Maiores: nome e valor na 1ª linha; data e ação na 2ª */
+    .tr-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.15rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+    .tr-item:last-child { border-bottom: none; }
+    .tr-nome { font-size: 0.86rem; font-weight: 600; color: var(--text-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tr-valor { font-size: 0.88rem; font-weight: 800; color: var(--text-heading); white-space: nowrap; text-align: right; }
+    .tr-data { font-size: 0.74rem; color: var(--text-muted); align-self: center; }
+    .transf-btn { justify-self: end; min-height: 30px; padding: 0 0.7rem; border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg-card); color: var(--text-muted); font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+    .transf-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .como { margin-top: 0.6rem; font-size: 0.76rem; color: var(--text-muted); }
+    .como summary { cursor: pointer; font-weight: 700; color: var(--text-body); min-height: 32px; display: flex; align-items: center; }
+    .como p { margin: 0.2rem 0 0; line-height: 1.45; }
+    @media (max-width: 560px) {
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .kpis > :last-child { grid-column: 1 / -1; }
+      .kpis > :last-child b { font-size: 1.25rem; }
+    }
     .chip-x { border: none; background: transparent; color: var(--text-muted); font-size: 0.8rem; cursor: pointer; padding: 0 0.1rem; min-width: 24px; min-height: 24px; }
     .note { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.6rem; line-height: 1.45; }
 
@@ -375,7 +392,10 @@
       else nota = `Gasto médio dos meses completos desde ${desde} (${analise.meses_considerados} mês(es)), sem contar pagamento de fatura (para não duplicar) nem transferências entre suas contas.`;
       if (emp.contratos > 0) nota += ` Inclui ${emp.contratos} empréstimo(s): ${brl(emp.parcela_mensal)} por mês` + (emp.termina_em ? `, até ${mesAno(emp.termina_em)}.` : '.');
       if (analise.investido_total > 0) nota += ` Seus investimentos (${brl(analise.investido_total)}) já contam como guardado nas metas.`;
-      panel.appendChild(el('div', 'note', nota));
+      // Explicação do cálculo fica recolhida: no celular ela ocupava meia tela.
+      const como = el('details', 'como');
+      como.append(el('summary', null, 'Como esse cálculo é feito'), el('p', null, nota));
+      panel.appendChild(como);
 
       // Transferências/PIX para terceiros: ficam FORA do gasto por padrão; aqui você vê o que são e escolhe.
       if (analise.transferencias_mensal > 0) {
@@ -399,15 +419,22 @@
         if (det.length) {
           const box2 = el('div', 'transf');
           box2.appendChild(el('div', 'transf-h', 'Transferências e PIX no período'));
-          (analise.transferencias_por_mes || []).forEach((m) => {
-            const r = el('div', 'transf-row');
-            r.append(el('span', null, mesCurto(m.mes)), strong(brl(m.total)));
+          const meses = analise.transferencias_por_mes || [];
+          const maior = Math.max(1, ...meses.map((m) => m.total));
+          meses.forEach((m) => {
+            const r = el('div', 'mes-row');
+            const bar = el('div', 'mes-bar'); const i = el('i'); i.style.width = Math.round(100 * m.total / maior) + '%'; bar.appendChild(i);
+            const [yy, mm] = String(m.mes).split('-').map(Number);
+            const rot = new Date(yy, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '/' + String(yy).slice(2);
+            r.append(el('span', null, rot), bar, strong(brl(m.total)));
             box2.appendChild(r);
           });
           box2.appendChild(el('div', 'transf-h', 'As maiores'));
           det.forEach((d) => {
-            const r = el('div', 'transf-row');
-            r.append(el('span', null, `${dataBR(d.data)} · ${d.destino}`), strong(brl(d.valor)));
+            const r = el('div', 'tr-item');
+            const nome = String(d.destino).replace(/^(pagamento com pix|pix enviado)\s*/i, '');
+            r.append(el('div', 'tr-nome', nome), el('div', 'tr-valor', brl(d.valor)), el('div', 'tr-data', dataBR(d.data)));
+            r.firstChild.title = d.destino;
             const b = el('button', 'transf-btn', 'Não é gasto'); b.type = 'button';
             b.title = 'Dinheiro seu (ex.: outra conta sua) ou repasse: não conta como gasto';
             b.addEventListener('click', async () => {
