@@ -886,7 +886,8 @@ class PierreRepository
        DESPESAS PREVISTAS E ASSINATURAS MANUAIS
     ════════════════════════════════════════════ */
 
-    public function criarDespesaPrevista(string $descricao, string $primeiraCobrancaMes, int $duracaoMeses, float $valorParcela): bool
+    /** @return string|false id criado */
+    public function criarDespesaPrevista(string $descricao, string $primeiraCobrancaMes, int $duracaoMeses, float $valorParcela, ?string $banco = null): string|false
     {
         $this->ensureDespesasPrevistasTable();
 
@@ -902,18 +903,20 @@ class PierreRepository
         $id = $this->uuidV4();
 
         $stmt = $this->pdo->prepare(
-            'INSERT INTO pierre_despesas_previstas (id, user_id, descricao, primeira_cobranca, duracao_meses, valor_mensal)
-             VALUES (:id, :user_id, :descricao, :primeira_cobranca, :duracao_meses, :valor_mensal)'
+            'INSERT INTO pierre_despesas_previstas (id, user_id, descricao, primeira_cobranca, duracao_meses, valor_mensal, banco)
+             VALUES (:id, :user_id, :descricao, :primeira_cobranca, :duracao_meses, :valor_mensal, :banco)'
         );
 
-        return $stmt->execute([
+        $ok = $stmt->execute([
             ':id'               => $id,
             ':user_id'          => $this->userId,
             ':descricao'         => $descricao,
             ':primeira_cobranca' => $primeiraCobranca,
             ':duracao_meses'     => $duracaoMeses,
             ':valor_mensal'      => round($valorParcela, 2),
+            ':banco'             => $banco !== null && trim($banco) !== '' ? mb_substr(trim($banco), 0, 80) : null,
         ]);
+        return $ok ? $id : false;
     }
 
     public function atualizarDespesaPrevista(string $id, string $descricao, string $primeiraCobrancaMes, int $duracaoMeses, float $valorParcela): bool
@@ -2508,6 +2511,36 @@ class PierreRepository
                 'recebidas' => array_values(array_filter($recebidas[$g['chave']] ?? [], static fn($n) => $n <= $g['pagas'])),
             ];
         }
+        // Lançados à mão (cartão de outra pessoa, loja, carnê): as antigas "despesas previstas".
+        $this->ensureDespesasPrevistasTable();
+        $man = $this->pdo->prepare(
+            "SELECT id, descricao, primeira_cobranca::text AS primeira, duracao_meses AS total,
+                    COALESCE(valor_mensal, 0)::float8 AS valor, banco
+             FROM pierre_despesas_previstas
+             WHERE user_id = :u AND duracao_meses IS NOT NULL AND ativa = TRUE"
+        );
+        $man->execute([':u' => $this->userId]);
+        $mesAtual = new DateTimeImmutable('first day of this month');
+        foreach ($man->fetchAll() as $m) {
+            $ini = new DateTimeImmutable(substr($m['primeira'], 0, 7) . '-01');
+            $total = (int)$m['total'];
+            $d = $ini->diff($mesAtual);
+            $passadas = $mesAtual < $ini ? 0 : min($total, $d->y * 12 + $d->m + 1);   // parcelas que já venceram
+            $chave = str_replace('-', '', $m['id']);
+            $out[] = [
+                'chave' => $chave, 'id' => $m['id'], 'manual' => true,
+                'descricao' => $m['descricao'], 'cartao' => $m['banco'] ?: 'Lançado à mão',
+                'categoria' => null, 'compra' => $m['primeira'],
+                'parcela_atual' => $passadas, 'total_parcelas' => $total,
+                'valor_parcela' => round($m['valor'], 2), 'valor_total' => round($m['valor'] * $total, 2),
+                'restante' => round(($total - $passadas) * $m['valor'], 2), 'parcelas_restantes' => $total - $passadas,
+                'termina_em' => $ini->modify('+' . ($total - 1) . ' month')->format('Y-m'),
+                'ativa' => $passadas < $total, 'cancelada_desde' => null,
+                'responsavel' => $quem[$chave] ?? null,
+                'recebidas' => array_values(array_filter($recebidas[$chave] ?? [], static fn($n) => $n <= $passadas)),
+            ];
+        }
+
         usort($out, static fn($a, $b) => [$b['ativa'], $b['compra']] <=> [$a['ativa'], $a['compra']]);
         return $out;
     }

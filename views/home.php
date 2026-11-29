@@ -133,14 +133,6 @@
         Metas
       </a>
 
-      <a class="sidebar-nav-item" data-page="pages/despesas-previstas.php" href="#">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 3h18v4H3z"/>
-          <path d="M6 7v14h12V7"/>
-          <path d="M9 12h6"/>
-        </svg>
-        Despesas previstas
-      </a>
 
       <a class="sidebar-nav-item" data-page="pages/assinaturas.php" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -338,14 +330,6 @@
         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
       </svg>
       Categorias
-    </a>
-    <a class="mobile-more-item" data-page="pages/despesas-previstas.php" href="#">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 3h18v4H3z"></path>
-        <path d="M6 7v14h12V7"></path>
-        <path d="M9 12h6"></path>
-      </svg>
-      Despesas previstas
     </a>
     <a class="mobile-more-item" data-page="pages/senhas.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

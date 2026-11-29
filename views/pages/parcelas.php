@@ -12,9 +12,13 @@
     .pc-resumo small { display: block; font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
     .pc-resumo b { display: block; font-size: 1.2rem; color: var(--text-heading); margin-top: 2px; }
     .pc-resumo span { font-size: .78rem; color: var(--text-muted); }
-    .pc-filtros { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-    .pc-filtros button { border: 1.5px solid var(--border); background: var(--bg-card); color: var(--text-heading); border-radius: 999px; padding: .35rem .85rem; font-size: .82rem; cursor: pointer; }
-    .pc-filtros button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .pc-filtros { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; font-size: .85rem; color: var(--text-muted); }
+    .pc-filtros select, .pc-form input { border: 1.5px solid var(--border); border-radius: 8px; padding: .45rem .6rem; font-size: .9rem; background: var(--bg-card); color: var(--text-heading); }
+    .pc-form { padding: 1rem; margin-bottom: 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
+    .pc-form[hidden] { display: none; }
+    .pc-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .78rem; color: var(--text-muted); }
+    .pc-form .pc-form-acoes { grid-column: 1 / -1; display: flex; gap: .5rem; justify-content: flex-end; align-items: center; }
+    .pc-form .erro { color: var(--danger-text); font-size: .8rem; margin-right: auto; }
     .pc-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; }
     .pc-item { padding: 1rem; display: flex; flex-direction: column; gap: .5rem; }
     .pc-item.fim { opacity: .65; }
@@ -44,10 +48,27 @@
       <h1>Parcelamentos</h1>
       <p>Compras parceladas nos cartões e de quem é cada uma</p>
     </div>
+    <div class="page-header-actions">
+      <button class="btn-sync" type="button" id="pc-novo" aria-expanded="false" aria-controls="pc-form">+ Adicionar parcelamento</button>
+    </div>
   </div>
 
+  <form class="card pc-form" id="pc-form" hidden>
+    <label>Descrição *<input name="descricao" required maxlength="200" placeholder="Ex.: MacBook" /></label>
+    <label>Cartão ou loja<input name="cartao" maxlength="80" placeholder="Ex.: cartão da Maria" /></label>
+    <label>Valor da parcela (R$) *<input name="valor_parcela" required type="number" min="0.01" step="0.01" inputmode="decimal" /></label>
+    <label>Nº de parcelas *<input name="parcelas" required type="number" min="1" max="120" step="1" inputmode="numeric" /></label>
+    <label>Mês da 1ª parcela *<input name="primeiro_mes" required type="month" /></label>
+    <label>De quem<input name="responsavel" maxlength="80" list="pc-pessoas" placeholder="Vazio = minha" /></label>
+    <div class="pc-form-acoes">
+      <span class="erro" id="pc-form-erro" aria-live="polite"></span>
+      <button class="btn-sync secondary" type="button" id="pc-cancelar">Cancelar</button>
+      <button class="btn-sync" type="submit">Salvar</button>
+    </div>
+  </form>
+
   <div class="pc-resumo" id="pc-resumo"></div>
-  <div class="pc-filtros" id="pc-filtros" role="group" aria-label="Filtrar parcelamentos"></div>
+  <div class="pc-filtros"><label for="pc-filtro">Mostrar:</label><select id="pc-filtro"></select></div>
   <div class="pc-lista" id="pc-lista"><div class="card pc-vazio">Carregando…</div></div>
   <datalist id="pc-pessoas"></datalist>
 
@@ -106,16 +127,13 @@
         resumo.appendChild(c);
       });
 
-      // Filtros: ativas, concluídas e por pessoa.
-      const filtros = document.getElementById('pc-filtros');
-      filtros.textContent = '';
-      [['ativas', 'Em andamento'], ['fim', 'Concluídas'], ...[EU, ...pessoas].map((q) => ['p:' + q, q])].forEach(([id, rot]) => {
-        const b = el('button', filtro === id ? 'on' : '', rot);
-        b.type = 'button';
-        b.setAttribute('aria-pressed', filtro === id);
-        b.onclick = () => { filtro = id; render(); };
-        filtros.appendChild(b);
-      });
+      // Filtro: ativas, concluídas e por pessoa.
+      const sel = document.getElementById('pc-filtro');
+      const opcoes = [['ativas', 'Em andamento'], ['fim', 'Concluídas'], ...[EU, ...pessoas].map((q) => ['p:' + q, q === EU ? 'Só as minhas' : 'De ' + q])];
+      if (!opcoes.some(([id]) => id === filtro)) filtro = 'ativas';
+      sel.textContent = '';
+      opcoes.forEach(([id, rot]) => { const o = el('option', null, rot); o.value = id; sel.appendChild(o); });
+      sel.value = filtro;
 
       const dl = document.getElementById('pc-pessoas');
       dl.textContent = '';
@@ -206,9 +224,13 @@
       }
 
       const acoes = el('div', 'pc-acoes');
-      const lk = el('button', 'pc-link', p.cancelada_desde ? 'Desfazer cancelamento' : 'Compra cancelada?');
+      const lk = el('button', 'pc-link', p.manual ? 'Excluir' : p.cancelada_desde ? 'Desfazer cancelamento' : 'Compra cancelada?');
       lk.type = 'button';
       lk.onclick = () => {
+        if (p.manual) {
+          if (confirm(`Excluir "${p.descricao}"?`)) enviar({ acao: 'excluir', id: p.id }, null, true);
+          return;
+        }
         if (p.cancelada_desde) return enviar({ acao: 'cancelar', chave: p.chave, desde: null }, null, true);
         const r = prompt(`A partir de qual parcela o banco não cobra mais? (1 a ${p.total_parcelas})\nEssa e as seguintes saem da fatura.`, p.parcela_atual);
         const desde = parseInt(r, 10);
@@ -235,6 +257,42 @@
         alert('Não foi possível salvar. Tente de novo.');
       }
     }
+
+    document.getElementById('pc-filtro').onchange = (e) => { filtro = e.target.value; render(); };
+
+    // Formulário de parcelamento lançado à mão.
+    const form = document.getElementById('pc-form');
+    const btnNovo = document.getElementById('pc-novo');
+    const abrirForm = (abrir) => {
+      form.hidden = !abrir;
+      btnNovo.setAttribute('aria-expanded', abrir);
+      if (abrir) {
+        form.reset();
+        form.primeiro_mes.value = new Date().toISOString().slice(0, 7);
+        document.getElementById('pc-form-erro').textContent = '';
+        form.descricao.focus();
+      }
+    };
+    btnNovo.onclick = () => abrirForm(form.hidden);
+    document.getElementById('pc-cancelar').onclick = () => abrirForm(false);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const erro = document.getElementById('pc-form-erro');
+      const dados = Object.fromEntries(new FormData(form));
+      try {
+        const res = await fetch(_apiBase() + '/pierre/parcelas.php', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ acao: 'adicionar', ...dados, valor_parcela: parseFloat(dados.valor_parcela), parcelas: parseInt(dados.parcelas, 10) }),
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        abrirForm(false);
+        filtro = 'ativas';
+        carregar();
+      } catch (err) {
+        erro.textContent = err.message || 'Não foi possível salvar.';
+      }
+    };
 
     carregar();
   </script>
