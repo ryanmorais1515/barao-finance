@@ -237,6 +237,14 @@ class PierreRepository
         }, $rows);
     }
 
+    /** pierre_id de todas as contas do usuário, ativas ou ocultas. */
+    public function idsContas(): array
+    {
+        $stmt = $this->pdo->prepare('SELECT pierre_id FROM pierre_contas WHERE user_id = :user_id');
+        $stmt->execute([':user_id' => $this->userId]);
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     /** Conta total de contas armazenadas. */
     public function countContas(): int
     {

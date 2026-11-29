@@ -51,6 +51,8 @@
     .conta-tipo  { font-size: 0.75rem; color: var(--text-muted); }
     .conta-saldo-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .conta-saldo-valor { font-size: 1.35rem; font-weight: 700; color: var(--text-heading); }
+    .conta-atualizado { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+    .conta-atualizado.parada { color: var(--warning-text); background: var(--warning-light); padding: 6px 8px; border-radius: 6px; }
     .conta-numero { font-size: 0.78rem; color: var(--text-muted); font-family: monospace; }
     .empty-contas {
       display: flex; flex-direction: column;
@@ -151,6 +153,11 @@
           const saldo   = formatBRL(c.accountBalance ?? 0);
           const numero  = c.bankData?.transferNumber ? `Ag. ${c.bankData.transferNumber}` : '';
           const logo    = logoInstituicao(c);
+          // Data em que o banco atualizou na Pierre. Conexão parada = saldo antigo, não o atual.
+          const atualizadoEm = new Date(c.itemLastUpdatedAt || c._sincronizado_em || NaN);
+          const parada = !isNaN(atualizadoEm) && (Date.now() - atualizadoEm) > 2 * 864e5;
+          const quando = isNaN(atualizadoEm) ? ''
+            : atualizadoEm.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
           const div = document.createElement('div');
           div.className = 'conta-card';
           div.innerHTML = `
@@ -171,6 +178,9 @@
             <div>
               <div class="conta-saldo-label">Saldo disponível</div>
               <div class="conta-saldo-valor">${saldo}</div>
+              ${quando ? `<div class="conta-atualizado${parada ? ' parada' : ''}">${parada
+                ? `Saldo de ${quando}: a conexão deste banco parou na Pierre. Reconecte-o no app da Pierre.`
+                : `Atualizado em ${quando}`}</div>` : ''}
             </div>
           `;
           grid.appendChild(div);

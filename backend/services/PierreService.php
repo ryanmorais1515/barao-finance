@@ -195,14 +195,15 @@ class PierreService
         ];
     }
 
-    /** IDs (pierre_id) das contas já salvas, para detectar conexões novas. */
+    /**
+     * IDs (pierre_id) de TODAS as contas já salvas, inclusive as ocultas (ex.: Carteira),
+     * para detectar conexões novas. Só as ativas faziam a Carteira parecer "nova" a cada
+     * sincronização, disparando a busca de 180 dias e o recálculo de assinaturas toda vez.
+     */
     private function idsContasSalvas(PierreRepository $repo): array
     {
         try {
-            return array_map(
-                static fn($c) => (string)($c['id'] ?? $c['accountId'] ?? ''),
-                $repo->getContas('')
-            );
+            return $repo->idsContas();
         } catch (\Throwable $e) {
             return [];
         }
