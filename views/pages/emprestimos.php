@@ -113,6 +113,13 @@
         <span class="hint">O dia dessa data vira o vencimento mensal. O término é calculado a partir dela.</span>
       </div>
       <div class="field">
+        <label class="label" for="f-forma">Como é pago</label>
+        <select class="input" id="f-forma">
+          <option value="debito">Débito na conta (aparece no extrato)</option>
+          <option value="folha">Desconto em folha (consignado)</option>
+        </select>
+      </div>
+      <div class="field" id="f-padrao-campo">
         <label class="label" for="f-padrao">Como o pagamento aparece no extrato</label>
         <input class="input" id="f-padrao" type="text" maxlength="120" placeholder="Ex.: santander sociedade de credito" autocomplete="off" />
         <span class="hint">Usado para contar quantas parcelas você já pagou. Em branco, conto pelo calendário.</span>
@@ -198,7 +205,7 @@
     function cartao(c) {
       const card = el('div', 'panel contrato');
       const top = el('div', 'c-top');
-      const l = el('div'); l.append(el('div', 'c-nome', c.nome), el('div', 'c-sub', c.credor || 'Credor não informado'));
+      const l = el('div'); l.append(el('div', 'c-nome', c.nome), el('div', 'c-sub', (c.credor || 'Credor não informado') + (c.forma === 'folha' ? ' · desconto em folha' : '')));
       const p = el('div', 'c-parcela', brl(c.valor_parcela)); p.appendChild(el('small', null, 'por mês'));
       top.append(l, p); card.appendChild(top);
 
@@ -237,7 +244,9 @@
         card.appendChild(box);
       }
 
-      card.appendChild(el('div', 'nota', c.origem_pagas === 'extrato'
+      card.appendChild(el('div', 'nota', c.forma === 'folha'
+        ? `Parcelas pagas: ${c.parcelas_pagas}. Desconto em folha: vem abatido do salário, então não aparece no extrato e conta pelo calendário.`
+        : c.origem_pagas === 'extrato'
         ? `Parcelas pagas: ${c.parcelas_pagas}, contadas pelo seu extrato (o calendário indicaria ${c.pagas_calendario}).`
         : `Parcelas pagas: ${c.parcelas_pagas}, contadas pelos vencimentos que já passaram` + (c.pagas_extrato ? ` (o extrato mostra ${c.pagas_extrato} pagamento(s) recentes).` : '. Se pagou fora de dia, ajuste a data da 1ª parcela.')));
 
@@ -276,10 +285,13 @@
       $('f-total').value = c ? c.total_parcelas : '';
       $('f-inicio').value = v.primeira_parcela ? String(v.primeira_parcela).slice(0, 10) : '';
       $('f-padrao').value = v.padrao_busca || '';
+      $('f-forma').value = v.forma === 'folha' ? 'folha' : 'debito';
+      $('f-padrao-campo').hidden = $('f-forma').value === 'folha';
       $('f-msg').textContent = '';
       $('ov').classList.add('open');
       setTimeout(() => $(pre && !c ? 'f-total' : 'f-nome').focus(), 50);
     }
+    $('f-forma').addEventListener('change', () => { $('f-padrao-campo').hidden = $('f-forma').value === 'folha'; });
     const fechar = () => { $('ov').classList.remove('open'); editando = null; };
 
     async function salvar() {
@@ -288,6 +300,7 @@
         nome: $('f-nome').value.trim(), credor: $('f-credor').value.trim(),
         valor_parcela: num($('f-valor').value), total_parcelas: parseInt($('f-total').value, 10) || 0,
         primeira_parcela: $('f-inicio').value, padrao_busca: $('f-padrao').value.trim(),
+        forma: $('f-forma').value,
       };
       if (!corpo.nome || corpo.valor_parcela <= 0 || corpo.total_parcelas < 1 || !corpo.primeira_parcela) {
         $('f-msg').textContent = 'Preencha nome, valor da parcela, total de parcelas e data da 1ª parcela.';

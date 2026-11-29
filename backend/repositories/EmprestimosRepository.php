@@ -25,6 +25,10 @@ class EmprestimosRepository
 
         $this->pdo = getConnection();
         schemaOnce($this->pdo, 'emprestimos_v1', fn() => $this->ensureTable());
+        // Como é pago: 'debito' (sai de uma conta, aparece no extrato) ou 'folha' (consignado, vem descontado do salário).
+        schemaOnce($this->pdo, 'emprestimos_forma_v1', fn() => $this->pdo->exec(
+            "ALTER TABLE emprestimos ADD COLUMN IF NOT EXISTS forma VARCHAR(10) NOT NULL DEFAULT 'debito'"
+        ));
         schemaOnce($this->pdo, 'emprestimos_adiantamentos_v1', fn() => $this->pdo->exec(
             'CREATE TABLE IF NOT EXISTS emprestimos_adiantamentos (
                 id                UUID          DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -82,8 +86,11 @@ class EmprestimosRepository
         $padrao = trim(preg_replace('/[%_\s]+/u', ' ', $padrao));   // sem curingas do usuário
 
         $credor = trim((string)($in['credor'] ?? ''));
+        $forma = ($in['forma'] ?? '') === 'folha' ? 'folha' : 'debito';
+        if ($forma === 'folha') $padrao = '';   // desconto em folha nunca aparece no extrato
 
         return [
+            'forma'            => $forma,
             'nome'             => mb_substr($nome, 0, 120),
             'credor'           => $credor !== '' ? mb_substr($credor, 0, 120) : null,
             'valor_parcela'    => $valor,
@@ -96,10 +103,10 @@ class EmprestimosRepository
     public function criar(array $e): string
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO emprestimos (user_id, nome, credor, valor_parcela, primeira_parcela, total_parcelas, padrao_busca)
-             VALUES (:u, :nome, :credor, :valor, :inicio, :total, :padrao) RETURNING id'
+            'INSERT INTO emprestimos (user_id, nome, credor, valor_parcela, primeira_parcela, total_parcelas, padrao_busca, forma)
+             VALUES (:u, :nome, :credor, :valor, :inicio, :total, :padrao, :forma) RETURNING id'
         );
-        $stmt->execute([
+        $stmt->execute([':forma' => $e['forma'] ?? 'debito',
             ':u' => $this->userId, ':nome' => $e['nome'], ':credor' => $e['credor'], ':valor' => $e['valor_parcela'],
             ':inicio' => $e['primeira_parcela'], ':total' => $e['total_parcelas'], ':padrao' => $e['padrao_busca'],
         ]);
@@ -112,10 +119,10 @@ class EmprestimosRepository
         $stmt = $this->pdo->prepare(
             'UPDATE emprestimos
              SET nome = :nome, credor = :credor, valor_parcela = :valor, primeira_parcela = :inicio,
-                 total_parcelas = :total, padrao_busca = :padrao, atualizado_em = NOW()
+                 total_parcelas = :total, padrao_busca = :padrao, forma = :forma, atualizado_em = NOW()
              WHERE id = :id AND user_id = :u'
         );
-        $stmt->execute([
+        $stmt->execute([':forma' => $e['forma'] ?? 'debito',
             ':id' => $id, ':u' => $this->userId, ':nome' => $e['nome'], ':credor' => $e['credor'], ':valor' => $e['valor_parcela'],
             ':inicio' => $e['primeira_parcela'], ':total' => $e['total_parcelas'], ':padrao' => $e['padrao_busca'],
         ]);
@@ -148,7 +155,7 @@ class EmprestimosRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT id, nome, credor, valor_parcela::float8 AS valor_parcela, primeira_parcela::text AS primeira_parcela,
-                    total_parcelas, padrao_busca
+                    total_parcelas, padrao_busca, forma
              FROM emprestimos WHERE user_id = :u AND ativo = TRUE ORDER BY primeira_parcela ASC'
         );
         $stmt->execute([':u' => $this->userId]);
@@ -237,6 +244,7 @@ class EmprestimosRepository
                 'total_parcelas'   => $total,
                 'total_efetivo'    => $totalEf,
                 'padrao_busca'     => $r['padrao_busca'],
+                'forma'            => $r['forma'],
                 'parcelas_pagas'   => $pagas,
                 'origem_pagas'     => $origemPagas,
                 'pagas_calendario' => min($pelaCalendario, $totalEf),
