@@ -66,6 +66,18 @@ try {
             jsonResponse(true, 'Adiantamento registrado com sucesso.');
         }
 
+        if ($acao === 'editar_adiantamento') {
+            $valor = ($p['valor_pago'] ?? null) === null || $p['valor_pago'] === '' ? null : (float)$p['valor_pago'];
+            $erro = $repo->editarAdiantamento(
+                trim((string)($p['adiantamento_id'] ?? '')),
+                isset($p['data']) ? (string)$p['data'] : null,
+                $valor,
+                (int)($p['parcelas_quitadas'] ?? 0)
+            );
+            if ($erro !== null) jsonResponse(false, $erro, [], 422);
+            jsonResponse(true, 'Adiantamento corrigido.');
+        }
+
         if ($acao === 'remover_adiantamento') {
             if (!$repo->removerAdiantamento(trim((string)($p['adiantamento_id'] ?? '')))) {
                 jsonResponse(false, 'Adiantamento não encontrado.', [], 404);

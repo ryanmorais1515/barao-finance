@@ -48,6 +48,13 @@
     .adiant-i b { color: var(--text-heading); }
     .adiant-i button { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-muted); cursor: pointer; }
     .economia { color: var(--success); font-weight: 700; }
+    .ad-calc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: -.2rem 0 .75rem; }
+    .ad-calc[hidden] { display: none; }
+    .ad-calc div { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: .5rem .65rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+    .ad-calc b { display: block; font-size: .95rem; color: var(--text-heading); text-transform: none; letter-spacing: 0; margin-top: .1rem; }
+    .ad-calc .eco b { color: var(--success); }
+    .ad-calc .mais b { color: var(--danger-text); }
+    .adiant-i .ed { margin-left: auto; }
     .acoes { display: flex; gap: 0.5rem; }
     .acoes .btn { flex: 1; min-height: 40px; }
     .acoes .btn.acento { background: var(--bg-card); color: var(--page-accent); border-color: color-mix(in srgb, var(--page-accent) 55%, var(--border)); }
@@ -152,18 +159,19 @@
       <div class="sheet-title" id="ad-title">Adiantar parcelas</div>
       <div class="row2">
         <div class="field">
-          <label class="label" for="ad-parcelas">Parcelas adiantadas</label>
+          <label class="label" for="ad-parcelas">Quantas parcelas</label>
           <input class="input" id="ad-parcelas" type="number" inputmode="numeric" step="1" min="0" placeholder="Ex.: 2" />
         </div>
         <div class="field">
-          <label class="label" for="ad-valor">Valor pago</label>
-          <input class="input" id="ad-valor" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" />
+          <label class="label" for="ad-valor">Quanto você pagou *</label>
+          <input class="input" id="ad-valor" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="R$ 0,00" required />
         </div>
       </div>
+      <div class="ad-calc" id="ad-calc" aria-live="polite" hidden></div>
       <div class="field">
         <label class="label" for="ad-data">Data do pagamento</label>
         <input class="input" id="ad-data" type="date" />
-        <span class="hint">As parcelas adiantadas quitam o contrato de trás para frente, e o término chega mais cedo. Se o banco deu desconto, o valor pago pode ser menor que parcelas × parcela. Se pagou um valor avulso e não sabe quantas parcelas foram, deixe as parcelas em branco: o valor é abatido do saldo.</span>
+        <span class="hint">Coloque o valor que saiu da sua conta, com o desconto do banco. As parcelas adiantadas saem do fim do contrato, que termina mais cedo. Pagou um valor avulso sem saber quantas parcelas? Deixe "Quantas parcelas" em branco: o valor é abatido do saldo.</span>
       </div>
       <div class="sheet-msg" id="ad-msg"></div>
       <div class="sheet-actions">
@@ -275,9 +283,11 @@
           const t = el('span');
           t.append(document.createTextNode(dataBR(a.data) + ' · '), el('b', null, brl(a.valor_pago)),
             document.createTextNode(a.parcelas_quitadas > 0 ? ` · ${a.parcelas_quitadas} parcela(s)` : ' · abatido do saldo'));
+          const ed = el('button', 'ed'); ed.appendChild(Icone.el('lapis')); ed.type = 'button'; ed.setAttribute('aria-label', 'Corrigir adiantamento');
+          ed.addEventListener('click', () => abrirAdiantamento(c, a));
           const x = el('button', null); x.appendChild(Icone.el('x')); x.type = 'button'; x.setAttribute('aria-label', 'Remover adiantamento');
           x.addEventListener('click', () => removerAdiantamento(a.id));
-          row.append(t, x); box.appendChild(row);
+          row.append(t, ed, x); box.appendChild(row);
         });
         corpo.appendChild(box);
       }
@@ -360,24 +370,27 @@
     }
 
     /* ── Adiantamento ── */
-    let contratoAd = null;
-    function abrirAdiantamento(c) {
-      contratoAd = c;
-      $('ad-title').textContent = 'Adiantar parcelas · ' + c.nome;
-      $('ad-parcelas').value = '';
-      $('ad-valor').value = '';
-      $('ad-data').value = new Date().toISOString().slice(0, 10);
+    let contratoAd = null, adEditando = null;
+    function abrirAdiantamento(c, a) {
+      contratoAd = c; adEditando = a || null;
+      $('ad-title').textContent = (a ? 'Corrigir adiantamento · ' : 'Adiantar parcelas · ') + c.nome;
+      $('ad-save').textContent = a ? 'Salvar' : 'Registrar';
+      $('ad-parcelas').value = a && a.parcelas_quitadas > 0 ? a.parcelas_quitadas : '';
+      $('ad-valor').value = a ? a.valor_pago : '';
+      $('ad-data').value = a ? String(a.data).slice(0, 10) : new Date().toISOString().slice(0, 10);
       $('ad-msg').textContent = '';
+      calcAdiantamento();
       $('ov-ad').classList.add('open');
       setTimeout(() => $('ad-parcelas').focus(), 50);
     }
     async function salvarAdiantamento() {
       const parcelas = parseInt($('ad-parcelas').value, 10) || 0;
       const valor = num($('ad-valor').value);
-      if (parcelas <= 0 && valor <= 0) { $('ad-msg').textContent = 'Informe as parcelas adiantadas e/ou o valor pago.'; return; }
+      if (valor <= 0) { $('ad-msg').textContent = 'Informe quanto você pagou (o valor que saiu da conta).'; $('ad-valor').focus(); return; }
       $('ad-save').disabled = true;
       try {
-        await api({ acao: 'adiantar', id: contratoAd.id, data: $('ad-data').value, parcelas_quitadas: parcelas, valor_pago: valor > 0 ? valor : null });
+        const base = { data: $('ad-data').value, parcelas_quitadas: parcelas, valor_pago: valor };
+        await api(adEditando ? { acao: 'editar_adiantamento', adiantamento_id: adEditando.id, ...base } : { acao: 'adiantar', id: contratoAd.id, ...base });
         $('ov-ad').classList.remove('open');
         await carregar();
       } catch (e) { $('ad-msg').textContent = e.message; }
@@ -388,6 +401,22 @@
       try { await api({ acao: 'remover_adiantamento', adiantamento_id: id }); await carregar(); }
       catch (e) { BFApp.modalAlert(e.message, 'Empréstimos'); }
     }
+    // Mostra na hora o valor cheio das parcelas e quanto o banco descontou.
+    function calcAdiantamento() {
+      const n = parseInt($('ad-parcelas').value, 10) || 0;
+      const pago = num($('ad-valor').value);
+      const box = $('ad-calc');
+      box.replaceChildren();
+      if (!contratoAd || n <= 0) { box.hidden = true; return; }
+      const cheio = n * contratoAd.valor_parcela;
+      const dif = cheio - pago;
+      const caixa = (cls, rot, val) => { const d = el('div', cls); d.append(document.createTextNode(rot), el('b', null, val)); box.appendChild(d); };
+      caixa('', `${n} parcela(s) cheias`, brl(cheio));
+      if (pago > 0) caixa(dif >= 0 ? 'eco' : 'mais', dif >= 0 ? 'Desconto' : 'Pagou a mais', brl(Math.abs(dif)) + (dif >= 0 && cheio > 0 ? ` (${Math.round(dif / cheio * 100)}%)` : ''));
+      box.hidden = false;
+    }
+    $('ad-parcelas').addEventListener('input', calcAdiantamento);
+    $('ad-valor').addEventListener('input', calcAdiantamento);
     $('ad-cancel').addEventListener('click', () => $('ov-ad').classList.remove('open'));
     $('ad-save').addEventListener('click', salvarAdiantamento);
     $('ov-ad').addEventListener('click', (e) => { if (e.target === $('ov-ad')) $('ov-ad').classList.remove('open'); });

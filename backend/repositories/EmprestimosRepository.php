@@ -302,6 +302,29 @@ class EmprestimosRepository
         return null;
     }
 
+    /** Corrige um adiantamento já lançado (ex.: o valor real que o banco cobrou). Valida como se fosse novo. */
+    public function editarAdiantamento(string $adiantamentoId, ?string $data, ?float $valorPago, int $parcelas): ?string
+    {
+        if (!$this->idValido($adiantamentoId)) return 'Adiantamento não encontrado.';
+        $s = $this->pdo->prepare('SELECT emprestimo_id FROM emprestimos_adiantamentos WHERE id = :id AND user_id = :u');
+        $s->execute([':id' => $adiantamentoId, ':u' => $this->userId]);
+        $contrato = $s->fetchColumn();
+        if (!$contrato) return 'Adiantamento não encontrado.';
+
+        // Tira o antigo e lança o corrigido na mesma transação: a validação do saldo já desconsidera o antigo.
+        $this->pdo->beginTransaction();
+        try {
+            $this->removerAdiantamento($adiantamentoId);
+            $erro = $this->adiantar((string)$contrato, $data, $valorPago, $parcelas);
+            if ($erro !== null) { $this->pdo->rollBack(); return $erro; }
+            $this->pdo->commit();
+            return null;
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
     public function removerAdiantamento(string $adiantamentoId): bool
     {
         if (!$this->idValido($adiantamentoId)) return false;
