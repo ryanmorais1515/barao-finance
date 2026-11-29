@@ -2426,14 +2426,14 @@ class PierreRepository
     }
 
     /** Identifica a compra parcelada: cartão + estabelecimento + nº de parcelas + data da compra. */
-    private static function chaveParcela(string $contaId, string $descricao, int $total, string $compra): string
+    public static function chaveParcela(string $contaId, string $descricao, int $total, string $compra): string
     {
         $desc = trim((string)preg_replace(['/\s*\d+\s*\/\s*\d+\s*$/', '/\s+/'], ['', ' '], $descricao));
         return md5($contaId . '|' . mb_strtolower($desc) . '|' . $total . '|' . $compra);
     }
 
     /** chave => parcela a partir da qual a compra foi cancelada. */
-    private function parcelasCanceladas(): array
+    public function parcelasCanceladas(): array
     {
         $this->ensureParcelasResponsavelTable();
         $s = $this->pdo->prepare('SELECT chave, cancelada_desde FROM pierre_parcelas_responsavel WHERE user_id = :u AND cancelada_desde IS NOT NULL');
@@ -2551,6 +2551,15 @@ class PierreRepository
 
         usort($out, static fn($a, $b) => [$b['ativa'], $b['compra']] <=> [$a['ativa'], $a['compra']]);
         return $out;
+    }
+
+    /** chave => nome de quem usou o cartão (compras parceladas que não são suas). */
+    public function parcelasDeOutros(): array
+    {
+        $this->ensureParcelasResponsavelTable();
+        $s = $this->pdo->prepare('SELECT chave, responsavel FROM pierre_parcelas_responsavel WHERE user_id = :u AND responsavel IS NOT NULL');
+        $s->execute([':u' => $this->userId]);
+        return array_column($s->fetchAll(), 'responsavel', 'chave');
     }
 
     /** Define de quem é a compra parcelada ('' ou null = minha). */

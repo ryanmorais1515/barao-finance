@@ -193,7 +193,8 @@
         if (r.conectado) { modo = null; return verificar(); }
         passo.replaceChildren();
         const steps = el('ol', 'wa-steps');
-        const li = (html) => { const l = el('li'); html.forEach((p) => l.append(typeof p === 'string' ? p : el('b', null, p.b))); steps.appendChild(l); };
+        // O texto do passo fica num único bloco: na grade do <li>, cada pedaço solto virava uma célula.
+        const li = (html) => { const l = el('li'); const txt = el('span'); html.forEach((p) => txt.append(typeof p === 'string' ? p : el('b', null, p.b))); l.appendChild(txt); steps.appendChild(l); };
         if (qual === 'codigo') {
           if (!r.codigo) throw new Error('A Evolution não gerou o código. Tente pelo QR Code.');
           const c = String(r.codigo);

@@ -105,6 +105,41 @@
       height: 17px;
       color: var(--primary);
     }
+    /* Limite da semana */
+    .lm-editar { background: none; border: 0; color: var(--primary); font-weight: 700; font-size: .78rem; cursor: pointer; padding: .25rem 0; }
+    .lm-valores { display: flex; align-items: baseline; gap: .45rem; flex-wrap: wrap; }
+    .lm-de { font-size: .9rem; color: var(--text-muted); font-weight: 600; }
+    .lm-barra { height: 10px; border-radius: 6px; background: var(--bg-input); overflow: hidden; margin: .7rem 0 .55rem; }
+    .lm-barra i { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--success); transition: width .4s; }
+    .lm-barra.alerta i { background: #F5A524; }
+    .lm-barra.estourou i { background: var(--danger); }
+    .lm-msg { font-size: .86rem; font-weight: 600; color: var(--text-body); }
+    .lm-msg.estourou { color: var(--danger-text); }
+    .lm-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; align-items: end; margin-top: .8rem; }
+    .lm-form[hidden] { display: none; }
+    .lm-form .btn-sync { width: auto; min-height: 46px; }
+    .lm-det { margin-top: .7rem; border-top: 1px solid var(--border); padding-top: .35rem; }
+    .lm-det summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .35rem; min-height: 40px; font-size: .82rem; font-weight: 700; color: var(--text-body); }
+    .lm-det summary::-webkit-details-marker { display: none; }
+    .lm-det summary::after { content: '›'; font-size: 1.1rem; transition: transform .15s; }
+    .lm-det[open] summary::after { transform: rotate(90deg); }
+    .lm-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem; padding: .5rem 0; border-bottom: 1px solid var(--border); font-size: .84rem; }
+    .lm-item .d { color: var(--text-heading); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lm-item .v { font-weight: 700; color: var(--text-heading); white-space: nowrap; text-align: right; }
+    .lm-item .m { font-size: .74rem; color: var(--text-muted); grid-column: 1 / -1; }
+    .lm-h { font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: .7rem 0 .1rem; }
+    .lm-nota { font-size: .76rem; color: var(--text-muted); line-height: 1.45; margin: .7rem 0 .2rem; }
+    /* Conexões */
+    .cx-card { padding: .3rem 1rem; margin-bottom: .9rem; }
+    .cx-linha { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 50px; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 0; font: inherit; cursor: pointer; text-align: left; }
+    .cx-linha:last-child { border-bottom: 0; }
+    .cx-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); flex: none; }
+    .cx-dot.ok { background: #25D366; }
+    .cx-dot.erro { background: var(--danger); }
+    .cx-nome { font-weight: 700; color: var(--text-heading); font-size: .9rem; }
+    .cx-st { margin-left: auto; font-size: .82rem; color: var(--text-muted); text-align: right; }
+    .cx-st.erro { color: var(--danger-text); font-weight: 600; }
+    .cx-st::after { content: ' ›'; }
     .nb-feed-card {
       border-radius: 22px;
       padding: 0.7rem;
@@ -220,64 +255,55 @@
     </div>
   </div>
 
-  <div class="card nb-summary" id="card-hoje" style="cursor:pointer" role="button" tabindex="0" aria-label="Abrir metas">
+  <!-- Limite da semana -->
+  <div class="card nb-summary" id="card-limite">
     <div class="nb-summary-top">
-      <span class="nb-summary-title">Posso gastar hoje</span>
-      <span class="nb-feed-sub">Metas ›</span>
+      <span class="nb-summary-title">Limite da semana</span>
+      <button type="button" class="lm-editar" id="lm-editar">Alterar limite</button>
     </div>
-    <div class="nb-summary-value" id="hoje-valor">R$ —</div>
-    <div class="nb-feed-sub" id="hoje-sub"></div>
+    <div class="lm-valores"><span class="nb-summary-value" id="lm-gasto">R$ —</span><span class="lm-de" id="lm-de"></span></div>
+    <div class="lm-barra" role="progressbar" aria-labelledby="lm-msg" aria-valuemin="0" id="lm-barra"><i id="lm-fill"></i></div>
+    <div class="lm-msg" id="lm-msg">Calculando…</div>
+    <form class="lm-form" id="lm-form" hidden>
+      <label class="campo">Limite por semana (R$)<input class="ctrl" id="lm-valor" type="number" min="1" step="1" inputmode="numeric" required /></label>
+      <button type="submit" class="btn-sync">Salvar</button>
+    </form>
+    <details class="lm-det">
+      <summary>O que entrou na conta</summary>
+      <div id="lm-itens"></div>
+      <p class="lm-nota">Conta de segunda a domingo. Fica fora: pagamento de fatura, transferência entre suas contas, parcelas de empréstimo, assinaturas e compras parceladas de outra pessoa. Combustível é dividido em 4 semanas.</p>
+    </details>
   </div>
 
+  <!-- Conexões -->
+  <div class="card cx-card">
+    <button type="button" class="cx-linha" id="cx-whats" onclick="abrirPagina('pages/whatsapp.php')">
+      <span class="cx-dot" id="cx-whats-dot"></span><span class="cx-nome">WhatsApp</span><span class="cx-st" id="cx-whats-st">verificando…</span>
+    </button>
+    <button type="button" class="cx-linha" id="cx-bancos" onclick="abrirPagina('pages/contas.php')">
+      <span class="cx-dot" id="cx-bancos-dot"></span><span class="cx-nome">Bancos</span><span class="cx-st" id="cx-bancos-st">verificando…</span>
+    </button>
+  </div>
+
+  <!-- Resumo da semana -->
   <div class="card nb-summary">
     <div class="nb-summary-top">
-      <span class="nb-summary-title">Resumo do mês atual</span>
-      <span id="periodo-mes" class="nb-feed-sub">Este mês</span>
+      <span class="nb-summary-title">Resumo da semana</span>
+      <span id="periodo-semana" class="nb-feed-sub"></span>
     </div>
-    <div class="nb-summary-value" id="mov-mes">R$ —</div>
     <div class="nb-metrics">
       <div class="nb-metric">
-        <div class="nb-metric-label">Receitas</div>
-        <div class="nb-metric-value" id="receitas-mes">R$ —</div>
+        <div class="nb-metric-label">Entradas</div>
+        <div class="nb-metric-value" id="receitas-sem">R$ —</div>
       </div>
       <div class="nb-metric">
-        <div class="nb-metric-label">Despesas</div>
-        <div class="nb-metric-value" id="despesas-mes">R$ —</div>
+        <div class="nb-metric-label">Saídas</div>
+        <div class="nb-metric-value" id="despesas-sem">R$ —</div>
       </div>
       <div class="nb-metric">
-        <div class="nb-metric-label">Saldo líquido</div>
-        <div class="nb-metric-value" id="saldo-liquido">R$ —</div>
+        <div class="nb-metric-label">Saldo</div>
+        <div class="nb-metric-value" id="saldo-sem">R$ —</div>
       </div>
-    </div>
-  </div>
-
-  <div class="card nb-actions-card">
-    <div class="nb-actions">
-      <button class="nb-action" onclick="abrirPagina('pages/contas.php')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="1" x2="12" y2="23"/>
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-        </svg>
-        Extrato
-      </button>
-      <button class="nb-action" onclick="abrirPagina('pages/contas.php')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
-        </svg>
-        Contas
-      </button>
-      <button class="nb-action" onclick="abrirPagina('pages/cartoes.php')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>
-        </svg>
-        Cartões
-      </button>
-      <button class="nb-action" onclick="abrirPagina('pages/assinaturas.php')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 6L9 17l-5-5"/><path d="M3 4h18"/>
-        </svg>
-        Assinaturas
-      </button>
     </div>
   </div>
 
@@ -319,10 +345,12 @@
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     });
 
-    // Mês de referência nos cards
-    const mesPt = hoje.toLocaleDateString('pt-BR', { month: 'long' });
-    document.getElementById('periodo-mes').textContent =
-      mesPt.charAt(0).toUpperCase() + mesPt.slice(1) + ' ' + hoje.getFullYear();
+    // Semana atual: segunda a domingo.
+    const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - ((hoje.getDay() + 6) % 7));
+    const domingo = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + 6);
+    const diaMes = (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    document.getElementById('periodo-semana').textContent = `${diaMes(segunda)} a ${diaMes(domingo)}`;
 
     // ── Helpers ──────────────────────────────────────────────────
     function formatBRL(v) {
@@ -375,35 +403,95 @@
       window.location.href = page;
     }
 
-    // ── Quanto posso gastar hoje (assistente) ─────────────────────
-    async function carregarHoje() {
-      try {
-        const res = await fetch(_apiBase() + '/assistente.php', { cache: 'no-store' });
-        const json = await res.json();
-        if (!json.success) return;
-        const o = json.data.orcamento;
-        const brlTxt = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0);
-        if (!o.renda_definida) {
-          document.getElementById('hoje-valor').textContent = 'R$ —';
-          document.getElementById('hoje-sub').textContent = 'Informe sua renda em Metas para calcular.';
-          return;
-        }
-        document.getElementById('hoje-valor').textContent = brlTxt(Math.max(0, o.sobra_hoje));
-        document.getElementById('hoje-sub').textContent =
-          `Limite de ${brlTxt(o.limite_por_dia)}/dia · ${brlTxt(o.gasto_mes)} de ${brlTxt(o.teto_mes)} no mês`;
-      } catch (_) {}
-    }
-    const cardHoje = document.getElementById('card-hoje');
-    // Assistente fora do menu por enquanto: o cálculo depende da renda, que fica em Metas.
-    cardHoje.addEventListener('click', () => abrirPagina('pages/metas.php'));
-    cardHoje.addEventListener('keydown', (e) => { if (e.key === 'Enter') abrirPagina('pages/metas.php'); });
-    carregarHoje();
+    // ── Limite da semana ─────────────────────────────────────────
+    const elx = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
-    // ── Transações do mês ─────────────────────────────────────────
+    function desenharLimite(s) {
+      document.getElementById('lm-gasto').textContent = formatBRL(s.gasto);
+      document.getElementById('lm-de').textContent = 'de ' + formatBRL(s.limite);
+      const pct = s.limite > 0 ? s.gasto / s.limite : 0;
+      const barra = document.getElementById('lm-barra');
+      barra.className = 'lm-barra' + (pct > 1 ? ' estourou' : pct >= 0.8 ? ' alerta' : '');
+      barra.setAttribute('aria-valuemax', s.limite);
+      barra.setAttribute('aria-valuenow', Math.min(s.gasto, s.limite));
+      document.getElementById('lm-fill').style.width = Math.min(100, Math.round(pct * 100)) + '%';
+      const msg = document.getElementById('lm-msg');
+      const dias = s.dias_restantes === 1 ? 'hoje (último dia)' : `${s.dias_restantes} dias, até domingo`;
+      if (s.restante < 0) { msg.className = 'lm-msg estourou'; msg.textContent = `Passou ${formatBRL(-s.restante)} do limite desta semana.`; }
+      else { msg.className = 'lm-msg'; msg.textContent = `Restam ${formatBRL(s.restante)} para ${dias}` + (s.dias_restantes > 1 ? ` · ${formatBRL(s.por_dia)} por dia.` : '.'); }
+
+      const box = document.getElementById('lm-itens');
+      box.replaceChildren();
+      const linha = (desc, valor, meta) => { const r = elx('div', 'lm-item'); r.append(elx('div', 'd', desc), elx('div', 'v', formatBRL(valor)), elx('div', 'm', meta)); box.appendChild(r); };
+      if (s.itens.length) {
+        box.appendChild(elx('div', 'lm-h', `Gastos da semana · ${formatBRL(s.gasto_normal)}`));
+        s.itens.forEach((i) => linha(i.descricao, i.valor, `${formatData(i.data).slice(0, 5)} · ${i.categoria || 'Sem categoria'}`));
+      }
+      if (s.diluidos.length) {
+        box.appendChild(elx('div', 'lm-h', `Combustível diluído · ${formatBRL(s.gasto_diluido)}`));
+        s.diluidos.forEach((i) => linha(i.descricao, i.nesta_semana, `${formatData(i.data).slice(0, 5)} · ${formatBRL(i.valor)} ÷ ${s.semanas_diluir} · parte ${i.parte}`));
+      }
+      if (!s.itens.length && !s.diluidos.length) box.appendChild(elx('div', 'lm-nota', 'Nenhum gasto nesta semana ainda.'));
+    }
+
+    function desenharBancos(bancos) {
+      const ruins = bancos.filter((b) => !b.ok);
+      const st = document.getElementById('cx-bancos-st');
+      document.getElementById('cx-bancos-dot').className = 'cx-dot ' + (bancos.length && !ruins.length ? 'ok' : 'erro');
+      st.className = 'cx-st' + (ruins.length ? ' erro' : '');
+      st.textContent = !bancos.length ? 'nenhum conectado'
+        : ruins.length ? `${ruins.map((b) => b.banco).join(', ')} sem atualizar`
+        : `${bancos.length} conectados`;
+    }
+
+    async function carregarPainel() {
+      try {
+        const res = await fetch(_apiBase() + '/painel.php', { cache: 'no-store' });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        desenharLimite(json.data.semana);
+        desenharBancos(json.data.bancos);
+      } catch (e) {
+        document.getElementById('lm-msg').textContent = 'Não foi possível calcular a semana.';
+      }
+    }
+
+    async function carregarWhats() {
+      const st = document.getElementById('cx-whats-st'), dot = document.getElementById('cx-whats-dot');
+      try {
+        const res = await fetch(_apiBase() + '/whatsapp.php', { cache: 'no-store' });
+        if (res.status === 403) { document.getElementById('cx-whats').hidden = true; return; }   // robô não é desta conta
+        const json = await res.json();
+        if (!json.success) throw new Error();
+        const ok = json.data.estado === 'open';
+        dot.className = 'cx-dot ' + (ok ? 'ok' : 'erro');
+        st.className = 'cx-st' + (ok ? '' : ' erro');
+        st.textContent = ok ? 'conectado' : !json.data.servidor_ok ? 'servidor fora do ar' : 'desconectado';
+      } catch (_) {
+        dot.className = 'cx-dot erro'; st.className = 'cx-st erro'; st.textContent = 'não foi possível verificar';
+      }
+    }
+
+    document.getElementById('lm-editar').addEventListener('click', () => {
+      const f = document.getElementById('lm-form');
+      f.hidden = !f.hidden;
+      if (!f.hidden) { document.getElementById('lm-valor').value = Math.round(parseFloat(String(document.getElementById('lm-de').textContent).replace(/[^\d,]/g, '').replace(',', '.')) || 250); document.getElementById('lm-valor').focus(); }
+    });
+    document.getElementById('lm-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(_apiBase() + '/painel.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limite: parseFloat(document.getElementById('lm-valor').value) }) });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        document.getElementById('lm-form').hidden = true;
+        desenharLimite(json.data.semana);
+      } catch (err) { alert(err.message || 'Não foi possível salvar.'); }
+    });
+
+    // ── Transações: resumo da semana e últimas do feed (30 dias) ─────────
     async function carregarTransacoes() {
-      const agora  = new Date();
-      const inicio = new Date(agora.getFullYear(), agora.getMonth(), 1).toISOString().slice(0, 10);
-      const fim    = agora.toISOString().slice(0, 10);
+      const inicio = isoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 30));
+      const fim    = isoLocal(domingo);
 
       try {
         const res  = await fetch(_apiBase() + `/pierre/transacoes.php?startDate=${inicio}&endDate=${fim}`, { cache: 'no-store' });
@@ -411,16 +499,15 @@
         if (!json.success) return;
 
         const txs      = BFFinance.ordenarRecentes(json.data.transacoes || []);
-        // Ignora pagamento de fatura, aplicações e transferências entre contas próprias.
-        const { receitas, despesas } = BFFinance.totais(txs);
-
-        document.getElementById('receitas-mes').textContent = formatBRL(receitas);
-        document.getElementById('despesas-mes').textContent = formatBRL(despesas);
-        document.getElementById('mov-mes').textContent = formatBRL(receitas + despesas);
+        // Semana: ignora pagamento de fatura, aplicações e transferências entre contas próprias.
+        const daSemana = txs.filter((t) => String(t.date).slice(0, 10) >= isoLocal(segunda));
+        const { receitas, despesas } = BFFinance.totais(daSemana);
+        document.getElementById('receitas-sem').textContent = formatBRL(receitas);
+        document.getElementById('despesas-sem').textContent = formatBRL(despesas);
         const liquido = receitas - despesas;
-        const el = document.getElementById('saldo-liquido');
-        el.textContent = formatBRL(Math.abs(liquido));
-        el.className   = 'stat-value ' + (liquido >= 0 ? 'positivo' : 'negativo');
+        const el = document.getElementById('saldo-sem');
+        el.textContent = (liquido < 0 ? '−' : '') + formatBRL(Math.abs(liquido));
+        el.className   = 'nb-metric-value ' + (liquido >= 0 ? 'positivo' : 'negativo');
 
         // ── Feed de últimas transações ─────────────────────────────
         const ultimas = txs.slice(0, 8);
@@ -465,7 +552,7 @@
     }
 
     function recarregarTudo() {
-      return Promise.all([carregarTransacoes()]);
+      return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats()]);
     }
 
     recarregarTudo();

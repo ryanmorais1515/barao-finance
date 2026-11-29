@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../utils/schema.php';
 require_once __DIR__ . '/EmprestimosRepository.php';
 require_once __DIR__ . '/InvestimentosRepository.php';
+require_once __DIR__ . '/PierreRepository.php';
 
 class MetasRepository
 {
@@ -33,6 +34,9 @@ class MetasRepository
             $this->pdo->exec('ALTER TABLE perfil_financeiro ALTER COLUMN contar_transferencias SET DEFAULT FALSE');
             $this->pdo->exec('UPDATE perfil_financeiro SET contar_transferencias = FALSE');
         });
+        schemaOnce($this->pdo, 'metas_limite_semanal_v1', fn() => $this->pdo->exec(
+            'ALTER TABLE perfil_financeiro ADD COLUMN IF NOT EXISTS limite_semanal NUMERIC(15,2) NOT NULL DEFAULT 250'
+        ));
         schemaOnce($this->pdo, 'metas_destinos_v1', fn() => $this->pdo->exec(
             'CREATE TABLE IF NOT EXISTS destinos_ignorados (
                 user_id   UUID         NOT NULL,
@@ -464,6 +468,102 @@ class MetasRepository
      * Gasto do mês corrente (mesmas regras da média): total até hoje, total de hoje e por categoria.
      * Com empréstimos cadastrados, soma as parcelas contratadas do mês no lugar dos pagamentos soltos.
      */
+    /** Combustível: um abastecimento vale por várias semanas, então é dividido em SEMANAS_DILUIR partes iguais. */
+    private const DILUIR_REGEX = '\\mposto\\M|combust|gasolina|abastec';   // \m…\M no Postgres: a palavra "posto" inteira (não "imPOSTO")
+    private const SEMANAS_DILUIR = 4;
+
+    public function getLimiteSemanal(): float
+    {
+        $s = $this->pdo->prepare('SELECT limite_semanal::float8 FROM perfil_financeiro WHERE user_id = :u');
+        $s->execute([':u' => $this->userId]);
+        $v = $s->fetchColumn();
+        return $v === false ? 250.0 : (float)$v;
+    }
+
+    public function salvarLimiteSemanal(float $limite): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO perfil_financeiro (user_id, limite_semanal, atualizado_em) VALUES (:u, :l, NOW())
+             ON CONFLICT (user_id) DO UPDATE SET limite_semanal = EXCLUDED.limite_semanal, atualizado_em = NOW()'
+        )->execute([':u' => $this->userId, ':l' => round($limite, 2)]);
+    }
+
+    /**
+     * Gasto do dia a dia na semana atual (segunda a domingo), para o limite semanal.
+     * Mesmas regras do gasto médio (sem fatura, sem transferência entre contas próprias, transferências a
+     * terceiros conforme sua escolha), e também SEM parcelas de empréstimo e assinaturas (são contas fixas).
+     * Combustível é diluído: cada abastecimento conta 1/4 na semana dele e em cada uma das 3 seguintes.
+     */
+    public function gastoDaSemana(): array
+    {
+        $fuso = new DateTimeZone('America/Sao_Paulo');
+        $hoje = new DateTimeImmutable('today', $fuso);
+        $seg = $hoje->modify('monday this week');
+        $dom = $seg->modify('+6 days');
+        $n = self::SEMANAS_DILUIR;
+        $inicioJanela = $seg->modify('-' . ($n - 1) . ' weeks');
+
+        $filtro = $this->filtroGasto(true);
+        if (!$this->getContarTransferencias()) $filtro .= " AND COALESCE(LOWER(categoria), '') !~ 'transfer|pix'";
+        // Assinatura detectada: mesmo valor de uma assinatura ativa (Claro, ChatGPT, seguro…).
+        $filtro .= " AND NOT EXISTS (SELECT 1 FROM pierre_assinaturas a WHERE a.user_id = pierre_transacoes.user_id
+                         AND COALESCE(a.ativa, TRUE) AND ABS(a.valor - ABS(pierre_transacoes.valor)) < 0.01)";
+
+        $diluir = "(COALESCE(LOWER(categoria), '') ~ '" . self::DILUIR_REGEX . "' OR LOWER(descricao) ~ '" . self::DILUIR_REGEX . "')";
+        $s = $this->pdo->prepare(
+            "SELECT data::text AS data, descricao, categoria, ABS(valor)::float8 AS valor, conta_nome, pierre_conta_id,
+                    $diluir AS diluir,
+                    dados_raw->'credit_card_data'->>'installmentNumber' AS parcela,
+                    dados_raw->'credit_card_data'->>'totalInstallments' AS total_parcelas,
+                    LEFT(dados_raw->'credit_card_data'->>'purchaseDate', 10) AS compra,
+                    (COALESCE(dados_raw->>'_fonte', '') = 'pluggy' AND dados_raw->'credit_card_data'->>'billPostDate' IS NULL) AS projetada
+             FROM pierre_transacoes WHERE $filtro ORDER BY data DESC, ABS(valor) DESC"
+        );
+        $s->execute([':u' => $this->userId, ':i' => $inicioJanela->format('Y-m-d'), ':f' => $dom->format('Y-m-d')]);
+        $linhas = $s->fetchAll();
+
+        // Parcelas: as da tela de Parcelamentos marcadas como canceladas ou de outra pessoa não são gasto seu.
+        $pr = new PierreRepository($this->userId);
+        $canceladas = $pr->parcelasCanceladas();
+        $deOutros = $pr->parcelasDeOutros();
+
+        $normal = 0.0; $diluido = 0.0; $itens = []; $diluidos = [];
+        foreach ($linhas as $l) {
+            if ((int)$l['total_parcelas'] > 1) {
+                if ($l['projetada']) continue;                       // parcela futura que o banco só projeta
+                $ch = PierreRepository::chaveParcela((string)$l['pierre_conta_id'], (string)$l['descricao'], (int)$l['total_parcelas'], $l['compra'] ?: $l['data']);
+                if (isset($deOutros[$ch])) continue;
+                if (isset($canceladas[$ch]) && (int)$l['parcela'] >= $canceladas[$ch]) continue;
+            }
+            $d = new DateTimeImmutable($l['data'], $fuso);
+            $semanaDela = $d->modify('monday this week');
+            $nome = trim((string)preg_replace('/^.*\|\s*/u', '', (string)$l['descricao'])) ?: $l['descricao'];
+            if ($l['diluir']) {
+                $k = (int)round(($seg->getTimestamp() - $semanaDela->getTimestamp()) / 604800);   // semanas atrás
+                if ($k < 0 || $k >= $n) continue;
+                $parte = round($l['valor'] / $n, 2);
+                $diluido += $parte;
+                $diluidos[] = ['data' => $l['data'], 'descricao' => $nome, 'valor' => round($l['valor'], 2), 'nesta_semana' => $parte, 'parte' => ($k + 1) . "/$n"];
+            } elseif ($d >= $seg) {
+                $normal += $l['valor'];
+                $itens[] = ['data' => $l['data'], 'descricao' => $nome, 'categoria' => $l['categoria'], 'valor' => round($l['valor'], 2)];
+            }
+        }
+
+        $limite = $this->getLimiteSemanal();
+        $gasto = round($normal + $diluido, 2);
+        $diasRestantes = (int)$hoje->diff($dom)->days + 1;   // contando hoje
+        return [
+            'inicio' => $seg->format('Y-m-d'), 'fim' => $dom->format('Y-m-d'),
+            'limite' => $limite, 'gasto' => $gasto, 'restante' => round($limite - $gasto, 2),
+            'gasto_normal' => round($normal, 2), 'gasto_diluido' => round($diluido, 2),
+            'dias_restantes' => $diasRestantes,
+            'por_dia' => $diasRestantes > 0 ? round(max(0, $limite - $gasto) / $diasRestantes, 2) : 0,
+            'semanas_diluir' => $n,
+            'itens' => array_slice($itens, 0, 30), 'diluidos' => $diluidos,
+        ];
+    }
+
     public function gastoDoMes(): array
     {
         $hoje = new DateTimeImmutable('today');
