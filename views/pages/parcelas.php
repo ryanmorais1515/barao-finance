@@ -12,8 +12,21 @@
     .pc-resumo small { display: block; font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
     .pc-resumo b { display: block; font-size: 1.2rem; color: var(--text-heading); margin-top: 2px; }
     .pc-resumo span { font-size: .78rem; color: var(--text-muted); }
-    .pc-filtros { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; font-size: .85rem; color: var(--text-muted); }
-    .pc-filtros select, .pc-form input { border: 1.5px solid var(--border); border-radius: 8px; padding: .45rem .6rem; font-size: .9rem; background: var(--bg-card); color: var(--text-heading); }
+    .pc-filtros { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; font-size: .8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+    .pc-select { position: relative; display: inline-flex; align-items: center; }
+    .pc-select select {
+      appearance: none; -webkit-appearance: none;
+      min-height: 42px; min-width: 220px; padding: 0 2.6rem 0 1rem;
+      border: 1.5px solid var(--border); border-radius: 12px;
+      background: var(--bg-card); color: var(--text-heading);
+      font: inherit; font-size: .92rem; font-weight: 600; text-transform: none; letter-spacing: 0;
+      box-shadow: var(--shadow-card); cursor: pointer; transition: border-color .15s, box-shadow .15s;
+    }
+    .pc-select select:hover { border-color: var(--primary); }
+    .pc-select select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+    .pc-select svg { position: absolute; right: .85rem; width: 16px; height: 16px; color: var(--primary); pointer-events: none; }
+    @media (max-width: 640px) { .pc-filtros { flex-direction: column; align-items: stretch; gap: .35rem; } .pc-select select { width: 100%; } }
+    .pc-form input { border: 1.5px solid var(--border); border-radius: 8px; padding: .45rem .6rem; font-size: .9rem; background: var(--bg-card); color: var(--text-heading); }
     .pc-form { padding: 1rem; margin-bottom: 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
     .pc-form[hidden] { display: none; }
     .pc-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .78rem; color: var(--text-muted); }
@@ -68,7 +81,13 @@
   </form>
 
   <div class="pc-resumo" id="pc-resumo"></div>
-  <div class="pc-filtros"><label for="pc-filtro">Mostrar:</label><select id="pc-filtro"></select></div>
+  <div class="pc-filtros">
+    <label for="pc-filtro">Mostrar</label>
+    <span class="pc-select">
+      <select id="pc-filtro"></select>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </span>
+  </div>
   <div class="pc-lista" id="pc-lista"><div class="card pc-vazio">Carregando…</div></div>
   <datalist id="pc-pessoas"></datalist>
 
@@ -129,7 +148,12 @@
 
       // Filtro: ativas, concluídas e por pessoa.
       const sel = document.getElementById('pc-filtro');
-      const opcoes = [['ativas', 'Em andamento'], ['fim', 'Concluídas'], ...[EU, ...pessoas].map((q) => ['p:' + q, q === EU ? 'Só as minhas' : 'De ' + q])];
+      const qtd = (f) => parcelas.filter(f).length;
+      const opcoes = [
+        ['ativas', `Em andamento (${ativas.length})`],
+        ['fim', `Concluídas (${qtd((p) => !p.ativa)})`],
+        ...[EU, ...pessoas].map((q) => ['p:' + q, `${q === EU ? 'Só as minhas' : 'De ' + q} (${ativas.filter((p) => dono(p) === q).length})`]),
+      ];
       if (!opcoes.some(([id]) => id === filtro)) filtro = 'ativas';
       sel.textContent = '';
       opcoes.forEach(([id, rot]) => { const o = el('option', null, rot); o.value = id; sel.appendChild(o); });
