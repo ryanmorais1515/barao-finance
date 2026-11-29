@@ -309,7 +309,7 @@
 
   <div class="card nb-feed-card" id="dash-feed-card">
     <div class="nb-feed-header">
-      <div class="nb-feed-title">Transações da semana</div>
+      <div class="nb-feed-title">Últimas transações</div>
       <div class="nb-feed-sub" id="feed-sub">segunda a domingo</div>
     </div>
     <div id="dash-feed" class="nb-feed">
@@ -510,8 +510,8 @@
         el.className   = 'nb-metric-value ' + (liquido >= 0 ? 'positivo' : 'negativo');
 
         // ── Feed: tudo o que entrou e saiu nesta semana (sem parcela que o banco só projeta) ──
-        const ultimas = daSemana.filter((t) => !(t.credit_card_data && t.credit_card_data.installmentNumber > 1 && t._fonte === 'pluggy' && !t.credit_card_data.billPostDate));
-        document.getElementById('feed-sub').textContent = `${ultimas.length} transação(ões) desde ${diaMes(segunda)}`;
+        const ultimas = txs.filter((t) => !(t.credit_card_data && t.credit_card_data.installmentNumber > 1 && t._fonte === 'pluggy' && !t.credit_card_data.billPostDate)).slice(0, 6);
+        document.getElementById('feed-sub').textContent = 'as 6 mais recentes';
         const feed = document.getElementById('dash-feed');
 
         if (feed) {
@@ -524,7 +524,7 @@
                   <line x1="12" y1="1" x2="12" y2="23"/>
                   <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                 </svg>
-                <p>Nenhuma transação nesta semana ainda.</p>
+                <p>Nenhuma transação recente.</p>
               </div>
             `;
             return;
