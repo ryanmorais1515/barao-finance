@@ -351,7 +351,54 @@
     return linhas.map(l => l.map(esc).join(',')).join('\r\n') + '\r\n';
   }
 
+  /* ════════════════════════════════════════════
+     Lembrar neste aparelho
+     A DEK é guardada no IndexedDB como CryptoKey NÃO extraível: o navegador usa para cifrar/decifrar,
+     mas nenhum script consegue ler os bytes da chave. O servidor continua sem ver nada.
+  ════════════════════════════════════════════ */
+
+  const IDB_NOME = 'barao-cofre', IDB_LOJA = 'chaves', IDB_ITEM = 'dek';
+
+  function idb() {
+    return new Promise((ok, erro) => {
+      const r = indexedDB.open(IDB_NOME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(IDB_LOJA);
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => erro(r.error);
+    });
+  }
+  async function idbOp(modo, fn) {
+    const db = await idb();
+    return new Promise((ok, erro) => {
+      const tx = db.transaction(IDB_LOJA, modo);
+      const req = fn(tx.objectStore(IDB_LOJA));
+      tx.oncomplete = () => { db.close(); ok(req && req.result); };
+      tx.onerror = () => { db.close(); erro(tx.error); };
+    });
+  }
+
+  /** Guarda uma cópia não extraível da chave desta sessão (a sessão precisa ter vindo da senha ou da recuperação). */
+  async function lembrar(sessao) {
+    const dek = new Uint8Array(await subtle().exportKey('raw', sessao.chave));
+    const presa = await subtle().importKey('raw', dek, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    dek.fill(0);
+    await idbOp('readwrite', (s) => s.put(presa, IDB_ITEM));
+  }
+
+  /** Sessão a partir da chave lembrada, ou null. `lembrada: true` = não dá para exportar (trocar senha pede a senha). */
+  async function sessaoLembrada() {
+    try {
+      const chave = await idbOp('readonly', (s) => s.get(IDB_ITEM));
+      return chave ? { chave, bloqueado: false, lembrada: true } : null;
+    } catch (_) { return null; }
+  }
+
+  async function esquecer() {
+    try { await idbOp('readwrite', (s) => s.delete(IDB_ITEM)); } catch (_) { /* sem IndexedDB: nada guardado */ }
+  }
+
   const api = {
+    lembrar, sessaoLembrada, esquecer,
     ITERACOES, criarCofre, abrirCofre, abrirComRecuperacao, novaSenhaMestra, novaRecuperacao, bloquear,
     cifrarItem, decifrarItem, gerarSenha, forcaSenha, totp, itensDeCsv, csvDeItens, lerCsv,
     normalizarRecuperacao, paraB64, deB64, paraBase32, deBase32,

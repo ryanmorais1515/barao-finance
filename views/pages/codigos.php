@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Códigos</title>
+  <title>Anotações</title>
   <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
   <link rel="stylesheet" href="../../css/ferramentas.css?v=<?= @filemtime(__DIR__ . '/../../css/ferramentas.css') ?>" />
   <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
@@ -18,6 +18,8 @@
     .estrela.on { color: #f5b942; }
     .c-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.72rem; color: var(--text-muted); }
     .c-tag { padding: 0.12rem 0.5rem; border-radius: 99px; border: 1px solid var(--border); }
+    .previa.texto { font-family: inherit; font-size: 0.86rem; word-break: normal; overflow-wrap: anywhere; line-height: 1.45; }
+    textarea.editor:not(.mono) { white-space: pre-wrap; font-size: 16px; line-height: 1.5; }
     .previa { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--text-body); background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 0.45rem 0.6rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-wrap; word-break: break-all; }
     .c-acoes { display: flex; gap: 0.4rem; }
     .editor { min-height: 38vh; }
@@ -30,8 +32,8 @@
 
   <div class="page-header">
     <div class="page-header-left">
-      <h1>Códigos</h1>
-      <p>Guarde códigos, consultas e anotações de texto, cada um com seu nome</p>
+      <h1>Anotações</h1>
+      <p>Textos, links, consultas e códigos: tudo o que você quiser guardar</p>
     </div>
     <div class="page-header-actions">
       <button class="btn outline" id="b-importar" type="button"><i data-icone="arquivo"></i> Importar arquivos</button>
@@ -40,19 +42,19 @@
   </div>
 
   <div class="busca">
-    <input class="input" id="q" type="search" placeholder="Buscar por nome, tag ou dentro do código…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <input class="input" id="q" type="search" placeholder="Buscar nas anotações…" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <div class="chips" id="filtros" style="margin-top:0.55rem"></div>
   </div>
 
   <div class="lista" id="lista"></div>
 
-  <button class="fab" id="fab" aria-label="Novo código">+</button>
+  <button class="fab" id="fab" aria-label="Nova anotação">+</button>
   <div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>
 
   <div class="overlay" id="ov">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ed-titulo">
-      <div class="sheet-title" id="ed-titulo">Novo código</div>
-      <div class="field"><label class="label" for="e-nome">Nome</label><input class="input" id="e-nome" type="text" maxlength="200" autocomplete="off" placeholder="Ex.: Relatório de clientes ativos" /></div>
+      <div class="sheet-title" id="ed-titulo">Nova anotação</div>
+      <div class="field"><label class="label" for="e-nome">Nome</label><input class="input" id="e-nome" type="text" maxlength="200" autocomplete="off" placeholder="Ex.: Ideias, link do portfólio, query de clientes…" /></div>
       <div class="row2">
         <div class="field"><label class="label" for="e-ling">Tipo</label><select class="input" id="e-ling"></select></div>
         <div class="field"><label class="label" for="e-tags">Tags</label><input class="input" id="e-tags" type="text" autocomplete="off" autocapitalize="off" placeholder="separe por vírgula" /></div>
@@ -104,7 +106,8 @@
     }
     function el(tag, cls, texto) { const e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e; }
 
-    Object.entries(LING).forEach(([k, v]) => { const o = el('option', null, v[0]); o.value = k; $('e-ling').appendChild(o); });
+    // Texto primeiro: a maioria das anotações não é código.
+    [['texto', LING.texto], ...Object.entries(LING).filter(([k]) => k !== 'texto')].forEach(([k, v]) => { const o = el('option', null, v[0]); o.value = k; $('e-ling').appendChild(o); });
 
     /* ── lista ── */
     let itens = [], tags = [], filtroLing = '', filtroTag = '', soFavoritos = false;
@@ -131,7 +134,7 @@
       const box = $('lista'); box.textContent = '';
       const lista = filtrados();
       if (!lista.length) {
-        const e = el('div', 'empty', itens.length ? 'Nada com esse filtro.' : ($('q').value.trim() ? 'Nada encontrado.' : 'Nenhum código ainda. Toque em + para guardar o primeiro, ou em "Importar arquivos" para trazer arquivos .sql, .vb, .txt…'));
+        const e = el('div', 'empty', itens.length ? 'Nada com esse filtro.' : ($('q').value.trim() ? 'Nada encontrado.' : 'Nenhuma anotação ainda. Toque em + para criar a primeira, ou em "Importar arquivos" para trazer arquivos .txt, .sql, .vb…'));
         e.style.gridColumn = '1 / -1'; box.appendChild(e); return;
       }
       lista.forEach(i => box.appendChild(cartao(i)));
@@ -143,20 +146,19 @@
       top.appendChild(el('div', 'c-nome', i.nome));
       const est = el('button', 'estrela' + (i.favorito ? ' on' : '')); est.appendChild(Icone.el('estrela')); est.type = 'button'; est.setAttribute('aria-label', i.favorito ? 'Tirar dos favoritos' : 'Favoritar');
       est.addEventListener('click', async (ev) => { ev.stopPropagation(); try { await api({ acao: 'favoritar', id: i.id, favorito: !i.favorito }); await carregar(); } catch (e) { aviso(e.message, true); } });
-      top.appendChild(est);
+      const cp = el('button', 'estrela'); cp.appendChild(Icone.el('copiar')); cp.type = 'button'; cp.setAttribute('aria-label', 'Copiar ' + i.nome);
+      cp.addEventListener('click', async (ev) => { ev.stopPropagation(); try { const d = await api(null, { id: i.id }); await copiar(d.item.conteudo); aviso('Copiado: ' + i.nome); } catch (e) { aviso(e.message, true); } });
+      top.append(cp, est);
       c.appendChild(top);
 
       const meta = el('div', 'c-meta');
       meta.appendChild(el('span', 'badge', LING[i.linguagem] ? LING[i.linguagem][0] : i.linguagem));
       (i.tags ? i.tags.split(',') : []).forEach(t => meta.appendChild(el('span', 'c-tag', '#' + t)));
-      meta.appendChild(el('span', null, tamanho(i.tamanho) + ' · ' + quando(i.atualizado_em)));
+      meta.appendChild(el('span', null, quando(i.atualizado_em)));
       c.appendChild(meta);
 
-      if (i.previa) c.appendChild(el('pre', 'previa mono', i.previa));
-      const ac = el('div', 'c-acoes');
-      const cp = el('button', 'btn outline small'); cp.appendChild(Icone.el('copiar')); cp.appendChild(document.createTextNode('Copiar')); cp.type = 'button';
-      cp.addEventListener('click', async (ev) => { ev.stopPropagation(); try { const d = await api(null, { id: i.id }); await copiar(d.item.conteudo); aviso('Copiado: ' + i.nome); } catch (e) { aviso(e.message, true); } });
-      ac.appendChild(cp); c.appendChild(ac);
+      // Texto e Markdown leem como anotação (fonte normal); o resto é código (monoespaçada).
+      if (i.previa) c.appendChild(el('pre', 'previa' + (ehTexto(i.linguagem) ? ' texto' : ' mono'), i.previa));
 
       const abrir = () => abrirEditor(i.id);
       c.addEventListener('click', abrir);
@@ -164,6 +166,7 @@
       return c;
     }
 
+    const ehTexto = (l) => l === 'texto' || l === 'markdown';
     function tamanho(n) { return n < 1024 ? n + ' B' : (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'; }
     function quando(iso) {
       const d = new Date(String(iso).replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
@@ -178,9 +181,9 @@
       if (id) {
         try { editando = (await api(null, { id })).item; } catch (e) { aviso(e.message, true); return; }
       }
-      $('ed-titulo').textContent = editando ? 'Editar código' : 'Novo código';
+      $('ed-titulo').textContent = editando ? 'Editar anotação' : 'Nova anotação';
       $('e-nome').value = editando ? editando.nome : '';
-      $('e-ling').value = editando ? editando.linguagem : (filtroLing || 'sql');
+      $('e-ling').value = editando ? editando.linguagem : (filtroLing || 'texto');
       $('e-tags').value = editando ? editando.tags : '';
       $('e-cont').value = editando ? editando.conteudo : '';
       $('e-fav').checked = editando ? editando.favorito : false;
@@ -191,12 +194,19 @@
       setTimeout(() => $(editando ? 'e-cont' : 'e-nome').focus(), 60);
     }
     const fechar = () => { $('ov').classList.remove('open'); editando = null; };
-    function atualizarConverter() { $('e-converter').style.display = ['sql', 'vbnet'].includes($('e-ling').value) ? '' : 'none'; }
+    function atualizarConverter() {
+      $('e-converter').style.display = ['sql', 'vbnet'].includes($('e-ling').value) ? '' : 'none';
+      // Anotação de texto quebra linha e usa fonte normal; código mantém as linhas como estão.
+      const texto = ehTexto($('e-ling').value);
+      $('e-cont').classList.toggle('mono', !texto);
+      $('e-cont').setAttribute('wrap', texto ? 'soft' : 'off');
+      $('e-cont').spellcheck = texto;
+    }
 
     async function salvar() {
       const corpo = { acao: editando ? 'editar' : 'criar', id: editando ? editando.id : undefined, nome: $('e-nome').value.trim(), linguagem: $('e-ling').value,
                       tags: $('e-tags').value, conteudo: $('e-cont').value, favorito: $('e-fav').checked };
-      if (!corpo.nome) { $('e-msg').textContent = 'Dê um nome ao código.'; $('e-nome').focus(); return; }
+      if (!corpo.nome) { $('e-msg').textContent = 'Dê um nome à anotação.'; $('e-nome').focus(); return; }
       $('e-salvar').disabled = true;
       try { await api(corpo); fechar(); aviso('Salvo.'); await carregar(); }
       catch (e) { $('e-msg').textContent = e.message; }

@@ -11,6 +11,8 @@
   <script src="../../js/cofre-crypto.js?v=<?= @filemtime(__DIR__ . '/../../js/cofre-crypto.js') ?>"></script>
   <style>
     .oculto-visual { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+    .lembrar { display: flex; align-items: center; gap: .55rem; min-height: 44px; font-size: .88rem; color: var(--text-body); cursor: pointer; }
+    .lembrar input { width: 20px; height: 20px; accent-color: var(--primary); }
     .centro { max-width: 520px; margin: 0 auto; }
     .lista { display: flex; flex-direction: column; gap: 0.5rem; }
     .item { display: flex; align-items: center; gap: 0.75rem; min-height: 60px; padding: 0.55rem 0.75rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; cursor: pointer; width: 100%; text-align: left; color: inherit; font: inherit; }
@@ -46,7 +48,7 @@
       <p>Cofre protegido pela sua senha mestra, cifrado no seu aparelho</p>
     </div>
     <div class="page-header-actions" id="acoes-topo" style="display:none">
-      <button class="btn outline" id="b-bloquear" type="button"><i data-icone="cadeado"></i> Bloquear</button>
+      <button class="btn outline" id="b-bloquear" type="button"><i data-icone="cadeado"></i> <span id="b-bloquear-txt">Bloquear</span></button>
       <button class="icon-btn" id="b-menu" type="button" aria-label="Mais opções"><i data-icone="mais"></i></button>
     </div>
   </div>
@@ -97,6 +99,7 @@
         <input class="oculto-visual" type="text" name="username" autocomplete="username" value="Cofre Barão Finance" tabindex="-1" aria-hidden="true" />
         <div class="field"><label class="label" for="a-senha">Senha mestra</label>
           <input class="input" id="a-senha" name="password" type="password" autocomplete="current-password" autocapitalize="off" /></div>
+        <label class="lembrar"><input type="checkbox" id="a-lembrar" checked /> Não pedir a senha neste aparelho</label>
         <div class="sheet-msg" id="a-msg"></div>
         <button class="btn" id="a-abrir" type="submit" style="width:100%">Abrir cofre</button>
       </form>
@@ -227,6 +230,7 @@
     const LIMPAR_AREA_MS = 30 * 1000;         // limpa a área de transferência 30 s após copiar uma senha
 
     let config = null, sessao = null, itens = [], editandoId = null, aposChave = 'aberto';
+    let pedirSenha = false, pendenteRecup = false;   // pedirSenha: não usar a chave lembrada nesta abertura
     let ultimoUso = Date.now(), saiuEm = null, timerTotp = null, timerArea = null, tentativas = 0, bloqueadoAte = 0;
 
     /* ── utilidades ── */
@@ -286,6 +290,16 @@
         const d = await api();
         config = d.configurado ? d.config : null;
         window.__itensCifrados = d.itens || [];
+        // Chave lembrada neste aparelho: abre direto (se ela não abrir os itens, é de outro cofre e é esquecida).
+        if (d.configurado && !pedirSenha) {
+          const s = await CC.sessaoLembrada();
+          if (s) {
+            sessao = s;
+            await decifrarTodos();
+            if (!(window.__itensCifrados || []).length || itens.length) return abrirCofreNaTela();
+            await CC.esquecer(); sessao = null; itens = [];
+          }
+        }
         mostrar(d.configurado ? 'v-bloq' : 'v-criar');
         if (d.configurado) setTimeout(() => $('a-senha').focus(), 80);
       } catch (e) { $('carregando').textContent = e.message; $('carregando').style.display = ''; }
@@ -337,6 +351,7 @@
     }
 
     async function abrirCofreNaTela() {
+      $('b-bloquear-txt').textContent = sessao && sessao.lembrada ? 'Pedir senha de novo' : 'Bloquear';
       await decifrarTodos();
       ultimoUso = Date.now(); tentativas = 0;
       mostrar('v-aberto'); $('busca').value = ''; desenharLista();
@@ -350,6 +365,10 @@
         try {
           sessao = await CC.abrirCofre(config, $('a-senha').value);
           $('a-senha').value = ''; msg.textContent = '';
+          if ($('a-lembrar').checked) { try { await CC.lembrar(sessao); } catch (_) { /* navegador sem IndexedDB: só não lembra */ } }
+          else await CC.esquecer();
+          pedirSenha = false;
+          if (pendenteRecup) { pendenteRecup = false; await abrirCofreNaTela(); return gerarRecuperacao(); }
           await abrirCofreNaTela();
         } catch (e) {
           tentativas++;
@@ -504,8 +523,10 @@
     $('b-menu').addEventListener('click', () => abrirSheet('ov-menu'));
     $('m-fechar').addEventListener('click', () => fecharSheet('ov-menu'));
     $('m-gerador').addEventListener('click', () => { fecharSheet('ov-menu'); abrirGerador(false); });
-    $('m-bloquear').addEventListener('click', () => bloquear());
-    $('b-bloquear').addEventListener('click', () => bloquear());
+    // "Bloquear" esquece a chave deste aparelho: a próxima abertura pede a senha mestra.
+    async function bloquearEsquecer() { await CC.esquecer(); pedirSenha = true; bloquear(); }
+    $('m-bloquear').addEventListener('click', bloquearEsquecer);
+    $('b-bloquear').addEventListener('click', bloquearEsquecer);
 
     function bloquear(motivo) {
       CC.bloquear(sessao); sessao = null; itens = []; window.__itensCifrados = window.__itensCifrados || [];
@@ -563,8 +584,8 @@
       if (nova !== $('t-nova2').value) { msg.textContent = 'As duas senhas novas não são iguais.'; return; }
       await ocupado($('t-ok'), 'Trocando…', async () => {
         try {
-          await CC.abrirCofre(config, $('t-atual').value);          // confirma que é você
-          const troca = await CC.novaSenhaMestra(sessao, nova);
+          const confirmada = await CC.abrirCofre(config, $('t-atual').value);   // confirma que é você (e dá uma chave exportável)
+          const troca = await CC.novaSenhaMestra(confirmada, nova);
           await api({ acao: 'trocar_mestra', config: troca });
           config = Object.assign({}, config, troca); fecharSheet('ov-troca'); aviso('Senha mestra trocada.');
         } catch (e) { msg.textContent = e.message === 'senha_incorreta' ? 'A senha mestra atual está incorreta.' : e.message; }
@@ -573,13 +594,18 @@
     $('m-recup').addEventListener('click', async () => {
       fecharSheet('ov-menu');
       if (!(await BFApp.modalConfirm('Gerar uma nova chave de recuperação? A antiga deixa de funcionar.', 'Nova chave'))) return;
+      // Cofre aberto pela chave lembrada não exporta a chave: pede a senha mestra antes.
+      if (sessao && sessao.lembrada) { pendenteRecup = true; pedirSenha = true; bloquear(); return; }
+      gerarRecuperacao();
+    });
+    async function gerarRecuperacao() {
       try {
         const r = await CC.novaRecuperacao(sessao);
         await api({ acao: 'trocar_recuperacao', config: r.parcial });
         config = Object.assign({}, config, r.parcial);
         mostrarChave(r.chaveRecuperacao, 'aberto');
       } catch (e) { aviso(e.message, true); }
-    });
+    }
 
     /* ── apagar o cofre ── */
     function pedirApagar() { fecharSheet('ov-menu'); $('p-conf').value = ''; $('p-msg').textContent = ''; abrirSheet('ov-apagar'); setTimeout(() => $('p-conf').focus(), 60); }
@@ -590,6 +616,7 @@
       if ($('p-conf').value.trim().toUpperCase() !== 'APAGAR COFRE') { $('p-msg').textContent = 'Digite exatamente APAGAR COFRE.'; return; }
       try {
         await api({ acao: 'apagar_tudo', confirmacao: 'APAGAR COFRE' });
+        await CC.esquecer();
         CC.bloquear(sessao); sessao = null; itens = []; config = null; window.__itensCifrados = [];
         fecharTodos(); mostrar('v-criar'); aviso('Cofre apagado.');
       } catch (e) { $('p-msg').textContent = e.message; }
@@ -603,11 +630,12 @@
 
     /* ── bloqueio automático ── */
     ['click', 'keydown', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { ultimoUso = Date.now(); }, { passive: true }));
-    function verificarOcioso() { if (sessao && Date.now() - ultimoUso > OCIOSO_MS) bloquear('Cofre bloqueado por inatividade.'); }
+    // Com a chave lembrada, bloquear por inatividade não protege nada (reabre sozinho): só vale sem ela.
+    function verificarOcioso() { if (sessao && !sessao.lembrada && Date.now() - ultimoUso > OCIOSO_MS) bloquear('Cofre bloqueado por inatividade.'); }
     setInterval(verificarOcioso, 15000);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) saiuEm = Date.now();
-      else if (sessao && saiuEm && Date.now() - saiuEm > SEGUNDO_PLANO_MS) bloquear('Cofre bloqueado: você ficou fora do app.');
+      else if (sessao && !sessao.lembrada && saiuEm && Date.now() - saiuEm > SEGUNDO_PLANO_MS) bloquear('Cofre bloqueado: você ficou fora do app.');
     });
     window.addEventListener('pagehide', () => { CC.bloquear(sessao); });
 
