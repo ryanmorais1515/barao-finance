@@ -2375,4 +2375,110 @@ class PierreRepository
 
         return null;
     }
+
+    /* ════════════════════════════════════════════
+       PARCELAMENTOS (compras parceladas no cartão, com de quem é cada uma)
+    ════════════════════════════════════════════ */
+
+    private function ensureParcelasResponsavelTable(): void
+    {
+        schemaOnce($this->pdo, 'pierre_parcelas_responsavel_v1', fn() => $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS pierre_parcelas_responsavel (
+                user_id     UUID NOT NULL,
+                chave       VARCHAR(64) NOT NULL,
+                responsavel VARCHAR(80) NOT NULL,
+                atualizado_em TIMESTAMPTZ DEFAULT NOW(),
+                PRIMARY KEY (user_id, chave)
+            )"
+        ));
+    }
+
+    /**
+     * Uma linha por compra parcelada: agrupa as parcelas da mesma compra (cartão + estabelecimento +
+     * nº de parcelas + data da compra). Parcela já lançada na fatura conta como paga/cobrando;
+     * parcela que o banco só projeta (sem lançamento) entra no que falta.
+     */
+    public function getParcelamentos(): array
+    {
+        $this->ensureParcelasResponsavelTable();
+        $stmt = $this->pdo->prepare(
+            "SELECT t.pierre_conta_id, t.data::text AS data, t.descricao, t.valor::float8 AS valor, t.categoria,
+                    COALESCE(c.nome_marketing, c.nome) AS cartao, c.banco,
+                    (cc->>'installmentNumber')::int AS n, (cc->>'totalInstallments')::int AS total,
+                    LEFT(cc->>'purchaseDate', 10) AS compra,
+                    (cc->>'billPostDate' IS NOT NULL OR COALESCE(t.dados_raw->>'_fonte', '') <> 'pluggy') AS lancada
+             FROM pierre_transacoes t
+             JOIN pierre_contas c ON c.user_id = t.user_id AND c.pierre_id = t.pierre_conta_id
+             CROSS JOIN LATERAL (SELECT t.dados_raw->'credit_card_data' AS cc) x
+             WHERE t.user_id = :u AND c.tipo = 'CREDIT'
+               AND (cc->>'totalInstallments') ~ '^[0-9]+$' AND (cc->>'totalInstallments')::int > 1
+               AND (cc->>'installmentNumber') ~ '^[0-9]+$'
+             ORDER BY t.data"
+        );
+        $stmt->execute([':u' => $this->userId]);
+
+        $grupos = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $desc = trim((string)preg_replace(['/\s*\d+\s*\/\s*\d+\s*$/', '/\s+/'], ['', ' '], $r['descricao']));
+            $compra = $r['compra'] ?: $r['data'];
+            $chave = md5($r['pierre_conta_id'] . '|' . mb_strtolower($desc) . '|' . $r['total'] . '|' . $compra);
+            $g = &$grupos[$chave];
+            $g ??= ['chave' => $chave, 'descricao' => $desc, 'cartao' => trim(($r['banco'] ?? '') . ' ' . ($r['cartao'] ?? '')),
+                    'categoria' => $r['categoria'], 'compra' => $compra, 'total_parcelas' => (int)$r['total'],
+                    'pagas' => 0, 'valor_parcela' => 0.0, 'ultima_em' => null, 'projetadas' => [], 'soma' => 0.0];
+            $g['soma'] += (float)$r['valor'];
+            if ($r['lancada']) {
+                if ((int)$r['n'] >= $g['pagas']) {
+                    $g['pagas'] = (int)$r['n'];
+                    $g['valor_parcela'] = abs((float)$r['valor']);
+                    $g['ultima_em'] = $r['data'];
+                }
+            } else {
+                $g['projetadas'][(int)$r['n']] = abs((float)$r['valor']);
+            }
+            unset($g);
+        }
+
+        $resp = $this->pdo->prepare('SELECT chave, responsavel FROM pierre_parcelas_responsavel WHERE user_id = :u');
+        $resp->execute([':u' => $this->userId]);
+        $quem = array_column($resp->fetchAll(), 'responsavel', 'chave');
+
+        $out = [];
+        foreach ($grupos as $g) {
+            if ($g['pagas'] === 0 || $g['soma'] <= 0.01) continue;        // só projeção, ou estorno
+            $faltam = max(0, $g['total_parcelas'] - $g['pagas']);
+            $restante = 0.0;
+            for ($n = $g['pagas'] + 1; $n <= $g['total_parcelas']; $n++) $restante += $g['projetadas'][$n] ?? $g['valor_parcela'];
+            $fim = (new DateTimeImmutable($g['ultima_em']))->modify("first day of +$faltam month");
+            $out[] = [
+                'chave' => $g['chave'], 'descricao' => $g['descricao'], 'cartao' => $g['cartao'],
+                'categoria' => $g['categoria'], 'compra' => $g['compra'],
+                'parcela_atual' => $g['pagas'], 'total_parcelas' => $g['total_parcelas'],
+                'valor_parcela' => round($g['valor_parcela'], 2),
+                'valor_total' => round($g['valor_parcela'] * $g['total_parcelas'], 2),
+                'restante' => round($restante, 2), 'parcelas_restantes' => $faltam,
+                'termina_em' => $fim->format('Y-m'),
+                'ativa' => $faltam > 0,
+                'responsavel' => $quem[$g['chave']] ?? null,
+            ];
+        }
+        usort($out, static fn($a, $b) => [$b['ativa'], $b['compra']] <=> [$a['ativa'], $a['compra']]);
+        return $out;
+    }
+
+    /** Define de quem é a compra parcelada ('' ou null = minha). */
+    public function definirResponsavelParcela(string $chave, ?string $responsavel): void
+    {
+        $this->ensureParcelasResponsavelTable();
+        $responsavel = trim((string)$responsavel);
+        if ($responsavel === '') {
+            $this->pdo->prepare('DELETE FROM pierre_parcelas_responsavel WHERE user_id = :u AND chave = :c')
+                ->execute([':u' => $this->userId, ':c' => $chave]);
+            return;
+        }
+        $this->pdo->prepare(
+            'INSERT INTO pierre_parcelas_responsavel (user_id, chave, responsavel) VALUES (:u, :c, :r)
+             ON CONFLICT (user_id, chave) DO UPDATE SET responsavel = EXCLUDED.responsavel, atualizado_em = NOW()'
+        )->execute([':u' => $this->userId, ':c' => $chave, ':r' => mb_substr($responsavel, 0, 80)]);
+    }
 }
