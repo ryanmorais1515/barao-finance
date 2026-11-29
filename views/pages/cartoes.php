@@ -60,7 +60,21 @@
     .cartao-footer { display: flex; justify-content: space-between; align-items: flex-end; }
     .cartao-label  { font-size: 0.62rem; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.07em; }
     .cartao-value  { font-size: 0.88rem; font-weight: 600; }
-    .cartao-info   { margin-top: 0.875rem; }
+    .cartao-info   { margin-top: 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .cartao-visual { min-height: 128px; padding: 1.1rem 1.2rem; }
+    .cartao-numero { font-size: 0.9rem; }
+    .lim-barra { height: 8px; border-radius: 99px; background: var(--bg-input); overflow: hidden; }
+    .lim-barra i { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+    .lim-barra.alto i { background: var(--danger); }
+    .lim-txt { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem; }
+    .lim-txt b { color: var(--text-heading); }
+    .cx2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; }
+    .cx2 div { padding: 0.55rem 0.7rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); min-width: 0; }
+    .cx2 div + div { border-left: 1px solid var(--border); }
+    .cx2 b { display: block; font-size: 0.98rem; color: var(--text-heading); text-transform: none; letter-spacing: 0; margin-top: 0.15rem; }
+    .cx2 b.danger { color: var(--danger); }
+    .cx2 small { display: block; font-size: 0.72rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-muted); margin-top: 0.1rem; }
+    @media (max-width: 640px) { .cartoes-grid { gap: 1.6rem; } .cartao-numero { display: none; } .cartao-visual { min-height: 108px; } }
     .cartao-info-row {
       display: flex;
       justify-content: space-between;
@@ -280,30 +294,22 @@
               <div class="cartao-footer">
                 <div>
                   <div class="cartao-label">Cartão</div>
-                  <div class="cartao-value">${[c.providerCode, c.accountMarketingName || c.accountName].filter(Boolean).join(' ')}</div>
+                  <div class="cartao-value">${nomeCartao(c)}</div>
                 </div>
                 <div style="text-align:right">
                   <div class="cartao-label">Vencimento</div>
-                  <div class="cartao-value">${vencimento}</div>
+                  <div class="cartao-value" data-f="venc-cartao">${vencimento}</div>
                 </div>
               </div>
             </div>
             <div class="cartao-info">
-              <div class="cartao-info-row">
-                <span class="cartao-info-label">Limite total</span>
-                <span class="cartao-info-val">${formatBRL(limite)}</span>
+              <div>
+                <div class="lim-barra${limite > 0 && fatura / limite > 0.85 ? ' alto' : ''}" role="img" aria-label="Limite usado"><i style="width:${limite > 0 ? Math.min(100, Math.round(fatura / limite * 100)) : 0}%"></i></div>
+                <div class="lim-txt"><span>Usado <b>${formatBRL(fatura)}</b> de ${formatBRL(limite)}</span><span>Livre <b>${formatBRL(disponivel)}</b></span></div>
               </div>
-              <div class="cartao-info-row">
-                <span class="cartao-info-label">Fatura atual</span>
-                <span class="cartao-info-val danger">${formatBRL(fatura)}</span>
-              </div>
-              <div class="cartao-info-row">
-                <span class="cartao-info-label">Limite disponível</span>
-                <span class="cartao-info-val">${formatBRL(disponivel)}</span>
-              </div>
-              <div class="cartao-info-row">
-                <span class="cartao-info-label">Fechamento</span>
-                <span class="cartao-info-val">${fechamento}</span>
+              <div class="cx2">
+                <div>Fatura atual<b class="danger" data-f="total">…</b><small data-f="estado"></small></div>
+                <div>Vencimento<b data-f="venc">${vencimento}</b><small data-f="fecha"></small></div>
               </div>
             </div>
           `;
@@ -314,12 +320,46 @@
           btnFatura.addEventListener('click', () => abrirFatura(c.id || c.accountId, c.accountMarketingName || c.accountName));
           wrapper.querySelector('.cartao-info').appendChild(btnFatura);
           grid.appendChild(wrapper);
+          preencherFatura(wrapper, c.id || c.accountId);
         });
         grid.style.display = 'grid';
       } catch (e) {
         document.getElementById('loading').style.display = 'none';
         document.getElementById('cartoes-erro-msg').textContent = 'Erro de conexão. Tente novamente.';
         document.getElementById('cartoes-erro').style.display = 'flex';
+      }
+    }
+
+    // "Santander" + "SANTANDER ELITE VISA" não repete o banco; "Inter" + "GOLD" vira "Inter GOLD".
+    function nomeCartao(c) {
+      const banco = c.providerCode || '';
+      const nome = c.accountMarketingName || c.accountName || '';
+      return !banco || nome.toLowerCase().includes(banco.toLowerCase()) ? (nome || banco) : `${banco} ${nome}`;
+    }
+
+    // Total, vencimento e fechamento da fatura atual: o mesmo cálculo da janela "Ver itens da fatura"
+    // (o saldo do cartão é o limite usado e inclui parcelas futuras; o vencimento da conta pode estar velho).
+    async function preencherFatura(box, contaId) {
+      const set = (k, v) => { const e = box.querySelector(`[data-f="${k}"]`); if (e) e.textContent = v; };
+      try {
+        const url = new URL(_apiBase() + '/pierre/fatura.php');
+        url.searchParams.set('conta_id', contaId);
+        url.searchParams.set('periodo', 'atual');
+        const json = await (await fetch(url.toString(), { cache: 'no-store' })).json();
+        if (!json.success) throw new Error();
+        const f = json.data.fatura;
+        const total = f.modo === 'ciclo' ? f.total_fatura : f.fatura_atual;
+        set('total', formatBRL(total ?? f.total_liquido));
+        if (f.modo === 'ciclo') {
+          set('estado', f.fechada ? 'fechada, a pagar' : 'aberta');
+          set('venc', formatData(f.vencimento).slice(0, 5));
+          set('venc-cartao', formatData(f.vencimento));
+          set('fecha', (f.fechada ? 'fechou ' : 'fecha ') + formatData(f.fechamento).slice(0, 5));
+        } else if (f.vencimento) {
+          set('venc', formatData(f.vencimento).slice(0, 5));
+        }
+      } catch (_) {
+        set('total', '—');
       }
     }
 
