@@ -216,8 +216,6 @@
     </div>
   </div>
 
-  <div id="resumo"></div>
-  <div id="situacao"></div>
   <div id="categorias"></div>
   <div class="metas" id="metas"></div>
 
@@ -354,141 +352,8 @@
         BFApp.modalAlert(e.message, 'Metas');
         return;
       }
-      desenharResumo();
-      desenharSituacao();
       desenharCategorias();
       desenharMetas();
-    }
-
-    /* ── Fôlego mensal ── */
-    function desenharResumo() {
-      const { perfil, analise } = dados;
-      const box = $('resumo');
-      box.textContent = '';
-      const panel = el('div', 'panel');
-      panel.appendChild(el('div', 'panel-title', 'Seu fôlego mensal'));
-
-      const kpis = el('div', 'kpis');
-      const renda = el('button', 'kpi');
-      renda.type = 'button';
-      renda.append(el('small', null, 'Renda'), strong(perfil.renda_mensal !== null ? brl(perfil.renda_mensal) : 'Informar'));
-      renda.addEventListener('click', () => abrirRenda());
-
-      const gasto = el('div', 'kpi');
-      gasto.append(el('small', null, 'Gasto médio'), strong(analise.meses_considerados ? brl(analise.gasto_medio_mensal) : '—'));
-
-      const sobra = el('div', 'kpi');
-      const cap = analise.capacidade_mensal;
-      const b = strong(cap !== null && analise.meses_considerados ? brl(cap) : '—');
-      if (cap !== null && analise.meses_considerados) b.className = cap >= 0 ? 'pos' : 'neg';
-      sobra.append(el('small', null, 'Sobra por mês'), b);
-
-      kpis.append(renda, gasto, sobra);
-      panel.appendChild(kpis);
-
-      const desde = new Date(analise.analise_desde + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-      const emp = analise.emprestimos || { contratos: 0, parcela_mensal: 0 };
-      let nota;
-      if (perfil.renda_mensal === null) nota = 'Informe sua renda mensal para eu calcular quanto sobra para as metas.';
-      else if (!analise.meses_considerados) nota = 'Ainda não há gastos sincronizados para calcular a média. Atualize seus dados na tela de Contas.';
-      else if (analise.base_gasto === 'mes_atual_parcial') nota = 'Média baseada no mês atual (ainda incompleto); fica mais precisa conforme os meses fecham.';
-      else nota = `Gasto médio dos meses completos desde ${desde} (${analise.meses_considerados} mês(es)), sem contar pagamento de fatura (para não duplicar) nem transferências entre suas contas.`;
-      if (emp.contratos > 0) nota += ` Inclui ${emp.contratos} empréstimo(s): ${brl(emp.parcela_mensal)} por mês` + (emp.termina_em ? `, até ${mesAno(emp.termina_em)}.` : '.');
-      if (analise.investido_total > 0) nota += ` Seus investimentos (${brl(analise.investido_total)}) já contam como guardado nas metas.`;
-      // Explicação do cálculo fica recolhida: no celular ela ocupava meia tela.
-      const como = el('details', 'como');
-      como.append(el('summary', null, 'Como esse cálculo é feito'), el('p', null, nota));
-      panel.appendChild(como);
-
-      // Transferências/PIX para terceiros: ficam FORA do gasto por padrão; aqui você vê o que são e escolhe.
-      if (analise.transferencias_mensal > 0) {
-        const lbl = el('label', 'switch');
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = !!perfil.contar_transferencias;
-        cb.addEventListener('change', async () => {
-          try { await api({ acao: 'config', contar_transferencias: cb.checked }); await carregar(); }
-          catch (e) { BFApp.modalAlert(e.message, 'Metas'); cb.checked = !cb.checked; }
-        });
-        const txt = el('span');
-        frase(txt, 'Contar transferências e PIX para terceiros como gasto ', strong('(' + brl(analise.transferencias_mensal) + ' por mês)'));
-        lbl.append(cb, txt);
-        panel.appendChild(lbl);
-        panel.appendChild(el('div', 'note', perfil.contar_transferencias
-          ? 'Hoje elas estão incluídas no gasto médio. Se parte for repasse de dinheiro que entrou (PIX recebido, empréstimo), desmarque.'
-          : 'Hoje elas estão fora do cálculo: não são compras nem contas e variam muito de um mês para o outro. A lista abaixo mostra o que são.'));
-
-        const det = analise.transferencias_detalhe || [];
-        if (det.length) {
-          const box2 = el('div', 'transf');
-          box2.appendChild(el('div', 'transf-h', 'Transferências e PIX no período'));
-          const meses = analise.transferencias_por_mes || [];
-          const maior = Math.max(1, ...meses.map((m) => m.total));
-          meses.forEach((m) => {
-            const r = el('div', 'mes-row');
-            const bar = el('div', 'mes-bar'); const i = el('i'); i.style.width = Math.round(100 * m.total / maior) + '%'; bar.appendChild(i);
-            const [yy, mm] = String(m.mes).split('-').map(Number);
-            const rot = new Date(yy, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '/' + String(yy).slice(2);
-            r.append(el('span', null, rot), bar, strong(brl(m.total)));
-            box2.appendChild(r);
-          });
-          box2.appendChild(el('div', 'transf-h', 'As maiores'));
-          det.forEach((d) => {
-            const r = el('div', 'tr-item');
-            const nome = String(d.destino).replace(/^(pagamento com pix|pix enviado)\s*/i, '');
-            r.append(el('div', 'tr-nome', nome), el('div', 'tr-valor', brl(d.valor)), el('div', 'tr-data', dataBR(d.data)));
-            r.firstChild.title = d.destino;
-            const b = el('button', 'transf-btn', 'Não é gasto'); b.type = 'button';
-            b.title = 'Dinheiro seu (ex.: outra conta sua) ou repasse: não conta como gasto';
-            b.addEventListener('click', async () => {
-              if (!(await BFApp.modalConfirm(`Tratar "${d.destino}" como NÃO gasto? Transferências com esse nome deixam de entrar no gasto médio e nos totais do Dashboard.`, 'Não é gasto'))) return;
-              try { await api({ acao: 'ignorar_destino', destino: d.destino }); await carregar(); }
-              catch (e) { BFApp.modalAlert(e.message, 'Metas'); }
-            });
-            r.appendChild(b);
-            box2.appendChild(r);
-          });
-          panel.appendChild(box2);
-        }
-      }
-      const ign = analise.destinos_ignorados || [];
-      if (ign.length) {
-        const bx = el('div', 'transf');
-        bx.appendChild(el('div', 'transf-h', 'Marcados como "não é gasto"'));
-        const chips = el('div', 'chips');
-        ign.forEach((nome) => {
-          const c = el('span', 'chip', nome + ' ');
-          const x = el('button', 'chip-x'); x.appendChild(Icone.el('x')); x.type = 'button'; x.setAttribute('aria-label', 'Voltar a contar como gasto');
-          x.addEventListener('click', async () => {
-            try { await api({ acao: 'desfazer_destino', destino: nome }); await carregar(); }
-            catch (e) { BFApp.modalAlert(e.message, 'Metas'); }
-          });
-          c.appendChild(x); chips.appendChild(c);
-        });
-        bx.appendChild(chips);
-        panel.appendChild(bx);
-      }
-      box.appendChild(panel);
-    }
-
-    function desenharSituacao() {
-      const { analise } = dados;
-      const box = $('situacao');
-      box.textContent = '';
-      if (!analise.situacao) return;
-
-      const ban = el('div', 'banner ' + analise.situacao);
-      const n = analise.necessario_mes_total;
-      const cap = analise.capacidade_mensal;
-      if (analise.situacao === 'viavel') {
-        frase(ban, 'Suas metas com prazo pedem ', strong(brl(n) + '/mês'), ' e sua sobra é de ', strong(brl(cap)), '. Dá para cumprir com folga.');
-      } else if (analise.situacao === 'apertado') {
-        frase(ban, 'Suas metas com prazo pedem ', strong(brl(n) + '/mês'), ' de uma sobra de ', strong(brl(cap)), '. Dá, mas sem margem para imprevistos.');
-      } else {
-        frase(ban, 'Suas metas com prazo pedem ', strong(brl(n) + '/mês'), ', mas sua sobra é de ', strong(brl(Math.max(cap, 0))),
-          '. Faltam ', strong(brl(analise.deficit_mensal) + '/mês'), ': reduza gastos nessa medida ou estenda os prazos.');
-      }
-      box.appendChild(ban);
     }
 
     function desenharCategorias() {

@@ -112,6 +112,13 @@
 
       <span class="sidebar-section-label" style="margin-top:0.5rem;">Planejamento</span>
 
+      <a class="sidebar-nav-item" data-page="pages/pagamentos.php" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><polyline points="8.5 15 11 17.5 16 12.5"/>
+        </svg>
+        Pagamentos do mês
+      </a>
+
       <a class="sidebar-nav-item" data-page="pages/whatsapp.php" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 21l1.65-4.95A8.5 8.5 0 1 1 8 19.5L3 21z"/><path d="M9 10c0 3 2 5 5 5l1.2-1.2-2-1-1 .7c-1-.4-1.8-1.2-2.2-2.2l.7-1-1-2L9 10z"/>
@@ -263,6 +270,12 @@
 <section id="mobile-more-sheet" class="mobile-more-sheet" aria-label="Mais opções" aria-hidden="true">
   <div class="mobile-more-header">Mais opções</div>
   <div class="mobile-more-list">
+    <a class="mobile-more-item" data-page="pages/pagamentos.php" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><polyline points="8.5 15 11 17.5 16 12.5"/>
+      </svg>
+      Pagamentos do mês
+    </a>
     <a class="mobile-more-item" data-page="pages/agenda.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
