@@ -46,7 +46,9 @@ class AssistenteService
     {
         $estilo = $canal === 'whatsapp'
             ? "- Você está respondendo pelo WhatsApp: mensagens curtas (até ~6 linhas), sem tabelas nem títulos markdown; use *negrito* do WhatsApp só em valores-chave.\n"
-            : '';
+            : ($canal === 'jarvis'
+                ? "- Você está respondendo por VOZ (o assistente JARVIS lê sua resposta em voz alta): 1 a 3 frases curtas, sem markdown, emojis, listas ou tabelas; escreva valores do jeito que se fala (ex.: mil duzentos e cinquenta reais).\n"
+                : '');
         $json = json_encode($contexto, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
 
         return <<<TXT
@@ -61,10 +63,11 @@ Regras:
 - Priorize quitar dívidas de juros mais altos (cartão rotativo, cheque especial) antes de investir.
 - Respostas curtas e práticas (no máximo ~8 linhas), com valores em R$ formatados. Use listas curtas quando houver passos.
 - Você não é consultor financeiro regulamentado; para decisões grandes (renegociar, financiar, investir), lembre de conferir condições com o banco.
-{$estilo}- Ações (ferramentas): `registrar_aporte_meta`, `registrar_assinatura`, `adicionar_despesa_prevista`, `atualizar_investimento`, `adiantar_emprestimo`, `criar_evento_agenda`, `sincronizar_dados`, `sincronizar_agenda`; e `consultar_agenda` (só leitura). Use SOMENTE quando o pedido do usuário trouxer os dados necessários (valor e a que se refere); se faltar algo ou houver mais de uma opção possível (duas metas parecidas, dois bancos), pergunte antes. Use os ids que aparecem no contexto; nunca invente id.
+{$estilo}- Ações (ferramentas): `registrar_aporte_meta`, `registrar_assinatura`, `adicionar_despesa_prevista`, `atualizar_investimento`, `adiantar_emprestimo`, `criar_evento_agenda`, `sincronizar_dados`, `sincronizar_agenda`, `excluir_evento_agenda`; e `consultar_agenda` (só leitura). Use SOMENTE quando o pedido do usuário trouxer os dados necessários (valor e a que se refere); se faltar algo ou houver mais de uma opção possível (duas metas parecidas, dois bancos), pergunte antes. Use os ids que aparecem no contexto; nunca invente id.
 - Antes de `adiantar_emprestimo`, confirme com o usuário o contrato e o valor, a menos que ele já tenha dito os dois de forma explícita. Depois de executar qualquer ação, diga em uma frase o que foi registrado.
 - Para datas relativas (amanhã, sexta, dia 15) calcule a partir de `hoje` e `dia_da_semana` do contexto e confirme a data na resposta. `sincronizar_dados` atualiza contas, cartões e transações com os bancos (Pierre); use quando o usuário pedir para sincronizar/atualizar e responda com os números que a própria ferramenta devolve (o contexto acima fica desatualizado após a sincronização).
 - Quando o usuário perguntar o que tem na agenda, chame `consultar_agenda` e responda: diga se há algo marcado e, havendo, liste cada item com horário (ex.: "15:00 — Dentista"), em ordem; itens sem hora ficam como "dia todo". Não invente eventos.
+- Para excluir um evento: chame `consultar_agenda` no dia citado para achar o id. Se houver mais de um evento que combine com o pedido, liste e pergunte qual antes de excluir. Se o evento for recorrente, avise que a exclusão apaga TODA a série e só exclua com confirmação (confirmar_serie=true). Eventos que vieram do celular e vencimentos financeiros não podem ser excluídos por aqui: diga isso.
 - NUNCA diga que algo foi registrado, criado ou sincronizado sem ter chamado a ferramenta e recebido sucesso nela. Se a ferramenta devolver ATENÇÃO ou erro, conte exatamente isso ao usuário, sem suavizar.
 - `sincronizar_agenda` sincroniza a agenda do app com o calendário do celular (iCloud); se a ferramenta disser que não está ativada, oriente o usuário a ativar na tela Agenda do app. Depois de criar um evento por aqui, ofereça sincronizar a agenda se ainda não o fez.
 - Perguntas sobre limite/fatura de cartão, saldo das contas e "quanto posso gastar hoje" você responde direto pelo contexto (cartoes, contas_bancarias, orcamento_do_mes.sobra_hoje e limite_por_dia).
@@ -185,6 +188,18 @@ TXT;
                 ],
             ],
             [
+                'name' => 'excluir_evento_agenda',
+                'description' => 'Exclui um evento criado no app (não funciona para vencimentos financeiros nem eventos que vieram do celular). Use o id que aparece em consultar_agenda; consulte antes se não tiver o id.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'evento_id' => $str('id do evento (de consultar_agenda)'),
+                        'confirmar_serie' => ['type' => 'boolean', 'description' => 'true somente se o evento é recorrente e o usuário confirmou apagar TODA a série'],
+                    ],
+                    'required' => ['evento_id'],
+                ],
+            ],
+            [
                 'name' => 'consultar_agenda',
                 'description' => 'Consulta (somente leitura) os eventos da agenda e vencimentos financeiros em um período. Use para "tenho algo marcado em tal dia?", "o que tenho na semana?".',
                 'input_schema' => [
@@ -210,7 +225,9 @@ TXT;
      */
     public function responder(string $mensagem, string $canal = 'app'): array
     {
-        $historico = $this->repo->mensagensRecentes(12);
+        // O JARVIS já guarda a conversa dele e manda o pedido completo; o histórico do app/WhatsApp só atrapalharia
+        // (ele puxaria assunto de outra conversa para a resposta falada).
+        $historico = $canal === 'jarvis' ? [] : $this->repo->mensagensRecentes(12);
 
         if ($canal === 'whatsapp') {
             $ultimaIa = null;
@@ -444,6 +461,28 @@ TXT;
                             ? 'Já enviado ao calendário do celular.'
                             : 'ATENÇÃO: NÃO foi enviado ao calendário do celular (' . $detalheCelular . '). Avise o usuário que o evento só está no app por enquanto.'), false];
 
+                case 'excluir_evento_agenda':
+                    $eid = trim((string)($in['evento_id'] ?? ''));
+                    $agenda = new AgendaRepository($uid);
+                    $alvo = null;
+                    foreach ($agenda->eventosBrutos() as $e) {
+                        if ($e['id'] === $eid) { $alvo = $e; break; }
+                    }
+                    if ($alvo === null) return ['Evento não encontrado entre os eventos do app (pode ter vindo do celular, ser um vencimento ou já ter sido excluído).', true];
+                    if ($alvo['recorrencia'] !== 'nenhuma' && empty($in['confirmar_serie'])) {
+                        return ["Este evento é recorrente ({$alvo['recorrencia']}): excluir apaga TODA a série. Pergunte ao usuário se confirma e chame de novo com confirmar_serie=true.", true];
+                    }
+                    if (!$agenda->excluir($eid)) return ['Não consegui excluir o evento.', true];
+                    // Conferência: o evento não pode mais existir.
+                    foreach ($agenda->eventosBrutos() as $e) {
+                        if ($e['id'] === $eid) return ['A exclusão não foi confirmada no banco. Nada garantido.', true];
+                    }
+                    [$noCelular, $detalheCelular] = $this->enviarAgendaAoCelular($uid);
+                    return ["Evento '{$alvo['titulo']}' de " . date('d/m/Y', strtotime($alvo['data_inicio']))
+                        . ($alvo['hora'] ? ' às ' . $alvo['hora'] : '') . ' excluído do app. '
+                        . ($noCelular ? 'Exclusão já enviada ao calendário do celular.'
+                                      : 'ATENÇÃO: a exclusão NÃO chegou ao celular (' . $detalheCelular . '); avise o usuário.'), false];
+
                 case 'consultar_agenda':
                     $ini = (string)($in['data_inicio'] ?? '');
                     $fim = (string)($in['data_fim'] ?? $ini);
@@ -456,8 +495,11 @@ TXT;
                     foreach (array_slice($itens, 0, 40) as $it) {
                         $dia = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][(int)date('w', strtotime($it['data']))];
                         $tipo = ($it['origem'] ?? '') === 'agenda' || ($it['origem'] ?? '') === 'icloud' ? ($it['tipo'] ?? 'evento') : 'vencimento';
+                        $extra = ($it['origem'] ?? '') === 'agenda'
+                            ? ' {id:' . $it['id'] . ($it['recorrencia'] !== 'nenhuma' ? ', recorrente ' . $it['recorrencia'] : '') . '}'
+                            : (($it['origem'] ?? '') === 'icloud' ? ' {veio do celular: não pode ser excluído por aqui}' : '');
                         $linhas[] = date('d/m', strtotime($it['data'])) . " ($dia) " . ($it['hora'] ?? 'dia todo') . ' — ' . $it['titulo'] . " [$tipo]"
-                            . (!empty($it['concluido']) ? ' (concluído)' : '');
+                            . (!empty($it['concluido']) ? ' (concluído)' : '') . $extra;
                     }
                     return [count($itens) . " item(ns):\n" . implode("\n", $linhas), false];
 

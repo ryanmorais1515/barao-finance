@@ -1,3 +1,28 @@
+/* Tema claro/escuro: aplicado o quanto antes em cada documento (shell e telas no iframe).
+   A escolha fica em localStorage "bf_tema"; sem escolha, segue o tema do aparelho.
+   Quando o shell troca o tema, o evento "storage" atualiza as telas abertas no iframe. */
+(function () {
+  var raiz = document.documentElement;
+  function preferido() {
+    try {
+      var t = localStorage.getItem('bf_tema');
+      if (t === 'claro' || t === 'escuro') return t;
+    } catch (_) { /* sem acesso ao storage */ }
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+  }
+  raiz.setAttribute('data-tema', preferido());
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'bf_tema') raiz.setAttribute('data-tema', preferido());
+  });
+  window.BFTema = {
+    atual: function () { return raiz.getAttribute('data-tema'); },
+    definir: function (t) {
+      raiz.setAttribute('data-tema', t);
+      try { localStorage.setItem('bf_tema', t); } catch (_) { /* ignora */ }
+    },
+  };
+})();
+
 (() => {
   if (window.BFApp) return;
 
@@ -46,7 +71,7 @@
         display: none;
         align-items: center;
         justify-content: center;
-        background: rgba(8, 12, 20, 0.72);
+        background: var(--overlay, rgba(8, 12, 20, 0.72));
         padding: 1rem;
       }
       #${RUNTIME_ID} .bf-modal-backdrop.open {
@@ -54,21 +79,22 @@
       }
       #${RUNTIME_ID} .bf-modal-card {
         width: min(460px, 100%);
-        border: 1px solid rgba(72, 89, 117, 0.9);
-        border-radius: 16px;
-        background: linear-gradient(165deg, #1a2334, #121a2a);
-        color: #e7edf9;
-        box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5);
-        padding: 1rem;
+        border: 1px solid var(--border, #26354D);
+        border-radius: 18px;
+        background: var(--bg-card, #121B2B);
+        color: var(--text-heading, #E8EEF8);
+        box-shadow: 0 24px 60px -12px var(--sombra-cor, rgba(0, 0, 0, 0.5));
+        padding: 1.2rem;
       }
       #${RUNTIME_ID} .bf-modal-title {
-        font-size: 1rem;
+        font-family: var(--f-titulo, inherit);
+        font-size: 1.05rem;
         font-weight: 800;
         margin-bottom: 0.45rem;
       }
       #${RUNTIME_ID} .bf-modal-message {
         font-size: 0.9rem;
-        color: #aebdd8;
+        color: var(--text-muted, #aebdd8);
         line-height: 1.45;
         margin-bottom: 0.9rem;
       }
@@ -87,14 +113,14 @@
         cursor: pointer;
       }
       #${RUNTIME_ID} .bf-btn-primary {
-        background: #2f66d5;
-        border-color: #2f66d5;
+        background: var(--primary, #2f66d5);
+        border-color: var(--primary, #2f66d5);
         color: #fff;
       }
       #${RUNTIME_ID} .bf-btn-outline {
-        background: #0f1726;
-        border-color: #3c4a66;
-        color: #c8d4ea;
+        background: var(--bg-input, #0f1726);
+        border-color: var(--border, #3c4a66);
+        color: var(--text-body, #c8d4ea);
       }
     `;
 

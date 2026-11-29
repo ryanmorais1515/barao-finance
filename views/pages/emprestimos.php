@@ -4,16 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Empréstimos</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <style>
     .panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 0.95rem; }
     .btn { min-height: 44px; padding: 0 1rem; border-radius: var(--radius-sm); border: 1.5px solid var(--primary); background: var(--primary); color: #fff; font-size: 0.86rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .btn.outline { background: var(--bg-input); color: var(--text-body); border-color: var(--border); }
-    .btn.danger { background: var(--danger-light); color: #ff9c9c; border-color: rgba(217,79,79,0.5); }
+    .btn.danger { background: var(--danger-light); color: var(--danger-text); border-color: rgba(217,79,79,0.5); }
     .btn.small { min-height: 38px; padding: 0 0.8rem; font-size: 0.8rem; }
     .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.9rem; }
     .kpi { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.65rem; }
@@ -48,10 +45,10 @@
     .sug-t { font-weight: 800; color: var(--text-heading); }
     .sug-i { font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; }
     .empty { padding: 1rem 0.3rem; color: var(--text-muted); font-size: 0.88rem; line-height: 1.5; }
-    .fab { position: fixed; right: 1.1rem; bottom: 0.9rem; width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 1.9rem; line-height: 1; box-shadow: 0 10px 24px rgba(0,0,0,0.45); cursor: pointer; z-index: 30; }
-    .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8,12,20,0.7); z-index: 50; padding: 1rem; }
+    .fab { position: fixed; right: 1.1rem; bottom: 0.9rem; width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 1.9rem; line-height: 1; box-shadow: 0 10px 24px var(--sombra-cor); cursor: pointer; z-index: 30; }
+    .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: var(--overlay); z-index: 50; padding: 1rem; }
     .overlay.open { display: flex; }
-    .sheet { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem; box-shadow: 0 22px 44px rgba(0,0,0,0.5); }
+    .sheet { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem; box-shadow: 0 22px 44px var(--sombra-cor); }
     .sheet-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); margin-bottom: 0.8rem; }
     .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; }

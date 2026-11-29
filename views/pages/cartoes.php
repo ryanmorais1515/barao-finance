@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Cartões</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/pierre-sync.js"></script>
@@ -102,13 +99,13 @@
     .fx-overlay {
       position: fixed; inset: 0; z-index: 50; display: none;
       align-items: center; justify-content: center;
-      background: rgba(8, 12, 20, 0.7); padding: 1rem;
+      background: var(--overlay); padding: 1rem;
     }
     .fx-overlay.open { display: flex; }
     .fx-sheet {
       width: 100%; max-width: 620px; max-height: 92vh; overflow-y: auto;
       background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 20px; box-shadow: 0 22px 44px rgba(0,0,0,0.5); padding: 1.1rem;
+      border-radius: 20px; box-shadow: 0 22px 44px var(--sombra-cor); padding: 1.1rem;
     }
     .fx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.7rem; }
     .fx-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); }

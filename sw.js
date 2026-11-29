@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bf-pwa-v5';
+const CACHE_VERSION = 'bf-pwa-v6';
 const CORE_CACHE = [
   './',
   './index.html',
@@ -10,7 +10,9 @@ const CORE_CACHE = [
   './js/controllers/AuthController.js',
   './manifest.webmanifest',
   './assets/icons/icon.svg',
-  './assets/icons/icon-maskable.svg'
+  './assets/icons/icon-maskable.svg',
+  './assets/fonts/inter-latin.woff2',
+  './assets/fonts/manrope-latin.woff2'
 ];
 
 self.addEventListener('install', (event) => {

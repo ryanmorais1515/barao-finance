@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Configurações</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/pierre-sync.js"></script>
@@ -27,7 +24,7 @@
       justify-content: space-between;
       align-items: center;
       padding: 0.875rem 0;
-      border-bottom: 1px solid rgba(197,207,222,0.5);
+      border-bottom: 1px solid var(--line-soft);
       gap: 1rem;
     }
     .config-row:last-child { border-bottom: none; }
@@ -67,18 +64,18 @@
       background: var(--primary-light);
     }
     .btn-config.danger {
-      border-color: #fca5a5;
+      border-color: color-mix(in srgb, var(--danger) 40%, transparent);
       color: var(--danger);
     }
     .btn-config.danger:hover {
-      background: #fff1f2;
+      background: var(--danger-light);
     }
     .sync-status {
       font-size: 0.78rem;
       color: var(--text-muted);
       margin-top: 0.35rem;
     }
-    .sync-status.ok   { color: #16a34a; }
+    .sync-status.ok   { color: var(--success); }
     .sync-status.erro { color: var(--danger); }
     .badge-conectado {
       display: inline-flex;
@@ -88,9 +85,9 @@
       border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 700;
-      background: #dcfce7;
-      color: #15803d;
-      border: 1px solid #bbf7d0;
+      background: var(--success-light);
+      color: var(--success-text);
+      border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
       margin-top: 0.35rem;
     }
   </style>

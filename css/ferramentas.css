@@ -6,7 +6,7 @@
 .btn { min-height: 44px; padding: 0 1rem; border-radius: var(--radius-sm); border: 1.5px solid var(--primary); background: var(--primary); color: #fff; font-size: 0.86rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; text-decoration: none; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .btn.outline { background: var(--bg-input); color: var(--text-body); border-color: var(--border); }
-.btn.danger { background: var(--danger-light); color: #ff9c9c; border-color: rgba(217, 79, 79, 0.5); }
+.btn.danger { background: var(--danger-light); color: var(--danger-text); border-color: rgba(217, 79, 79, 0.5); }
 .btn.small { min-height: 38px; padding: 0 0.8rem; font-size: 0.8rem; }
 .icon-btn { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-body); font-size: 1.05rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 
@@ -35,17 +35,17 @@ textarea.mono { font-size: 14px; white-space: pre; overflow: auto; tab-size: 2; 
 
 .empty { padding: 1.2rem 0.3rem; color: var(--text-muted); font-size: 0.88rem; line-height: 1.5; }
 
-.fab { position: fixed; right: 1.1rem; bottom: 0.9rem; width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 1.9rem; line-height: 1; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); cursor: pointer; z-index: 30; }
+.fab { position: fixed; right: 1.1rem; bottom: 0.9rem; width: 54px; height: 54px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 1.9rem; line-height: 1; box-shadow: 0 10px 24px var(--sombra-cor); cursor: pointer; z-index: 30; }
 
-.overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 12, 20, 0.7); z-index: 50; padding: 1rem; }
+.overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: var(--overlay); z-index: 50; padding: 1rem; }
 .overlay.open { display: flex; }
-.sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5); padding: 1.1rem; }
+.sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 22px 44px var(--sombra-cor); padding: 1.1rem; }
 .sheet-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); margin-bottom: 0.8rem; }
 .sheet-actions { display: flex; gap: 0.5rem; margin-top: 0.7rem; flex-wrap: wrap; }
 .sheet-actions .btn { flex: 1; min-width: 0; }
 .sheet-msg { min-height: 1rem; margin-top: 0.5rem; font-size: 0.8rem; color: var(--danger); }
 
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 4.8rem; z-index: 60; max-width: calc(100% - 2rem); padding: 0.65rem 0.95rem; border-radius: 12px; background: var(--bg-card); border: 1.5px solid var(--border); color: var(--text-heading); font-size: 0.82rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); text-align: center; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 4.8rem; z-index: 60; max-width: calc(100% - 2rem); padding: 0.65rem 0.95rem; border-radius: 12px; background: var(--bg-card); border: 1.5px solid var(--border); color: var(--text-heading); font-size: 0.82rem; line-height: 1.4; box-shadow: 0 10px 24px var(--sombra-cor); text-align: center; }
 .toast.ok { border-color: var(--success); }
 .toast.erro { border-color: var(--danger); }
 

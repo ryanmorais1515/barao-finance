@@ -1,20 +1,31 @@
-# Segredos e configuração local
+# ── Credenciais — NUNCA subir para repositório público ──
+backend/config/database.php
+backend/config/pierre.php
+backend/config/icloud.php
+backend/config/registro.php
+backend/config/assistente.php
+backend/config/whatsapp.php
+backend/config/jarvis.php
+backend/config/alfred.php
+
+# ── Dependências (futuro) ──
+/vendor/
+node_modules/
+
+# ── Sistema ──
+.DS_Store
+Thumbs.db
+*.log
+
+# ── Segredos e dados de produção ──
 .env
 .env.*
 !.env.example
 *.local.php
 !*.local.example.php
-frete_token.local.php
-
-# Dados gerados em produção
 uploads/*
 !uploads/.gitkeep
 logs/
 erros/
-*.log
 phpinfo*.php
-
-# Sistema / dependências
-.DS_Store
-node_modules/
-vendor/
+.claude/

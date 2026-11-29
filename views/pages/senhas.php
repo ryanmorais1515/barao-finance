@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
   <title>Senhas</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <link rel="stylesheet" href="../../css/ferramentas.css" />
   <script src="../../js/app-runtime.js"></script>
@@ -37,7 +34,7 @@
     .menu-lista .btn { justify-content: flex-start; }
     .gerada { word-break: break-all; padding: 0.8rem; border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-heading); min-height: 3rem; }
     .opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.8rem; }
-    .alerta { font-size: 0.8rem; color: #ffb4b4; background: var(--danger-light); border: 1px solid rgba(217,79,79,0.5); border-radius: 12px; padding: 0.55rem 0.7rem; margin: 0.6rem 0; line-height: 1.45; }
+    .alerta { font-size: 0.8rem; color: var(--danger-text); background: var(--danger-light); border: 1px solid rgba(217,79,79,0.5); border-radius: 12px; padding: 0.55rem 0.7rem; margin: 0.6rem 0; line-height: 1.45; }
     input[type=range] { width: 100%; accent-color: var(--primary); height: 32px; }
   </style>
 </head>

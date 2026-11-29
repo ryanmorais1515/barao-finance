@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Dashboard</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/finance-rules.js?v=20261003c"></script>
@@ -22,7 +19,7 @@
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(130deg, rgba(79, 133, 237, 0.24), transparent 58%);
+      background: linear-gradient(110deg, var(--page-accent-soft), transparent 50%);
       pointer-events: none;
     }
     .nb-summary-top {
@@ -54,8 +51,8 @@
       position: relative;
     }
     .nb-metric {
-      background: linear-gradient(160deg, rgba(18, 29, 46, 0.95), rgba(14, 23, 38, 0.92));
-      border: 1px solid rgba(63, 82, 112, 0.92);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
       border-radius: 16px;
       padding: 0.62rem;
     }
@@ -83,8 +80,8 @@
       gap: 0.52rem;
     }
     .nb-action {
-      border: 1px solid rgba(62, 80, 109, 0.94);
-      background: linear-gradient(160deg, rgba(17, 28, 44, 0.92), rgba(13, 21, 35, 0.9));
+      border: 1px solid var(--border);
+      background: var(--surface-2);
       border-radius: 16px;
       min-height: 78px;
       padding: 0.55rem;
@@ -101,7 +98,7 @@
     }
     .nb-action:hover {
       transform: translateY(-1px);
-      box-shadow: 0 10px 20px rgba(20, 39, 71, 0.12);
+      box-shadow: 0 10px 20px var(--sombra-cor);
     }
     .nb-action svg {
       width: 17px;
@@ -133,8 +130,8 @@
       gap: 0.44rem;
     }
     .nb-feed-item {
-      background: linear-gradient(160deg, rgba(19, 30, 47, 0.94), rgba(14, 23, 37, 0.9));
-      border: 1px solid rgba(64, 83, 112, 0.95);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       border-radius: 16px;
       padding: 0.64rem 0.72rem;
       display: flex;
@@ -156,13 +153,13 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      background: rgba(47, 102, 213, 0.24);
+      background: var(--primary-light);
       color: var(--primary);
       font-size: 0.85rem;
       font-weight: 700;
     }
     .nb-feed-icon.debit {
-      background: rgba(217, 79, 79, 0.24);
+      background: var(--danger-light);
       color: var(--danger);
     }
     .nb-feed-text {
@@ -190,7 +187,7 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    .nb-feed-value.credit { color: #16a34a; }
+    .nb-feed-value.credit { color: var(--success); }
     .nb-feed-value.debit { color: var(--danger); }
     @media (max-width: 760px) {
       .nb-summary-value {

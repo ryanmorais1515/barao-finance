@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Cadastro de Categorias</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <style>
@@ -27,9 +24,9 @@
       height: 40px;
       min-width: 260px;
       padding: 0 0.85rem;
-      border: 1px solid #bcc8db;
+      border: 1px solid var(--border);
       border-radius: 10px;
-      background: #f7f9fd;
+      background: var(--bg-input);
       color: var(--text-body);
       font-size: 0.84rem;
       outline: none;
@@ -43,8 +40,8 @@
       height: 40px;
       padding: 0 1.1rem;
       border-radius: 10px;
-      border: 1px solid #245ec6;
-      background: linear-gradient(135deg, #2e69cf 0%, #3b6fd4 100%);
+      border: 1px solid var(--primary-dark);
+      background: var(--primary);
       color: #fff;
       font-weight: 600;
       font-size: 0.82rem;

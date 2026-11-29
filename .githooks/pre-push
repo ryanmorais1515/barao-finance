@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Ao enviar a main para o GitHub, publica também no FTP (baraofinance) a partir deste computador.
+# Se a publicação falhar, o envio ao GitHub continua e aparece um aviso (rode ./publicar.sh depois).
+# Ativado com: git config core.hooksPath .githooks
+raiz="$(git rev-parse --show-toplevel)"
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+  [ "$local_sha" = "$(git rev-parse HEAD)" ] || { echo "Aviso: publicação no FTP pulada (envio de um commit que não é o atual)."; continue; }
+  echo "→ Publicando no FTP (baraofinance)…"
+  if "$raiz/publicar.sh" </dev/null; then echo "✓ Publicado no FTP."; else echo "AVISO: a publicação no FTP falhou; o envio ao GitHub segue. Rode ./publicar.sh."; fi
+done
+exit 0

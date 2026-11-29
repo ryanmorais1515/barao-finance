@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Metas</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <style>
@@ -41,7 +38,7 @@
       justify-content: center;
     }
     .btn.outline { background: var(--bg-input); color: var(--text-body); border-color: var(--border); }
-    .btn.danger  { background: var(--danger-light); color: #ff9c9c; border-color: rgba(217, 79, 79, 0.5); }
+    .btn.danger  { background: var(--danger-light); color: var(--danger-text); border-color: rgba(217, 79, 79, 0.5); }
     .btn.small   { min-height: 38px; padding: 0 0.8rem; font-size: 0.8rem; }
 
     /* ── Fôlego mensal ── */
@@ -89,9 +86,9 @@
       border: 1px solid;
     }
     .banner b { color: var(--text-heading); }
-    .banner.viavel   { background: var(--success-light); border-color: rgba(42, 165, 102, 0.5); color: #9fe0bf; }
-    .banner.apertado { background: var(--warning-light); border-color: rgba(217, 119, 6, 0.5); color: #f0c98a; }
-    .banner.inviavel { background: var(--danger-light);  border-color: rgba(217, 79, 79, 0.5);  color: #ffb4b4; }
+    .banner.viavel   { background: var(--success-light); border-color: rgba(42, 165, 102, 0.5); color: var(--success-text); }
+    .banner.apertado { background: var(--warning-light); border-color: rgba(217, 119, 6, 0.5); color: var(--warning-text); }
+    .banner.inviavel { background: var(--danger-light);  border-color: rgba(217, 79, 79, 0.5);  color: var(--danger-text); }
     .banner.info     { background: var(--bg-card); border-color: var(--border); color: var(--text-body); }
 
     .cat-row { margin-bottom: 0.6rem; }
@@ -110,10 +107,10 @@
       font-size: 0.66rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
       padding: 0.25rem 0.55rem; border-radius: 99px; white-space: nowrap; flex: none;
     }
-    .badge.viavel   { background: var(--success-light); color: #9fe0bf; }
-    .badge.apertado { background: var(--warning-light); color: #f0c98a; }
-    .badge.inviavel { background: var(--danger-light);  color: #ffb4b4; }
-    .badge.ok       { background: var(--success-light); color: #9fe0bf; }
+    .badge.viavel   { background: var(--success-light); color: var(--success-text); }
+    .badge.apertado { background: var(--warning-light); color: var(--warning-text); }
+    .badge.inviavel { background: var(--danger-light);  color: var(--danger-text); }
+    .badge.ok       { background: var(--success-light); color: var(--success-text); }
     .prog-line { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem; }
     .prog-line b { color: var(--text-heading); }
     .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -143,17 +140,17 @@
       position: fixed; right: 1.1rem; bottom: 0.9rem;
       width: 54px; height: 54px; border-radius: 50%; border: none;
       background: var(--primary); color: #fff; font-size: 1.9rem; line-height: 1;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); cursor: pointer; z-index: 30;
+      box-shadow: 0 10px 24px var(--sombra-cor); cursor: pointer; z-index: 30;
     }
     .overlay {
       position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-      background: rgba(8, 12, 20, 0.7); z-index: 50; padding: 1rem;
+      background: var(--overlay); z-index: 50; padding: 1rem;
     }
     .overlay.open { display: flex; }
     .sheet {
       width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
       background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 20px; box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5); padding: 1.1rem;
+      border-radius: 20px; box-shadow: 0 22px 44px var(--sombra-cor); padding: 1.1rem;
     }
     .sheet-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); margin-bottom: 0.8rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; }

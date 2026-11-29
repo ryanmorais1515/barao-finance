@@ -56,6 +56,42 @@ class WhatsappService
         return $stmt->rowCount() > 0;
     }
 
+    /**
+     * JARVIS: se a mensagem recebida é de alguém da lista 'avisar_whatsapp' (config/jarvis.php), guarda um aviso
+     * (só quem e quando, sem o conteúdo). Uma rajada de mensagens vira um aviso só. Nunca lança exceção.
+     */
+    private function avisoParaJarvis(array $key, array $d): void
+    {
+        try {
+            if (!empty($key['fromMe'])) return;
+            if (str_contains((string)($key['remoteJid'] ?? ''), '@g.us')) return;   // grupos não
+            $cfg = @include __DIR__ . '/../config/jarvis.php';
+            $lista = is_array($cfg) && is_array($cfg['avisar_whatsapp'] ?? null) ? $cfg['avisar_whatsapp'] : [];
+            if (!$lista) return;
+            $remotos = array_map(fn($j) => $this->soDigitos(is_string($j) ? $j : null),
+                [$key['remoteJid'] ?? null, $key['remoteJidAlt'] ?? null, $d['senderPn'] ?? null]);
+            $quem = null;
+            foreach ($lista as $numero => $apelido) {
+                if (in_array($this->soDigitos((string)$numero), $remotos, true)) { $quem = (string)$apelido; break; }
+            }
+            if ($quem === null) return;
+            schemaOnce($this->pdo, 'jarvis_avisos_v1', fn() => $this->pdo->exec(
+                'CREATE TABLE IF NOT EXISTS jarvis_avisos (
+                    id        SERIAL PRIMARY KEY,
+                    quem      TEXT NOT NULL,
+                    criado_em TIMESTAMPTZ DEFAULT NOW()
+                )'
+            ));
+            // Já existe aviso pendente dessa pessoa? Então é a mesma rajada: não repete.
+            $st = $this->pdo->prepare('SELECT 1 FROM jarvis_avisos WHERE quem = :q LIMIT 1');
+            $st->execute([':q' => $quem]);
+            if ($st->fetchColumn()) return;
+            $this->pdo->prepare('INSERT INTO jarvis_avisos (quem) VALUES (:q)')->execute([':q' => $quem]);
+        } catch (\Throwable $e) {
+            error_log('[jarvis] aviso falhou: ' . $e->getMessage());
+        }
+    }
+
     /** Trata um evento do webhook. Não lança exceção: erros viram log e, quando possível, aviso ao usuário. */
     public function tratar(array $evt): void
     {
@@ -72,6 +108,7 @@ class WhatsappService
 
         $key = is_array($d['key'] ?? null) ? $d['key'] : [];
         $msgId = (string)($key['id'] ?? '');
+        $this->avisoParaJarvis($key, $d);
         $autorizado = $this->soDigitos((string)($this->cfg['numero_autorizado'] ?? ''));
         if ($autorizado === '' || $msgId === '') return;
 

@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Assistente</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <style>
@@ -29,8 +26,8 @@
 
     /* ── Quanto posso gastar hoje ── */
     .hoje-valor { font-size: 2rem; font-weight: 800; color: var(--text-heading); line-height: 1.1; }
-    .hoje-valor.ruim { color: #ff9c9c; }
-    .hoje-valor.bom { color: #6fdca2; }
+    .hoje-valor.ruim { color: var(--danger-text); }
+    .hoje-valor.bom { color: var(--success-text); }
     .hoje-sub { margin-top: 0.3rem; font-size: 0.84rem; color: var(--text-muted); }
     .barra { height: 8px; background: var(--bg-input); border-radius: 99px; overflow: hidden; margin: 0.75rem 0 0.35rem; border: 1px solid var(--border); }
     .barra > i { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
@@ -47,14 +44,14 @@
     .acao { display: flex; gap: 0.5rem; padding: 0.45rem 0; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--text-body); }
     .acao:first-child { border-top: none; }
     .acao small { display: block; color: var(--text-muted); font-size: 0.7rem; }
-    .aviso { padding: 0.7rem 0.8rem; border-radius: 12px; font-size: 0.84rem; background: var(--warning-light); color: #f5c77e; margin-bottom: 0.9rem; }
+    .aviso { padding: 0.7rem 0.8rem; border-radius: 12px; font-size: 0.84rem; background: var(--warning-light); color: var(--warning-text); margin-bottom: 0.9rem; }
 
     /* ── Chat ── */
     .chat { display: flex; flex-direction: column; gap: 0.55rem; max-height: 46vh; min-height: 140px; overflow-y: auto; padding: 0.15rem 0.1rem 0.4rem; }
     .msg { max-width: 88%; padding: 0.6rem 0.8rem; border-radius: 14px; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
     .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
     .msg.assistant { align-self: flex-start; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-body); border-bottom-left-radius: 4px; }
-    .msg.erro { align-self: center; background: var(--danger-light); color: #ff9c9c; font-size: 0.82rem; }
+    .msg.erro { align-self: center; background: var(--danger-light); color: var(--danger-text); font-size: 0.82rem; }
     .msg.digitando { color: var(--text-muted); font-style: italic; }
     .sugestoes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0.2rem; }
     .chip { border: 1px solid var(--border); background: var(--bg-input); color: var(--text-body); border-radius: 99px;

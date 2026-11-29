@@ -18,13 +18,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Barão Finance</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="manifest" href="../manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="../assets/icons/icon.svg" />
   <link rel="apple-touch-icon" href="../assets/icons/icon-180.svg" />
-  <meta name="theme-color" content="#3b6fd4" />
+  <meta name="theme-color" content="#FFFFFF" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -220,6 +217,11 @@
   <main class="app-content">
     <header class="app-topbar">
       <div class="app-topbar-date" id="app-current-date">Carregando data...</div>
+      <div class="app-topbar-actions">
+      <button id="btn-tema" class="app-theme-btn" type="button" aria-label="Trocar tema">
+        <svg class="tema-lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="tema-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
       <div class="app-profile-wrap">
         <button id="btn-profile-menu" class="app-profile-button" type="button" aria-expanded="false" aria-controls="app-profile-dropdown">
           <span class="app-profile-avatar" id="top-user-avatar">?</span>
@@ -230,6 +232,7 @@
           <div class="app-profile-dropdown-email" id="top-user-email-dropdown">email@dominio.com</div>
           <button id="btn-logout-top" class="app-profile-logout" type="button">Sair</button>
         </div>
+      </div>
       </div>
     </header>
     <iframe id="page-frame" class="app-frame" src="pages/dashboard.php" title="Conteúdo principal"></iframe>
@@ -407,6 +410,23 @@
       fecharMenuPerfil();
     }
   });
+
+  // ── Tema claro/escuro (o runtime aplica; aqui só o botão) ────
+  const temaBtn = document.getElementById('btn-tema');
+  const metaTema = document.querySelector('meta[name="theme-color"]');
+  function rotularTema() {
+    const escuro = BFTema.atual() === 'escuro';
+    temaBtn.setAttribute('aria-label', escuro ? 'Usar tema claro' : 'Usar tema escuro');
+    temaBtn.title = escuro ? 'Tema claro' : 'Tema escuro';
+    if (metaTema) metaTema.setAttribute('content', escuro ? '#0B111C' : '#FFFFFF');
+  }
+  temaBtn.addEventListener('click', () => {
+    BFTema.definir(BFTema.atual() === 'escuro' ? 'claro' : 'escuro');
+    rotularTema();
+    // O iframe recebe o evento "storage"; isto garante a troca mesmo se o navegador não o enviar.
+    try { frame.contentDocument.documentElement.setAttribute('data-tema', BFTema.atual()); } catch (_) { /* outra origem */ }
+  });
+  rotularTema();
 
   // ── Navegação via iframe ─────────────────────────────────────
   const frame    = document.getElementById('page-frame');

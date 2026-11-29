@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Seleção de Categorias</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <style>
@@ -96,7 +93,7 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(18, 28, 44, 0.45);
+      background: var(--overlay);
       display: none;
       align-items: center;
       justify-content: center;
@@ -109,7 +106,7 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 18px 36px rgba(18, 28, 44, 0.26);
+      box-shadow: 0 18px 36px var(--sombra-cor);
       padding: 1rem;
     }
     .modal-title {

@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Investimentos</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/pierre-sync.js"></script>
@@ -34,11 +31,11 @@
     .linha:last-child { border-bottom: none; }
     .linha b { color: var(--text-heading); }
     .linha b.pos { color: var(--success); }
-    .alerta { font-size: 0.8rem; color: #ffb4b4; background: var(--danger-light); border: 1px solid rgba(217,79,79,0.5); border-radius: 12px; padding: 0.55rem 0.7rem; }
+    .alerta { font-size: 0.8rem; color: var(--danger-text); background: var(--danger-light); border: 1px solid rgba(217,79,79,0.5); border-radius: 12px; padding: 0.55rem 0.7rem; }
     .empty { padding: 1.2rem 0.3rem; color: var(--text-muted); font-size: 0.88rem; }
-    .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8,12,20,0.7); z-index: 50; padding: 1rem; }
+    .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: var(--overlay); z-index: 50; padding: 1rem; }
     .overlay.open { display: flex; }
-    .sheet { width: 100%; max-width: 480px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem; box-shadow: 0 22px 44px rgba(0,0,0,0.5); }
+    .sheet { width: 100%; max-width: 480px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem; box-shadow: 0 22px 44px var(--sombra-cor); }
     .sheet-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); margin-bottom: 0.8rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; }
     .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700; }

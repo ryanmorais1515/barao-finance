@@ -1,6 +1,6 @@
 -- =============================================================
 -- BARÃO FINANCE — Script de criação de tabelas
--- Banco: PostgreSQL 13+  |  Base: barao_finance
+-- Banco: PostgreSQL 13+  |  Base: elinka2
 -- Execute via psql ou pelo gerenciador da KingHost
 -- =============================================================
 

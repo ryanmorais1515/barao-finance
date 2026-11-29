@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Assinaturas</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/pierre-sync.js"></script>
@@ -66,7 +63,7 @@
     }
     .assinatura-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(26, 48, 86, 0.14);
+      box-shadow: 0 10px 24px var(--sombra-cor);
     }
     .assinatura-top {
       display: flex;
@@ -128,9 +125,9 @@
       height: 30px;
       padding: 0 0.7rem;
       border-radius: 8px;
-      border: 1px solid #f2b5b5;
-      background: #fff3f3;
-      color: #b42323;
+      border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+      background: var(--danger-light);
+      color: var(--danger-text);
       font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
@@ -140,7 +137,7 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(20, 32, 50, 0.48);
+      background: var(--overlay);
       display: none;
       align-items: center;
       justify-content: center;
@@ -153,7 +150,7 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 18px 36px rgba(18, 28, 44, 0.25);
+      box-shadow: 0 18px 36px var(--sombra-cor);
       padding: 1rem;
     }
     .modal-title {
@@ -465,7 +462,7 @@
         if (!json.success) throw new Error(json.message || 'Erro ao cadastrar');
 
         msg.textContent = 'Assinatura manual cadastrada com sucesso.';
-        msg.style.color = '#16a34a';
+        msg.style.color = 'var(--success)';
 
         document.getElementById('a-descricao').value = '';
         document.getElementById('a-valor').value = '';

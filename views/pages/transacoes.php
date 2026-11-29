@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Transações</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/finance-rules.js?v=20261003c"></script>
@@ -72,19 +69,19 @@
       transition: opacity 0.15s;
     }
     .btn-filter:hover { opacity: 0.88; }
-    .tx-valor.CREDIT { color: #16a34a; font-weight: 600; }
+    .tx-valor.CREDIT { color: var(--success); font-weight: 600; }
     .tx-valor.DEBIT  { color: var(--danger); font-weight: 600; }
     .tx-cat-select {
       width: 156px;
       max-width: 156px;
       height: 32px;
-      border: 1px solid color-mix(in srgb, var(--page-accent) 24%, rgba(80, 98, 128, 0.9));
+      border: 1px solid color-mix(in srgb, var(--page-accent) 24%, var(--border));
       border-radius: 9px;
       padding: 0 1.55rem 0 0.55rem;
       background:
-        linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--page-accent) 74%, #cddcff) 50%),
-        linear-gradient(135deg, color-mix(in srgb, var(--page-accent) 74%, #cddcff) 50%, transparent 50%),
-        linear-gradient(165deg, #1a2437, #121b2b);
+        linear-gradient(45deg, transparent 50%, color-mix(in srgb, var(--page-accent) 80%, var(--text-heading)) 50%),
+        linear-gradient(135deg, color-mix(in srgb, var(--page-accent) 80%, var(--text-heading)) 50%, transparent 50%),
+        linear-gradient(var(--bg-input), var(--bg-input));
       background-position:
         calc(100% - 12px) 13px,
         calc(100% - 7px) 13px,
@@ -94,7 +91,7 @@
         5px 5px,
         100% 100%;
       background-repeat: no-repeat;
-      color: #d7e2f8;
+      color: var(--text-heading);
       font-size: 0.74rem;
       font-weight: 600;
       outline: none;
@@ -114,8 +111,8 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
-    .badge-tipo.CREDIT { background: #dcfce7; color: #16a34a; }
-    .badge-tipo.DEBIT  { background: #fee2e2; color: #dc2626; }
+    .badge-tipo.CREDIT { background: var(--success-light); color: var(--success); }
+    .badge-tipo.DEBIT  { background: var(--danger-light); color: var(--danger-text); }
     .empty-tx {
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
@@ -377,7 +374,7 @@
       document.getElementById('sum-despesa').textContent = formatBRL(despesa);
       const liquidoEl = document.getElementById('sum-liquido');
       liquidoEl.textContent = formatBRL(Math.abs(liquido));
-      liquidoEl.style.color = liquido >= 0 ? '#16a34a' : 'var(--danger)';
+      liquidoEl.style.color = liquido >= 0 ? 'var(--success)' : 'var(--danger)';
     }
 
     async function atualizarCategoria(transactionId, categoria) {

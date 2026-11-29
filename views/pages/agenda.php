@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Agenda</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <style>
@@ -63,7 +60,7 @@
       justify-content: center;
     }
     .btn.outline { background: var(--bg-input); color: var(--text-body); border-color: var(--border); }
-    .btn.danger  { background: var(--danger-light); color: #ff9c9c; border-color: rgba(217, 79, 79, 0.5); }
+    .btn.danger  { background: var(--danger-light); color: var(--danger-text); border-color: rgba(217, 79, 79, 0.5); }
 
     .seg {
       display: grid;
@@ -129,7 +126,7 @@
     }
     .day.out { opacity: 0.32; }
     .day.today { border-color: var(--primary); color: var(--text-heading); }
-    .day.sel { background: var(--primary); color: #fff; border-color: var(--primary); transform: scale(1.12); z-index: 1; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+    .day.sel { background: var(--primary); color: #fff; border-color: var(--primary); transform: scale(1.12); z-index: 1; box-shadow: 0 4px 14px var(--sombra-cor); }
     .dots { display: flex; gap: 3px; height: 6px; }
     .dot { width: 6px; height: 6px; border-radius: 50%; }
     .day.sel .dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
@@ -224,7 +221,7 @@
       color: #fff;
       font-size: 1.9rem;
       line-height: 1;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 10px 24px var(--sombra-cor);
       cursor: pointer;
       z-index: 30;
     }
@@ -237,7 +234,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      background: rgba(8, 12, 20, 0.7);
+      background: var(--overlay);
       z-index: 50;
       padding: 1rem;
     }
@@ -250,7 +247,7 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 20px;
-      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 22px 44px var(--sombra-cor);
       padding: 1.1rem;
     }
     .sheet-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); margin-bottom: 0.8rem; }
@@ -304,7 +301,7 @@
       position: fixed; left: 50%; transform: translateX(-50%); bottom: 4.8rem; z-index: 60;
       max-width: calc(100% - 2rem); padding: 0.65rem 0.95rem; border-radius: 12px;
       background: var(--bg-card); border: 1.5px solid var(--border); color: var(--text-heading);
-      font-size: 0.82rem; line-height: 1.4; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); text-align: center;
+      font-size: 0.82rem; line-height: 1.4; box-shadow: 0 10px 24px var(--sombra-cor); text-align: center;
     }
     .toast.ok { border-color: var(--success); }
     .toast.erro { border-color: var(--danger); }
