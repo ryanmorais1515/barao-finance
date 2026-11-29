@@ -187,15 +187,8 @@ class PluggyClient
                 'account_item_id'      => $c['itemId'] ?? null,
                 'connector_name'       => $c['connectorName'] ?? null,
                 'connector_image_url'  => $c['connectorImageUrl'] ?? null,
-                'credit_card_data'     => $cc ? [
-                    'billId'            => $cc['billId'] ?? null,
-                    'payeeMCC'          => $cc['payeeMCC'] ?? null,
-                    'totalAmount'       => $cc['totalAmount'] ?? null,
-                    'purchaseDate'      => $cc['purchaseDate'] ?? null,
-                    'installmentNumber' => $cc['installmentNumber'] ?? null,
-                    'totalInstallments' => $cc['totalInstallments'] ?? null,
-                    'cardNumber'        => $cc['cardNumber'] ?? null,
-                ] : null,
+                // Mesmos nomes da Pierre (billId, billForecastDate, installmentNumber, totalInstallments…).
+                'credit_card_data'     => $cc ?: null,
                 '_fonte'               => 'pluggy',
             ];
         }, $brutas);

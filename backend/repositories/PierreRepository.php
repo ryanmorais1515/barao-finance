@@ -260,11 +260,14 @@ class PierreRepository
             $antigas->execute([':u' => $this->userId, ':t' => (string)($c['type'] ?? ''), ':s' => (string)($c['subtype'] ?? '')]);
             $nome = trim((string)($c['name'] ?? ''));
             $banco = mb_strtolower(trim((string)($c['connectorName'] ?? '')));
-            $cands = array_filter($antigas->fetchAll(), function ($a) use ($nome, $banco, $idsNovos) {
-                if (in_array($a['pierre_id'], $idsNovos, true)) return false;
-                if (trim((string)$a['nome']) !== $nome) return false;
-                return $banco === '' || $a['banco'] === null || mb_strtolower(trim($a['banco'])) === $banco;
-            });
+            $livres = array_filter($antigas->fetchAll(), static fn($a) => !in_array($a['pierre_id'], $idsNovos, true));
+            $mesmoBanco = static fn($a) => $banco === '' || $a['banco'] === null || mb_strtolower(trim($a['banco'])) === $banco;
+            $cands = array_filter($livres, static fn($a) => trim((string)$a['nome']) === $nome && $mesmoBanco($a));
+            // A fonte nova pode nomear diferente ("Banco Santander" -> "Banco Santander Pessoa Física"):
+            // sem nome igual, vale a única conta do mesmo banco com o mesmo tipo e subtipo.
+            if (!$cands && $banco !== '') {
+                $cands = array_filter($livres, static fn($a) => $a['banco'] !== null && mb_strtolower(trim($a['banco'])) === $banco);
+            }
             if (count($cands) !== 1) continue;
             $antigo = reset($cands)['pierre_id'];
 
