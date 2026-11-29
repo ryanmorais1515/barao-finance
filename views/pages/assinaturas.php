@@ -96,7 +96,7 @@
     /* Próxima · Última · Categoria numa faixa só */
     .assinatura-meta {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       background: var(--bg-input);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -147,6 +147,15 @@
       cursor: pointer;
     }
     .btn-indevida:hover { color: var(--danger-text); }
+    .assinatura-actions { gap: 1rem; }
+    .assinatura-card.cancelada { opacity: .75; }
+    .assinatura-card.cancelada .assinatura-valor { color: var(--text-muted); text-decoration: line-through; }
+    .assinatura-chips .chip.cancel { background: var(--danger-light); color: var(--danger-text); border-color: transparent; }
+    .assinatura-chips .chip.alerta { background: var(--danger); color: #fff; border-color: transparent; }
+    .cx-txt { font-size: .86rem; color: var(--text-body); margin: 0 0 .8rem; line-height: 1.45; }
+    .cx-op { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 46px; font-size: .9rem; color: var(--text-heading); cursor: pointer; }
+    .cx-op input[type=radio] { width: 20px; height: 20px; accent-color: var(--primary); }
+    .cx-op .modal-input { width: auto; flex: 1; min-width: 150px; }
 
     .modal-overlay {
       position: fixed;
@@ -339,6 +348,20 @@
     </div>
   </div>
 
+  <div id="modal-cancelar" class="modal-overlay">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cx-titulo">
+      <div class="modal-title" id="cx-titulo">Cancelei a assinatura</div>
+      <p class="cx-txt">Ainda vem alguma cobrança? (ex.: cancelou depois do fechamento e ela ainda cai na fatura)</p>
+      <label class="cx-op"><input type="radio" name="cx-vem" value="sim" checked /> Sim, uma última em <input class="modal-input" id="cx-data" type="date" /></label>
+      <label class="cx-op"><input type="radio" name="cx-vem" value="nao" /> Não, já parou de cobrar</label>
+      <div class="modal-actions">
+        <button class="btn-inline btn-outline" type="button" onclick="fecharCancelar()">Voltar</button>
+        <button class="btn-inline" type="button" onclick="confirmarCancelar()">Confirmar</button>
+      </div>
+      <div id="cx-msg" class="modal-msg"></div>
+    </div>
+  </div>
+
   <script>
     const CORES_LOGO = ['#6c5ce7', '#0984e3', '#00b894', '#e17055', '#d63031', '#e84393', '#fdcb6e', '#00cec9'];
     function logoEmpresa(a) {
@@ -506,6 +529,37 @@
       }
     }
 
+    /* ── Cancelei: some depois da última cobrança que ainda vem ── */
+    let cancelando = null;
+    function abrirCancelar(descricao, proxima) {
+      cancelando = descricao;
+      document.getElementById('cx-titulo').textContent = 'Cancelei · ' + descricao;
+      document.getElementById('cx-data').value = String(proxima || '').slice(0, 10);
+      document.querySelector('input[name="cx-vem"][value="sim"]').checked = true;
+      document.getElementById('cx-msg').textContent = '';
+      document.getElementById('modal-cancelar').style.display = 'flex';
+    }
+    function fecharCancelar() { document.getElementById('modal-cancelar').style.display = 'none'; }
+    async function postAssinatura(corpo) {
+      const res = await fetch(_apiBase() + '/pierre/assinaturas.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.message || 'Erro');
+    }
+    async function confirmarCancelar() {
+      const vem = document.querySelector('input[name="cx-vem"]:checked').value === 'sim';
+      const data = document.getElementById('cx-data').value;
+      if (vem && !data) { document.getElementById('cx-msg').textContent = 'Informe a data da última cobrança.'; return; }
+      try {
+        await postAssinatura({ acao: 'cancelar', descricao: cancelando, ultima_cobranca: vem ? data : null });
+        fecharCancelar();
+        carregarAssinaturas();
+      } catch (e) { document.getElementById('cx-msg').textContent = e.message; }
+    }
+    async function desfazerCancelamento(descricao) {
+      try { await postAssinatura({ acao: 'desfazer_cancelamento', descricao }); carregarAssinaturas(); }
+      catch (e) { BFApp.modalAlert(e.message, 'Assinaturas'); }
+    }
+
     async function marcarIndevida(descricao, valor) {
       const confirmou = await BFApp.modalConfirm(
         'Marcar esta assinatura como indevida? Ela não aparecerá novamente após atualizar.',
@@ -570,7 +624,7 @@
 
         assinaturas.forEach((a) => {
           const card = document.createElement('div');
-          card.className = 'assinatura-card';
+          card.className = 'assinatura-card' + (a.cancelada ? ' cancelada' : '');
           const encodedDesc = encodeURIComponent(a.descricao || '');
           const isManual = String(a.origem || '') === 'manual';
           const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -583,22 +637,29 @@
                 <div style="min-width:0">
                   <div class="assinatura-titulo">${esc(a.descricao || 'Assinatura')}</div>
                   <div class="assinatura-chips">
-                    <span class="chip">${isManual ? 'Manual' : esc(a.periodicidade_label || a.periodicidade || 'Recorrente')}</span>
+                    ${a.cobrou_apos_cancelamento ? '<span class="chip alerta">Cobrou depois de cancelada</span>' : ''}
+                    ${a.cancelada ? '<span class="chip cancel">Cancelada</span>' : `<span class="chip">${isManual ? 'Manual' : esc(a.periodicidade_label || a.periodicidade || 'Recorrente')}</span>`}
                     ${ondeBanco ? `<span class="chip">${a.icone_url ? `<img src="${esc(a.icone_url)}" alt="" loading="lazy" />` : ''}${ondeBanco}</span>` : ''}
+                    ${a.categoria ? `<span class="chip">${esc(a.categoria)}</span>` : ''}
                   </div>
                 </div>
               </div>
               <div class="assinatura-valor">${formatBRL(a.valor)}</div>
             </div>
             <div class="assinatura-meta">
-              <div>Próxima<strong>${formatDate(a.proxima_cobranca).slice(0, 5)}</strong></div>
-              <div>Última<strong>${formatDate(a.ultima_cobranca).slice(0, 5)}</strong></div>
-              <div>Categoria<strong title="${esc(a.categoria || '')}">${esc(a.categoria || '—')}</strong></div>
+              ${a.cancelada
+                ? `<div>Última que vem<strong>${a.proxima_cobranca ? formatDate(a.proxima_cobranca).slice(0, 5) : 'nenhuma'}</strong></div>
+                   <div>Cancelada em<strong>${formatDate(a.cancelada_em).slice(0, 5)}</strong></div>`
+                : `<div>Próxima<strong>${formatDate(a.proxima_cobranca).slice(0, 5)}</strong></div>
+                   <div>Última<strong>${formatDate(a.ultima_cobranca).slice(0, 5)}</strong></div>`}
             </div>
             <div class="assinatura-actions">
               ${isManual
                 ? `<button class="btn-indevida" onclick="alterarStatusManual('${a.id}', false)">Desativar</button>`
-                : `<button class="btn-indevida" onclick="marcarIndevida(decodeURIComponent('${encodedDesc}'), ${Number(a.valor || 0)})">Não é assinatura</button>`}
+                : a.cancelada
+                  ? `<button class="btn-indevida" onclick="desfazerCancelamento(decodeURIComponent('${encodedDesc}'))">Desfazer cancelamento</button>`
+                  : `<button class="btn-indevida" onclick="marcarIndevida(decodeURIComponent('${encodedDesc}'), ${Number(a.valor || 0)})">Não é assinatura</button>
+                     <button class="btn-indevida" onclick="abrirCancelar(decodeURIComponent('${encodedDesc}'), '${esc(a.proxima_cobranca || '')}')">Cancelei</button>`}
             </div>
           `;
           grid.appendChild(card);

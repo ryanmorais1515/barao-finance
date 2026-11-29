@@ -1647,6 +1647,7 @@ class PierreRepository
             if ($proxima === null) continue;
             $base = new DateTimeImmutable($proxima->format('Y-m-01'));
             $d = $diff($base, $alvo);
+            if (!empty($a['cancelada']) && $d !== 0) continue;   // cancelada: só a última cobrança, no mês dela
 
             switch ($a['periodicidade']) {
                 case 'MONTHLY':   $entra = $d >= -1;                         break;  // vale do mês anterior ao da próxima cobrança em diante
@@ -1764,7 +1765,80 @@ class PierreRepository
         $sql .= ' ORDER BY proxima_cobranca ASC NULLS LAST, valor DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([':user_id' => $this->userId]);
-        return $stmt->fetchAll();
+        return $this->aplicarCancelamentos($stmt->fetchAll());
+    }
+
+    /* ── Assinatura cancelada: some depois da última cobrança que ainda vem ── */
+
+    private function ensureAssinaturasCanceladas(): void
+    {
+        schemaOnce($this->pdo, 'assinaturas_canceladas_v1', fn() => $this->pdo->exec(
+            'CREATE TABLE IF NOT EXISTS assinaturas_canceladas (
+                user_id         UUID NOT NULL,
+                descricao       TEXT NOT NULL,
+                cancelada_em    DATE NOT NULL DEFAULT CURRENT_DATE,
+                ultima_cobranca DATE,
+                PRIMARY KEY (user_id, descricao)
+            )'
+        ));
+    }
+
+    /** $ultimaCobranca = data da última cobrança que ainda vem (null = não cobra mais nada). */
+    public function cancelarAssinatura(string $descricao, ?string $ultimaCobranca): bool
+    {
+        $this->ensureAssinaturasCanceladas();
+        $desc = mb_strtolower(trim($descricao));
+        if ($desc === '') return false;
+        if ($ultimaCobranca !== null && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ultimaCobranca)) $ultimaCobranca = null;
+        $this->pdo->prepare(
+            'INSERT INTO assinaturas_canceladas (user_id, descricao, cancelada_em, ultima_cobranca) VALUES (:u, :d, CURRENT_DATE, :ul)
+             ON CONFLICT (user_id, descricao) DO UPDATE SET cancelada_em = CURRENT_DATE, ultima_cobranca = EXCLUDED.ultima_cobranca'
+        )->execute([':u' => $this->userId, ':d' => $desc, ':ul' => $ultimaCobranca]);
+        return true;
+    }
+
+    public function desfazerCancelamentoAssinatura(string $descricao): bool
+    {
+        $this->ensureAssinaturasCanceladas();
+        $s = $this->pdo->prepare('DELETE FROM assinaturas_canceladas WHERE user_id = :u AND descricao = :d');
+        $s->execute([':u' => $this->userId, ':d' => mb_strtolower(trim($descricao))]);
+        return $s->rowCount() > 0;
+    }
+
+    /**
+     * Cancelada: até a última cobrança prevista, "próxima cobrança" passa a ser essa última e a assinatura
+     * vem marcada; depois dela, some. Se o serviço cobrar de novo depois disso, volta com alerta.
+     */
+    private function aplicarCancelamentos(array $lista): array
+    {
+        $this->ensureAssinaturasCanceladas();
+        $s = $this->pdo->prepare('SELECT descricao, cancelada_em::text AS cancelada_em, ultima_cobranca::text AS ultima_cobranca FROM assinaturas_canceladas WHERE user_id = :u');
+        $s->execute([':u' => $this->userId]);
+        $canc = [];
+        foreach ($s->fetchAll() as $c) $canc[$c['descricao']] = $c;
+        if (!$canc) return $lista;
+
+        $hoje = date('Y-m-d');
+        $out = [];
+        foreach ($lista as $a) {
+            $c = $canc[mb_strtolower(trim((string)$a['descricao']))] ?? null;
+            if ($c === null) { $out[] = $a; continue; }
+            $limite = $c['ultima_cobranca'] ?: $c['cancelada_em'];
+            $cobrou = substr((string)$a['ultima_cobranca'], 0, 10);
+            if ($cobrou > date('Y-m-d', strtotime($limite . ' +5 days'))) {
+                $a['cobrou_apos_cancelamento'] = true;   // cancelou e continuaram cobrando
+                $a['cancelada_em'] = $c['cancelada_em'];
+                $out[] = $a;
+                continue;
+            }
+            if ($limite < $hoje) continue;              // já passou a última cobrança: acabou
+            $a['cancelada'] = true;
+            $a['cancelada_em'] = $c['cancelada_em'];
+            $a['encerra_em'] = $limite;
+            $a['proxima_cobranca'] = $c['ultima_cobranca'] ?: null;   // só a última que ainda vem
+            $out[] = $a;
+        }
+        return $out;
     }
 
     /* ════════════════════════════════════════════

@@ -42,6 +42,27 @@
       border-radius: 50%;
       background: rgba(255,255,255,0.04);
     }
+    /* Cartões com visual próprio, copiando o cartão físico */
+    .cartao-visual > * { position: relative; z-index: 1; }
+    .t-chip { width: 34px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #f1f1f3, #a9a9ae 55%, #dcdce0); box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+    .cartao-visual.t-elite {
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
+        linear-gradient(120deg, #2b2b2d 0%, #4a4a4d 45%, #39393b 70%, #252527 100%);
+      box-shadow: 0 10px 26px rgba(0,0,0,.35);
+    }
+    .cartao-visual.t-elite::before, .cartao-visual.t-elite::after,
+    .cartao-visual.t-mp::before, .cartao-visual.t-mp::after { display: none; }
+    .t-elite-marca { position: absolute !important; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: .95rem; font-weight: 600; letter-spacing: .55em; color: rgba(235,235,240,.82); z-index: 0 !important; }
+    .cartao-visual.t-mp { background: radial-gradient(circle at 20% 15%, #2b2b30 0%, #121214 55%, #070708 100%); box-shadow: 0 10px 26px rgba(0,0,0,.4); }
+    .t-mp-fade { position: absolute !important; inset: 0; z-index: 0 !important; background: linear-gradient(to top, rgba(6,6,8,.92) 0%, rgba(6,6,8,.55) 38%, transparent 70%); }
+    .t-mp-texto {
+      position: absolute !important; z-index: 0 !important; left: -.15rem; top: -.35rem; right: 0;
+      font-size: 3.1rem; font-weight: 900; line-height: .86; letter-spacing: -.02em; text-transform: uppercase;
+      background: linear-gradient(105deg, #f4f4f6 0%, #b9b9bf 30%, #3a3a3f 62%, #0d0d0f 85%);
+      -webkit-background-clip: text; background-clip: text; color: transparent; pointer-events: none; white-space: pre;
+    }
+    .cartao-visual.t-mp .cartao-footer, .cartao-visual.t-mp .cartao-header { text-shadow: 0 1px 3px rgba(0,0,0,.7); }
     .cartao-header { display: flex; justify-content: space-between; align-items: flex-start; }
     .cartao-bandeira { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
     .cartao-logo {
@@ -210,6 +231,9 @@
     }
     function formatData(d) {
       if (!d) return '—';
+      // "AAAA-MM-DD" é dia do calendário: new Date() leria como meia-noite UTC e mostraria o dia anterior no Brasil.
+      const iso = String(d).match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/);
+      if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
       const dt = new Date(d);
       if (!Number.isNaN(dt.getTime())) {
         return dt.toLocaleDateString('pt-BR');
@@ -281,10 +305,12 @@
           const provider = c.providerCode || c.accountName || '';
           const theme = getInstitutionTheme(provider);
           const logo = logoInstituicao(c);
+          const especial = visualEspecial(c);
 
           const wrapper = document.createElement('div');
           wrapper.innerHTML = `
-            <div class="cartao-visual" style="--card-start:${theme.start}; --card-end:${theme.end};">
+            <div class="cartao-visual ${especial.cls}" style="--card-start:${theme.start}; --card-end:${theme.end};">
+              ${especial.extra}
               <div class="cartao-header">
                 <div class="cartao-bandeira">${bandeira}</div>
                 ${logo ? `<img src="${logo}" alt="Logo da instituição" class="cartao-logo" loading="lazy" />` : ''}
@@ -328,6 +354,19 @@
         document.getElementById('cartoes-erro-msg').textContent = 'Erro de conexão. Tente novamente.';
         document.getElementById('cartoes-erro').style.display = 'flex';
       }
+    }
+
+    // Cartões com arte própria (copiando o cartão físico do app do banco).
+    function visualEspecial(c) {
+      const banco = String(c.providerCode || '').toLowerCase();
+      const nome = String(c.accountMarketingName || c.accountName || '').toLowerCase();
+      if (banco.includes('santander') && nome.includes('elite')) {
+        return { cls: 't-elite', extra: '<div class="t-elite-marca" aria-hidden="true">ELITE</div>' };
+      }
+      if (banco.includes('mercado pago')) {
+        return { cls: 't-mp', extra: '<div class="t-mp-texto" aria-hidden="true">Mer\ncado\npago</div><div class="t-mp-fade" aria-hidden="true"></div>' };
+      }
+      return { cls: '', extra: '' };
     }
 
     // "Santander" + "SANTANDER ELITE VISA" não repete o banco; "Inter" + "GOLD" vira "Inter GOLD".

@@ -73,6 +73,18 @@ if ($metodo === 'POST') {
         jsonResponse(true, 'Status da assinatura manual atualizado com sucesso.');
     }
 
+    if ($acao === 'cancelar') {
+        $descricao = trim((string)($payload['descricao'] ?? ''));
+        $ultima = isset($payload['ultima_cobranca']) && $payload['ultima_cobranca'] !== '' ? (string)$payload['ultima_cobranca'] : null;
+        if (!$repo->cancelarAssinatura($descricao, $ultima)) jsonResponse(false, 'descricao é obrigatória.', [], 422);
+        jsonResponse(true, 'Assinatura marcada como cancelada.');
+    }
+
+    if ($acao === 'desfazer_cancelamento') {
+        $repo->desfazerCancelamentoAssinatura(trim((string)($payload['descricao'] ?? '')));
+        jsonResponse(true, 'Cancelamento desfeito.');
+    }
+
     if ($acao === 'indevida') {
         $descricao = trim((string)($payload['descricao'] ?? ''));
         $valor     = (float)($payload['valor'] ?? 0);
@@ -139,12 +151,17 @@ $resultado = array_map(function ($a) {
         'ativa'            => (bool) $a['ativa'],
         'criado_em'        => $a['criado_em'],
         'origem'           => $a['origem'] ?? 'detectada',
+        'cancelada'        => !empty($a['cancelada']),
+        'cancelada_em'     => $a['cancelada_em'] ?? null,
+        'encerra_em'       => $a['encerra_em'] ?? null,
+        'cobrou_apos_cancelamento' => !empty($a['cobrou_apos_cancelamento']),
     ];
 }, $assinaturas);
 
 // Retorna apenas assinaturas atuais (com próxima cobrança hoje ou futura).
 $hoje = date('Y-m-d');
 $resultado = array_values(array_filter($resultado, function ($a) use ($hoje) {
+    if ($a['cancelada']) return true;   // ainda vem a última cobrança (ou acabou de ser cancelada)
     $proxima = substr((string)($a['proxima_cobranca'] ?? ''), 0, 10);
     if ($proxima === '') return false;
     return $proxima >= $hoje;
@@ -152,6 +169,7 @@ $resultado = array_values(array_filter($resultado, function ($a) use ($hoje) {
 
 // Total mensal estimado (apenas assinaturas mensais e semanais)
 $totalMensal = array_sum(array_map(function ($a) {
+    if ($a['cancelada']) return 0;   // cancelada não pesa nos próximos meses
     switch ($a['periodicidade']) {
         case 'WEEKLY':    return $a['valor'] * 4.33;
         case 'MONTHLY':   return $a['valor'];
@@ -163,6 +181,6 @@ $totalMensal = array_sum(array_map(function ($a) {
 
 jsonResponse(true, 'Assinaturas retornadas com sucesso.', [
     'assinaturas'  => $resultado,
-    'total'        => count($resultado),
+    'total'        => count(array_filter($resultado, fn($a) => !$a['cancelada'])),
     'total_mensal' => round($totalMensal, 2),
 ]);
