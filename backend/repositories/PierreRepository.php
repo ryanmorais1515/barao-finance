@@ -528,6 +528,14 @@ class PierreRepository
             $where[]            = 'LOWER(categoria) LIKE :categoria';
             $params[':categoria'] = '%' . strtolower($filtros['categoria']) . '%';
         }
+        if (!empty($filtros['accountId'])) {
+            $where[]           = 'pierre_conta_id = :conta';
+            $params[':conta']  = (string)$filtros['accountId'];
+        }
+        if (!empty($filtros['busca'])) {
+            $where[]          = 'descricao ILIKE :busca';
+            $params[':busca'] = '%' . addcslashes(mb_substr((string)$filtros['busca'], 0, 80), '%_\\') . '%';
+        }
         if (isset($filtros['minAmount'])) {
             $where[]      = 'ABS(valor) >= :min';
             $params[':min'] = abs((float)$filtros['minAmount']);

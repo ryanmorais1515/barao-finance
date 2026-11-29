@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../../css/app.css" />
   <script src="../../js/app-runtime.js"></script>
   <script src="../../js/pierre-sync.js"></script>
+  <script src="../../js/finance-rules.js"></script>
   <style>
     .contas-grid {
       display: grid;
@@ -66,6 +67,41 @@
     .loading-state { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 0.875rem; padding: 2rem; }
     .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .conta-card { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+    .conta-card:hover { border-color: var(--primary); }
+    .conta-ver { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--primary); font-weight: 700; font-size: .82rem; cursor: pointer; }
+    /* Movimentações da conta */
+    .mv-overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: var(--overlay); padding: 1rem; }
+    .mv-overlay.open { display: flex; }
+    .mv-sheet { width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 22px 44px var(--sombra-cor); padding: 1.1rem; }
+    .mv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; margin-bottom: .8rem; }
+    .mv-title { font-size: 1rem; font-weight: 800; color: var(--text-heading); }
+    .mv-sub { font-size: .76rem; color: var(--text-muted); margin-top: .15rem; }
+    .mv-close { width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-body); font-size: 1.1rem; cursor: pointer; flex: none; }
+    .mv-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin-bottom: .6rem; }
+    .mv-filtros label { display: flex; flex-direction: column; gap: .2rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .mv-filtros select, .mv-filtros input { min-height: 40px; border: 1.5px solid var(--border); border-radius: 10px; padding: 0 .6rem; background: var(--bg-input); color: var(--text-heading); font: inherit; font-size: .88rem; text-transform: none; letter-spacing: 0; font-weight: 500; }
+    .mv-filtros select:focus-visible, .mv-filtros input:focus-visible { outline: none; border-color: var(--primary); }
+    .mv-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; padding: .25rem; margin-bottom: .8rem; border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border); }
+    .mv-seg button { min-height: 36px; border: none; border-radius: 9px; background: transparent; color: var(--text-muted); font-weight: 700; font-size: .84rem; cursor: pointer; }
+    .mv-seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+    .mv-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .8rem; }
+    .mv-sum div { background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; padding: .55rem .65rem; }
+    .mv-sum small { display: block; font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); font-weight: 700; }
+    .mv-sum b { font-size: .92rem; color: var(--text-heading); }
+    .mv-dia { margin: .8rem 0 .2rem; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+    .mv-item { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
+    .mv-item-main { flex: 1; min-width: 0; }
+    .mv-item-desc { font-size: .88rem; font-weight: 600; color: var(--text-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mv-item-cat { font-size: .72rem; color: var(--text-muted); }
+    .mv-item-val { font-size: .88rem; font-weight: 800; color: var(--text-heading); white-space: nowrap; }
+    .mv-item-val.entrada { color: var(--success); }
+    .mv-vazio { padding: 1.5rem .2rem; color: var(--text-muted); font-size: .86rem; text-align: center; }
+    @media (max-width: 640px) {
+      .mv-overlay { align-items: flex-end; padding: 0; }
+      .mv-sheet { max-width: none; border-radius: 22px 22px 0 0; }
+      .mv-filtros { grid-template-columns: 1fr 1fr; }
+    }
   </style>
 </head>
 <body class="inner-page">
@@ -102,6 +138,32 @@
     </svg>
     <strong>Erro ao carregar contas</strong>
     <p id="contas-erro-msg">Não foi possível conectar ao Pierre Finance.</p>
+  </div>
+
+  <div class="mv-overlay" id="mv-overlay">
+    <div class="mv-sheet" role="dialog" aria-modal="true" aria-labelledby="mv-title">
+      <div class="mv-head">
+        <div>
+          <div class="mv-title" id="mv-title">Movimentações</div>
+          <div class="mv-sub" id="mv-sub"></div>
+        </div>
+        <button type="button" class="mv-close" id="mv-close" aria-label="Fechar">✕</button>
+      </div>
+      <div class="mv-filtros">
+        <label>Período<select id="mv-periodo"></select></label>
+        <label id="mv-de-l" hidden>De<input type="date" id="mv-de" /></label>
+        <label id="mv-ate-l" hidden>Até<input type="date" id="mv-ate" /></label>
+        <label>Para o que foi<select id="mv-cat"><option value="">Todas as categorias</option></select></label>
+        <label>Buscar<input type="search" id="mv-busca" placeholder="Nome, PIX, loja…" /></label>
+      </div>
+      <div class="mv-seg" role="group" aria-label="Tipo de movimentação">
+        <button type="button" data-tipo="" aria-pressed="true">Todas</button>
+        <button type="button" data-tipo="receita" aria-pressed="false">Entradas</button>
+        <button type="button" data-tipo="despesa" aria-pressed="false">Saídas</button>
+      </div>
+      <div class="mv-sum" id="mv-sum"></div>
+      <div id="mv-lista" aria-live="polite"></div>
+    </div>
   </div>
 
   <script>
@@ -160,6 +222,7 @@
             : atualizadoEm.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
           const div = document.createElement('div');
           div.className = 'conta-card';
+          div.addEventListener('click', () => abrirMovimentacoes(c));
           div.innerHTML = `
             <div class="conta-card-header">
               <div class="conta-icon">
@@ -182,6 +245,7 @@
                 ? `Saldo de ${quando}: a conexão deste banco parou. Reconecte-o no Meu Pluggy (meu.pluggy.ai).`
                 : `Atualizado em ${quando}`}</div>` : ''}
             </div>
+            <button type="button" class="conta-ver">Ver movimentações ›</button>
           `;
           grid.appendChild(div);
         });
@@ -192,6 +256,134 @@
         document.getElementById('contas-erro').style.display = 'flex';
       }
     }
+
+    /* ── Movimentações da conta (só a conta corrente: compras do cartão ficam na tela de Cartões) ── */
+    const mv = (id) => document.getElementById(id);
+    const mvEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    let mvConta = null, mvTxs = [], mvTipo = '';
+    const isoDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    function mvPeriodos() {
+      const sel = mv('mv-periodo');
+      sel.textContent = '';
+      const hoje = new Date();
+      for (let i = 0; i < 12; i++) {
+        const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        const o = mvEl('option', null, i === 0 ? 'Este mês' : d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+        o.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        sel.appendChild(o);
+      }
+      [['30d', 'Últimos 30 dias'], ['90d', 'Últimos 90 dias'], ['custom', 'Escolher datas…']].forEach(([v, r]) => {
+        const o = mvEl('option', null, r); o.value = v; sel.appendChild(o);
+      });
+    }
+
+    function mvIntervalo() {
+      const v = mv('mv-periodo').value;
+      const hoje = new Date();
+      if (v === 'custom') return [mv('mv-de').value, mv('mv-ate').value];
+      if (v === '30d' || v === '90d') return [isoDia(new Date(hoje.getTime() - parseInt(v, 10) * 864e5)), isoDia(hoje)];
+      const [y, m] = v.split('-').map(Number);
+      return [isoDia(new Date(y, m - 1, 1)), isoDia(new Date(y, m, 0))];
+    }
+
+    function abrirMovimentacoes(c) {
+      mvConta = c;
+      mv('mv-title').textContent = c.providerCode || c.accountName || 'Conta';
+      mv('mv-sub').textContent = (SUBTIPOS[c.accountSubtype] || c.accountSubtype || '') + ' · saldo ' + formatBRL(c.accountBalance ?? 0);
+      mv('mv-periodo').value = mv('mv-periodo').options[0].value;
+      mv('mv-de-l').hidden = mv('mv-ate-l').hidden = true;
+      mv('mv-busca').value = '';
+      mv('mv-cat').value = '';
+      mvSetTipo('');
+      mv('mv-overlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+      mv('mv-close').focus();
+      mvCarregar();
+    }
+
+    function mvFechar() {
+      mv('mv-overlay').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    async function mvCarregar() {
+      const [de, ate] = mvIntervalo();
+      if (!de || !ate) return;
+      mv('mv-lista').replaceChildren(mvEl('div', 'mv-vazio', 'Carregando…'));
+      try {
+        const q = new URLSearchParams({ accountId: mvConta.id || mvConta.accountId, startDate: de, endDate: ate });
+        const res = await fetch(_apiBase() + '/pierre/transacoes.php?' + q, { cache: 'no-store' });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        mvTxs = BFFinance.ordenarRecentes(json.data.transacoes || []);
+        // Categorias do período, para o filtro "Para o que foi".
+        const sel = mv('mv-cat'), atual = sel.value;
+        const cats = [...new Set(mvTxs.map((t) => t.category || 'Sem categoria'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        sel.replaceChildren(Object.assign(mvEl('option', null, 'Todas as categorias'), { value: '' }));
+        cats.forEach((c) => sel.appendChild(Object.assign(mvEl('option', null, c), { value: c })));
+        sel.value = cats.includes(atual) ? atual : '';
+        mvRender();
+      } catch (e) {
+        mv('mv-lista').replaceChildren(mvEl('div', 'mv-vazio', 'Não foi possível carregar as movimentações.'));
+      }
+    }
+
+    function mvRender() {
+      const cat = mv('mv-cat').value;
+      const busca = mv('mv-busca').value.trim().toLowerCase();
+      const lista = mvTxs.filter((t) =>
+        (!cat || (t.category || 'Sem categoria') === cat)
+        && (!busca || String(t.description || '').toLowerCase().includes(busca))
+        && (!mvTipo || BFFinance.classificar(t) === mvTipo));
+
+      // Entre contas próprias e pagamento de fatura não contam como entrada/saída (mesma regra do resto do app).
+      const { receitas, despesas } = BFFinance.totais(lista);
+      const sum = mv('mv-sum');
+      sum.textContent = '';
+      [['Entradas', receitas], ['Saídas', despesas], ['Resultado', receitas - despesas]].forEach(([r, v]) => {
+        const d = mvEl('div'); d.append(mvEl('small', null, r), mvEl('b', null, formatBRL(v))); sum.appendChild(d);
+      });
+
+      const box = mv('mv-lista');
+      box.textContent = '';
+      if (!lista.length) { box.appendChild(mvEl('div', 'mv-vazio', 'Nenhuma movimentação com esses filtros.')); return; }
+      let dia = '';
+      lista.forEach((t) => {
+        const d = BFFinance.formatarDataHora(t.date).slice(0, 10);
+        if (d !== dia) { dia = d; box.appendChild(mvEl('div', 'mv-dia', d)); }
+        const entrada = String(t.type).toUpperCase() === 'CREDIT';
+        const item = mvEl('div', 'mv-item');
+        const main = mvEl('div', 'mv-item-main');
+        const desc = String(t.description || '—').replace('|', ' · ');
+        const hora = BFFinance.formatarDataHora(t.date).slice(11);
+        main.append(mvEl('div', 'mv-item-desc', desc), mvEl('div', 'mv-item-cat', [t.category || 'Sem categoria', hora].filter(Boolean).join(' · ')));
+        main.firstChild.title = desc;
+        item.append(main, mvEl('div', 'mv-item-val' + (entrada ? ' entrada' : ''), (entrada ? '+ ' : '− ') + formatBRL(Math.abs(Number(t.amount) || 0))));
+        box.appendChild(item);
+      });
+    }
+
+    function mvSetTipo(tipo) {
+      mvTipo = tipo;
+      document.querySelectorAll('.mv-seg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tipo === tipo));
+    }
+
+    mvPeriodos();
+    mv('mv-periodo').addEventListener('change', () => {
+      const custom = mv('mv-periodo').value === 'custom';
+      mv('mv-de-l').hidden = mv('mv-ate-l').hidden = !custom;
+      if (custom && !mv('mv-de').value) { const [de, ate] = [isoDia(new Date(Date.now() - 30 * 864e5)), isoDia(new Date())]; mv('mv-de').value = de; mv('mv-ate').value = ate; }
+      mvCarregar();
+    });
+    mv('mv-de').addEventListener('change', mvCarregar);
+    mv('mv-ate').addEventListener('change', mvCarregar);
+    mv('mv-cat').addEventListener('change', mvRender);
+    mv('mv-busca').addEventListener('input', mvRender);
+    document.querySelectorAll('.mv-seg button').forEach((b) => b.addEventListener('click', () => { mvSetTipo(b.dataset.tipo); mvRender(); }));
+    mv('mv-close').addEventListener('click', mvFechar);
+    mv('mv-overlay').addEventListener('click', (e) => { if (e.target === mv('mv-overlay')) mvFechar(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mv('mv-overlay').classList.contains('open')) mvFechar(); });
 
     carregarContas();
   </script>

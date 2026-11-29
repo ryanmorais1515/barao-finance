@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     jsonResponse(false, 'Método não permitido.', [], 405);
 }
 
-$permitidos = ['startDate','endDate','accountType','tipo','categoria','minAmount','maxAmount','limit'];
+$permitidos = ['startDate','endDate','accountType','accountId','busca','tipo','categoria','minAmount','maxAmount','limit'];
 $filtros    = [];
 foreach ($permitidos as $k) {
     if (isset($_GET[$k]) && $_GET[$k] !== '') $filtros[$k] = $_GET[$k];

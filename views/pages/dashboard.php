@@ -220,7 +220,7 @@
     </div>
   </div>
 
-  <div class="card nb-summary" id="card-hoje" style="cursor:pointer" role="button" tabindex="0" aria-label="Abrir assistente">
+  <div class="card nb-summary" id="card-hoje" style="cursor:pointer" role="button" tabindex="0" aria-label="Abrir metas">
     <div class="nb-summary-top">
       <span class="nb-summary-title">Posso gastar hoje</span>
       <span class="nb-feed-sub">Assistente IA ›</span>
@@ -253,12 +253,12 @@
 
   <div class="card nb-actions-card">
     <div class="nb-actions">
-      <button class="nb-action" onclick="abrirPagina('pages/transacoes.php')">
+      <button class="nb-action" onclick="abrirPagina('pages/contas.php')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="1" x2="12" y2="23"/>
           <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
         </svg>
-        Transações
+        Extrato
       </button>
       <button class="nb-action" onclick="abrirPagina('pages/contas.php')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -394,8 +394,9 @@
       } catch (_) {}
     }
     const cardHoje = document.getElementById('card-hoje');
-    cardHoje.addEventListener('click', () => abrirPagina('pages/assistente.php'));
-    cardHoje.addEventListener('keydown', (e) => { if (e.key === 'Enter') abrirPagina('pages/assistente.php'); });
+    // Assistente fora do menu por enquanto: o cálculo depende da renda, que fica em Metas.
+    cardHoje.addEventListener('click', () => abrirPagina('pages/metas.php'));
+    cardHoje.addEventListener('keydown', (e) => { if (e.key === 'Enter') abrirPagina('pages/metas.php'); });
     carregarHoje();
 
     // ── Transações do mês ─────────────────────────────────────────

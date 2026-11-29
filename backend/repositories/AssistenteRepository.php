@@ -153,14 +153,15 @@ class AssistenteRepository
         }
     }
 
-    public function acoesRecentes(int $limite = 10): array
+    public function acoesRecentes(int $limite = 10, ?string $canal = null): array
     {
         try {
             $stmt = $this->pdo->prepare(
                 'SELECT canal, ferramenta, ok, resultado, criado_em::text AS criado_em
-                 FROM assistente_acoes WHERE user_id = :u ORDER BY id DESC LIMIT :l'
+                 FROM assistente_acoes WHERE user_id = :u' . ($canal !== null ? ' AND canal = :c' : '') . ' ORDER BY id DESC LIMIT :l'
             );
             $stmt->bindValue(':u', $this->userId);
+            if ($canal !== null) $stmt->bindValue(':c', $canal);
             $stmt->bindValue(':l', $limite, PDO::PARAM_INT);
             $stmt->execute();
             return $stmt->fetchAll();

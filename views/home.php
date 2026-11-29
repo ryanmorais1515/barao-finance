@@ -70,13 +70,6 @@
 
       <span class="sidebar-section-label" style="margin-top:0.5rem;">Movimentações</span>
 
-      <a class="sidebar-nav-item" data-page="pages/transacoes.php" href="#">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="1" x2="12" y2="23"/>
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-        </svg>
-        Transações
-      </a>
 
       <a class="sidebar-nav-item" data-page="pages/contas.php" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -119,11 +112,11 @@
 
       <span class="sidebar-section-label" style="margin-top:0.5rem;">Planejamento</span>
 
-      <a class="sidebar-nav-item" data-page="pages/assistente.php" href="#">
+      <a class="sidebar-nav-item" data-page="pages/whatsapp.php" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          <path d="M3 21l1.65-4.95A8.5 8.5 0 1 1 8 19.5L3 21z"/><path d="M9 10c0 3 2 5 5 5l1.2-1.2-2-1-1 .7c-1-.4-1.8-1.2-2.2-2.2l.7-1-1-2L9 10z"/>
         </svg>
-        Assistente IA
+        WhatsApp
       </a>
 
       <a class="sidebar-nav-item" data-page="pages/metas.php" href="#">
@@ -248,12 +241,11 @@
       </svg>
       <span>Início</span>
     </a>
-    <a class="mobile-tab" data-page="pages/transacoes.php" href="#" aria-label="Transações">
+    <a class="mobile-tab" data-page="pages/parcelas.php" href="#" aria-label="Parcelamentos">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="12" y1="1" x2="12" y2="23"></line>
-        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+        <rect x="1" y="4" width="22" height="16" rx="2"></rect><path d="M6 15h2M11 15h2M16 15h2"></path><line x1="1" y1="10" x2="23" y2="10"></line>
       </svg>
-      <span>Transações</span>
+      <span>Parcelas</span>
     </a>
     <a class="mobile-tab" data-page="pages/contas.php" href="#" aria-label="Contas">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -288,11 +280,11 @@
       </svg>
       Agenda
     </a>
-    <a class="mobile-more-item" data-page="pages/assistente.php" href="#">
+    <a class="mobile-more-item" data-page="pages/whatsapp.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <path d="M3 21l1.65-4.95A8.5 8.5 0 1 1 8 19.5L3 21z"/><path d="M9 10c0 3 2 5 5 5l1.2-1.2-2-1-1 .7c-1-.4-1.8-1.2-2.2-2.2l.7-1-1-2L9 10z"/>
       </svg>
-      Assistente IA
+      WhatsApp
     </a>
     <a class="mobile-more-item" data-page="pages/metas.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -311,12 +303,6 @@
         <rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18"/><circle cx="12" cy="15" r="1.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
       </svg>
       Empréstimos
-    </a>
-    <a class="mobile-more-item" data-page="pages/parcelas.php" href="#">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="1" y="4" width="22" height="16" rx="2"/><path d="M6 15h2M11 15h2M16 15h2"/><line x1="1" y1="10" x2="23" y2="10"/>
-      </svg>
-      Parcelamentos
     </a>
     <a class="mobile-more-item" data-page="pages/assinaturas.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
