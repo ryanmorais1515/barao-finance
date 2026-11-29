@@ -1296,6 +1296,10 @@ class PierreRepository
             if (new DateTimeImmutable($p['em'], $fuso) >= $Cm2) $futuras += ($p['total'] - $p['n']) * $p['valor'];
         }
         $futuras = round($futuras, 2);
+        // Nem todo banco põe as parcelas futuras no saldo (o Nubank só soma a parcela quando a fatura fecha).
+        // Se tirar as futuras deixa o saldo abaixo do que já está lançado, o saldo não as inclui.
+        $lancado = $totais['atual']['liquido'] + ($C0 <= $hoje ? $totais['proxima']['liquido'] : 0);
+        if ($saldo - $futuras < $lancado - 1) $futuras = 0.0;
 
         return $cache[$chave] = [
             'parcelas_futuras' => $futuras,
