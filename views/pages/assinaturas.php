@@ -93,19 +93,35 @@
       font-weight: 700;
       white-space: nowrap;
     }
+    /* Próxima · Última · Categoria numa faixa só */
     .assinatura-meta {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.45rem;
-      font-size: 0.76rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       color: var(--text-muted);
     }
+    .assinatura-meta > div { padding: 0.5rem 0.6rem; min-width: 0; }
+    .assinatura-meta > div + div { border-left: 1px solid var(--border); }
     .assinatura-meta strong {
-      color: var(--text-body);
+      color: var(--text-heading);
       display: block;
-      font-size: 0.8rem;
-      margin-top: 0.1rem;
+      font-size: 0.84rem;
+      margin-top: 0.12rem;
+      text-transform: none;
+      letter-spacing: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    .assinatura-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.3rem; }
+    .assinatura-chips .chip { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.68rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px; background: var(--bg-input); color: var(--text-muted); border: 1px solid var(--border); }
+    .assinatura-chips .chip img { width: 14px; height: 14px; border-radius: 4px; background: #fff; }
     .periodo-badge {
       display: inline-flex;
       align-items: center;
@@ -119,20 +135,18 @@
     .assinatura-actions {
       display: flex;
       justify-content: flex-end;
-      margin-top: 0.25rem;
     }
     .btn-indevida {
-      height: 30px;
-      padding: 0 0.7rem;
-      border-radius: 8px;
-      border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-      background: var(--danger-light);
-      color: var(--danger-text);
-      font-size: 0.75rem;
-      font-weight: 700;
+      min-height: 32px;
+      padding: 0 0.2rem;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font-size: 0.78rem !important;
+      font-weight: 600;
       cursor: pointer;
     }
-    .btn-indevida:hover { opacity: 0.9; }
+    .btn-indevida:hover { color: var(--danger-text); }
 
     .modal-overlay {
       position: fixed;
@@ -237,9 +251,6 @@
         width: 100%;
       }
       .assinaturas-grid {
-        grid-template-columns: 1fr;
-      }
-      .assinatura-meta {
         grid-template-columns: 1fr;
       }
       .modal-grid {
@@ -347,6 +358,9 @@
 
     function formatDate(d) {
       if (!d) return '—';
+      // "AAAA-MM-DD" é dia do calendário: new Date() leria como meia-noite UTC e mostraria o dia anterior no Brasil.
+      const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return `${m[3]}/${m[2]}/${m[1]}`;
       const dt = new Date(d);
       if (Number.isNaN(dt.getTime())) return '—';
       return dt.toLocaleDateString('pt-BR');
@@ -540,7 +554,7 @@
         let proxima = null;
         assinaturas.forEach((a) => {
           if (!a.proxima_cobranca) return;
-          const dt = new Date(a.proxima_cobranca);
+          const dt = new Date(String(a.proxima_cobranca).slice(0, 10) + 'T12:00:00');   // meio-dia: sem virar o dia pelo fuso
           if (Number.isNaN(dt.getTime())) return;
           if (!proxima || dt < proxima) proxima = dt;
         });
@@ -559,43 +573,32 @@
           card.className = 'assinatura-card';
           const encodedDesc = encodeURIComponent(a.descricao || '');
           const isManual = String(a.origem || '') === 'manual';
+          const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+          const pagoCom = a.conta_tipo === 'CREDIT' ? 'cartão' : a.conta_tipo === 'BANK' ? 'débito' : '';
+          const ondeBanco = a.banco ? `${esc(a.banco)}${pagoCom ? ' · ' + pagoCom : ''}` : (isManual ? '' : esc(a.conta_nome || 'Conta não identificada'));
           card.innerHTML = `
             <div class="assinatura-top">
               <div class="assinatura-id">
                 ${logoEmpresa(a)}
-                <div>
-                <div class="assinatura-titulo">${a.descricao || 'Assinatura'}</div>
-                <div class="assinatura-conta" style="display:flex;align-items:center;gap:0.4rem;">
-                  ${a.icone_url ? `<img src="${a.icone_url}" alt="" width="18" height="18" style="border-radius:5px;background:#fff;padding:1px;" loading="lazy" />` : ''}
-                  <span>${a.banco ? 'Cobrada no ' + a.banco + (a.conta_tipo === 'CREDIT' ? ' (cartão)' : '') + (isManual ? ' · manual' : '') : (isManual ? 'Assinatura manual' : (a.conta_nome || 'Conta não identificada'))}</span>
-                </div>
+                <div style="min-width:0">
+                  <div class="assinatura-titulo">${esc(a.descricao || 'Assinatura')}</div>
+                  <div class="assinatura-chips">
+                    <span class="chip">${isManual ? 'Manual' : esc(a.periodicidade_label || a.periodicidade || 'Recorrente')}</span>
+                    ${ondeBanco ? `<span class="chip">${a.icone_url ? `<img src="${esc(a.icone_url)}" alt="" loading="lazy" />` : ''}${ondeBanco}</span>` : ''}
+                  </div>
                 </div>
               </div>
               <div class="assinatura-valor">${formatBRL(a.valor)}</div>
             </div>
-            <span class="periodo-badge context-chip">${isManual ? 'Manual' : (a.periodicidade_label || a.periodicidade || 'Recorrente')}</span>
             <div class="assinatura-meta">
-              <div>
-                Última cobrança
-                <strong>${formatDate(a.ultima_cobranca)}</strong>
-              </div>
-              <div>
-                Próxima cobrança
-                <strong>${formatDate(a.proxima_cobranca)}</strong>
-              </div>
-              <div>
-                Categoria
-                <strong>${a.categoria || '—'}</strong>
-              </div>
-              <div>
-                Pago com
-                <strong>${({ CREDIT: 'Cartão de crédito', BANK: 'Conta / débito' })[a.conta_tipo] || a.conta_tipo || '—'}</strong>
-              </div>
+              <div>Próxima<strong>${formatDate(a.proxima_cobranca).slice(0, 5)}</strong></div>
+              <div>Última<strong>${formatDate(a.ultima_cobranca).slice(0, 5)}</strong></div>
+              <div>Categoria<strong title="${esc(a.categoria || '')}">${esc(a.categoria || '—')}</strong></div>
             </div>
             <div class="assinatura-actions">
               ${isManual
                 ? `<button class="btn-indevida" onclick="alterarStatusManual('${a.id}', false)">Desativar</button>`
-                : `<button class="btn-indevida" onclick="marcarIndevida(decodeURIComponent('${encodedDesc}'), ${Number(a.valor || 0)})">Marcar indevida</button>`}
+                : `<button class="btn-indevida" onclick="marcarIndevida(decodeURIComponent('${encodedDesc}'), ${Number(a.valor || 0)})">Não é assinatura</button>`}
             </div>
           `;
           grid.appendChild(card);

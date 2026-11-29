@@ -1184,17 +1184,23 @@ class PierreRepository
         );
         $fb->execute([':u' => $this->userId, ':pid' => $pierreContaId]);
         $faturas = $fb->fetchAll();
-        if (!$faturas || empty($faturas[0]['fechamento'])) return $cache[$chave] = null;
+        // Cartão cujo banco não manda faturas (ex.: Mercado Pago no Pluggy): dias de fechamento/vencimento informados por você.
+        $manual = $this->cicloManual($pierreContaId);
+        if ((!$faturas || empty($faturas[0]['fechamento'])) && $manual === null) return $cache[$chave] = null;
 
         // Tudo em horário de Brasília, independente do fuso do servidor (a comparação com o dia do fechamento é exata).
         $fuso = new DateTimeZone('America/Sao_Paulo');
         $hoje = new DateTimeImmutable('today', $fuso);
-        $dia  = (int)substr($faturas[0]['fechamento'], 8, 2);   // o dia do fechamento se repete todo mês
-
-        // Vencimento da fatura "atual": o informado pela conta; se estiver vencido há tempo, avança mês a mês.
-        $due = !empty($conta['vencimento']) ? new DateTimeImmutable(substr($conta['vencimento'], 0, 10), $fuso)
-                                            : (new DateTimeImmutable($faturas[0]['vencimento'] ?: $faturas[0]['fechamento'], $fuso))->modify('+1 month');
-        for ($k = 0; $due < $hoje->modify('-2 days') && $k < 12; $k++) $due = $due->modify('+1 month');
+        if ($manual !== null) {
+            $dia = $manual['fechamento'];
+            $due = $this->diaDoMes($hoje, 0, $manual['vencimento']);
+        } else {
+            $dia  = (int)substr($faturas[0]['fechamento'], 8, 2);   // o dia do fechamento se repete todo mês
+            // Vencimento da fatura "atual": o informado pela conta; se estiver vencido há tempo, avança mês a mês.
+            $due = !empty($conta['vencimento']) ? new DateTimeImmutable(substr($conta['vencimento'], 0, 10), $fuso)
+                                                : (new DateTimeImmutable($faturas[0]['vencimento'] ?: $faturas[0]['fechamento'], $fuso))->modify('+1 month');
+        }
+        for ($k = 0; $due < $hoje->modify('-2 days') && $k < 12; $k++) $due = $manual !== null ? $this->diaDoMes($due, 1, $manual['vencimento']) : $due->modify('+1 month');
 
         // Fechamento da fatura que vence em $due: último dia $dia que cai até ~12 dias antes do vencimento.
         $C0 = null;
@@ -2430,6 +2436,33 @@ class PierreRepository
     {
         $desc = trim((string)preg_replace(['/\s*\d+\s*\/\s*\d+\s*$/', '/\s+/'], ['', ' '], $descricao));
         return md5($contaId . '|' . mb_strtolower($desc) . '|' . $total . '|' . $compra);
+    }
+
+    /** Dias de fechamento e vencimento informados à mão para um cartão (null = usa as faturas do banco). */
+    private function cicloManual(string $pierreContaId): ?array
+    {
+        schemaOnce($this->pdo, 'cartao_ciclo_manual_v1', fn() => $this->pdo->exec(
+            'CREATE TABLE IF NOT EXISTS cartao_ciclo_manual (
+                user_id         UUID         NOT NULL,
+                pierre_conta_id VARCHAR(300) NOT NULL,
+                dia_fechamento  SMALLINT     NOT NULL CHECK (dia_fechamento BETWEEN 1 AND 31),
+                dia_vencimento  SMALLINT     NOT NULL CHECK (dia_vencimento BETWEEN 1 AND 31),
+                PRIMARY KEY (user_id, pierre_conta_id)
+            )'
+        ));
+        $s = $this->pdo->prepare('SELECT dia_fechamento, dia_vencimento FROM cartao_ciclo_manual WHERE user_id = :u AND pierre_conta_id = :c');
+        $s->execute([':u' => $this->userId, ':c' => $pierreContaId]);
+        $r = $s->fetch();
+        return $r ? ['fechamento' => (int)$r['dia_fechamento'], 'vencimento' => (int)$r['dia_vencimento']] : null;
+    }
+
+    public function definirCicloManual(string $pierreContaId, int $fechamento, int $vencimento): void
+    {
+        $this->cicloManual($pierreContaId);   // garante a tabela
+        $this->pdo->prepare(
+            'INSERT INTO cartao_ciclo_manual (user_id, pierre_conta_id, dia_fechamento, dia_vencimento) VALUES (:u, :c, :f, :v)
+             ON CONFLICT (user_id, pierre_conta_id) DO UPDATE SET dia_fechamento = EXCLUDED.dia_fechamento, dia_vencimento = EXCLUDED.dia_vencimento'
+        )->execute([':u' => $this->userId, ':c' => $pierreContaId, ':f' => $fechamento, ':v' => $vencimento]);
     }
 
     /** chave => parcela a partir da qual a compra foi cancelada. */
