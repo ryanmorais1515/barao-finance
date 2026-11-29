@@ -1170,7 +1170,8 @@ table.data-table tbody tr:hover td {
     width: 100%;
   }
 
-  .btn-sync {
+  .btn-sync,
+  .btn-add {
     width: 100%;
   }
 
@@ -1361,3 +1362,14 @@ input[type="search"].ctrl {
 }
 input[type="search"].ctrl::-webkit-search-decoration { -webkit-appearance: none; }
 @media (max-width: 760px) { .ctrl { font-size: 16px !important; } }   /* 16px: o iPhone não dá zoom ao tocar */
+
+/* Botão "+ Adicionar …" no cabeçalho da tela (mesmo padrão de Assinaturas; no celular ocupa a largura toda) */
+.btn-add {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  min-height: 40px; padding: 0 1rem; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--primary); background: var(--primary); color: #fff;
+  font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+.btn-add:hover { filter: brightness(1.06); }
+@media (max-width: 760px) { .btn-add { min-height: 44px; } }

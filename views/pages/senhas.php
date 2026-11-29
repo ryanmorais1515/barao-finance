@@ -48,6 +48,7 @@
       <p>Cofre protegido pela sua senha mestra, cifrado no seu aparelho</p>
     </div>
     <div class="page-header-actions" id="acoes-topo" style="display:none">
+      <button class="btn-add" id="fab" type="button">+ Nova senha</button>
       <button class="btn outline" id="b-bloquear" type="button"><i data-icone="cadeado"></i> <span id="b-bloquear-txt">Bloquear</span></button>
       <button class="icon-btn" id="b-menu" type="button" aria-label="Mais opções"><i data-icone="mais"></i></button>
     </div>
@@ -132,7 +133,6 @@
     <div id="aviso-itens" class="alerta" style="display:none"></div>
     <div class="busca"><input class="input" id="busca" type="search" placeholder="Buscar por nome, usuário ou site…" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
     <div class="lista" id="lista"></div>
-    <button class="fab" id="fab" aria-label="Nova senha">+</button>
   </section>
 
   <div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>

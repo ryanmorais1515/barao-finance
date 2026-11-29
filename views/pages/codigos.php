@@ -36,6 +36,7 @@
       <p>Textos, links, consultas e códigos: tudo o que você quiser guardar</p>
     </div>
     <div class="page-header-actions">
+      <button class="btn-add" id="fab" type="button">+ Nova anotação</button>
       <button class="btn outline" id="b-importar" type="button"><i data-icone="arquivo"></i> Importar arquivos</button>
       <input type="file" id="arquivos" multiple accept=".sql,.vb,.vbs,.cs,.js,.mjs,.ts,.php,.html,.htm,.css,.py,.sh,.json,.xml,.md,.txt,.log,.config,.ini,.yml,.yaml,.csv,text/*" style="display:none" />
     </div>
@@ -47,8 +48,6 @@
   </div>
 
   <div class="lista" id="lista"></div>
-
-  <button class="fab" id="fab" aria-label="Nova anotação">+</button>
   <div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>
 
   <div class="overlay" id="ov">

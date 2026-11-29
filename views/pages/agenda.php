@@ -28,7 +28,6 @@
       font-size: 1.02rem;
       font-weight: 800;
       color: var(--text-heading);
-      text-transform: capitalize;
     }
     .icon-btn {
       width: 44px;
@@ -337,6 +336,7 @@
       <p>Compromissos, lembretes, tarefas e vencimentos em um só lugar</p>
     </div>
     <div class="page-header-actions">
+      <button class="btn-add" id="fab" type="button">+ Novo item</button>
       <button class="btn outline" id="btn-iphone" type="button">Sincronizar com iPhone</button>
       <button class="icon-btn" id="btn-iphone-cfg" type="button" aria-label="Ajustes da sincronização com o iPhone" style="display:none"><i data-icone="engrenagem"></i></button>
     </div>
@@ -374,8 +374,6 @@
   <div id="view-prox" style="display:none">
     <div id="prox-list"></div>
   </div>
-
-  <button class="fab" id="fab" aria-label="Novo item">+</button>
 
   <div class="overlay" id="overlay">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -522,7 +520,8 @@
     /* ── Calendário ── */
     async function carregarMes() {
       const mes = `${mesAtual.getFullYear()}-${pad(mesAtual.getMonth() + 1)}`;
-      $('cal-title').textContent = mesAtual.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      const rotMes = mesAtual.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      $('cal-title').textContent = rotMes.charAt(0).toUpperCase() + rotMes.slice(1);   // "Novembro de 2026" (o CSS capitalize deixava "De")
       try {
         // Carrega também as semanas "vazadas" do mês anterior/seguinte exibidas na grade.
         const ini = new Date(mesAtual.getFullYear(), mesAtual.getMonth(), 1 - mesAtual.getDay());

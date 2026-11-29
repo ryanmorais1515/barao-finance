@@ -63,7 +63,7 @@
       <p>Compras parceladas nos cartões e de quem é cada uma</p>
     </div>
     <div class="page-header-actions">
-      <button class="btn-sync" type="button" id="pc-novo" aria-expanded="false" aria-controls="pc-form">+ Adicionar parcelamento</button>
+      <button class="btn-add" type="button" id="pc-novo" aria-expanded="false" aria-controls="pc-form">+ Adicionar parcelamento</button>
     </div>
   </div>
 

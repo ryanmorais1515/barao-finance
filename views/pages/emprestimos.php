@@ -95,6 +95,9 @@
       <h1>Empréstimos</h1>
       <p>Contratos, parcelas e quando terminam.</p>
     </div>
+    <div class="page-header-actions">
+      <button class="btn-add" id="fab" type="button">+ Novo contrato</button>
+    </div>
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -104,8 +107,6 @@
     <div class="h">Encontrados nos seus pagamentos</div>
     <div class="grid" id="sugestoes"></div>
   </div>
-
-  <button class="fab" id="fab" aria-label="Novo contrato">+</button>
 
   <div class="overlay" id="ov">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ov-title">

@@ -69,7 +69,7 @@
       <p>Tudo o que vence no mês: o que já foi pago e o que falta</p>
     </div>
     <div class="page-header-actions">
-      <button class="btn-sync" type="button" id="pg-nova">+ Conta fixa</button>
+      <button class="btn-add" type="button" id="pg-nova">+ Conta fixa</button>
     </div>
   </div>
 

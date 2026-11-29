@@ -214,12 +214,13 @@
       <h1>Metas</h1>
       <p>Defina o que quer conquistar e veja quanto guardar por mês</p>
     </div>
+    <div class="page-header-actions">
+      <button class="btn-add" id="fab" type="button">+ Nova meta</button>
+    </div>
   </div>
 
   <div id="categorias"></div>
   <div class="metas" id="metas"></div>
-
-  <button class="fab" id="fab" aria-label="Nova meta">+</button>
 
   <!-- Meta -->
   <div class="overlay" id="ov-meta">
