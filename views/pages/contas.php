@@ -55,7 +55,8 @@
     .conta-saldo-valor { font-size: 1.35rem; font-weight: 700; color: var(--text-heading); }
     .conta-atualizado { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
     .conta-atualizado.parada { color: var(--warning-text); background: var(--warning-light); padding: 6px 8px; border-radius: 6px; }
-    .conta-numero { font-size: 0.78rem; color: var(--text-muted); font-family: monospace; }
+    /* Agência e conta numa linha própria, com a largura do card: nunca quebra no meio do número */
+    .conta-numero { font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .empty-contas {
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
@@ -81,7 +82,7 @@
     .ct-resumo small { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
     .ct-resumo b { font-size: 1.5rem; font-weight: 800; color: var(--text-heading); }
     .ct-resumo span { font-size: .8rem; color: var(--text-muted); text-align: right; }
-    @media (max-width: 640px) { .contas-grid { gap: .75rem; } .conta-numero { display: none; } }
+    @media (max-width: 640px) { .contas-grid { gap: .75rem; } }
     .conta-card:hover { border-color: var(--primary); }
     .conta-ver { align-self: flex-start; background: none; border: 0; padding: .3rem 0; color: var(--primary); font-weight: 700; font-size: .82rem !important; cursor: pointer; white-space: nowrap; }
     /* Movimentações da conta */
@@ -231,7 +232,12 @@
         contas.forEach(c => {
           const subtipo = SUBTIPOS[c.accountSubtype] || c.accountSubtype || '';
           const saldo   = formatBRL(c.accountBalance ?? 0);
-          const numero  = c.bankData?.transferNumber ? `Ag. ${c.bankData.transferNumber}` : '';
+          // "033/3348/00002046262-4" = banco/agência/conta → "Ag. 3348 · Conta 00002046262-4"
+          const numero  = (() => {
+            const tn = String(c.bankData?.transferNumber || '');
+            const p = tn.split('/');
+            return p.length === 3 ? `Ag. ${p[1]} · Conta ${p[2]}` : (tn ? `Conta ${tn}` : '');
+          })();
           const logo    = logoInstituicao(c);
           // Data em que o banco atualizou no Meu Pluggy. Conexão parada = saldo antigo, não o atual.
           const atualizadoEm = new Date(c.itemLastUpdatedAt || c._sincronizado_em || NaN);
@@ -253,10 +259,11 @@
               <div class="nomes">
                 <div class="conta-banco">${c.providerCode || c.accountName}</div>
                 <div class="conta-tipo">${subtipo}</div>
-                ${numero ? `<div class="conta-numero">${numero}</div>` : ''}
+
               </div>
               <div class="ct-saldo"><small>Saldo</small><b class="${(c.accountBalance ?? 0) < 0 ? 'neg' : ''}">${saldo}</b></div>
             </div>
+            ${numero ? `<div class="conta-numero" title="${numero}">${numero}</div>` : ''}
             <div class="ct-rodape">
               ${quando ? `<div class="conta-atualizado${parada ? ' parada' : ''}">${parada
                 ? `Saldo de ${quando}: a conexão parou. Reconecte no Meu Pluggy.`

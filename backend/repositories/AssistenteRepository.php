@@ -233,8 +233,9 @@ class AssistenteRepository
         try {
             $stmt = $this->pdo->prepare(
                 "SELECT COALESCE(NULLIF(nome_marketing, ''), nome) AS nome, banco, limite::float8 AS limite,
-                        fatura_atual::float8 AS fatura_atual, disponivel::float8 AS disponivel,
-                        fechamento::text AS fechamento, vencimento::text AS vencimento, sincronizado_em::text AS atualizado_em
+                        fatura_atual::float8 AS limite_usado_com_parcelas_futuras, disponivel::float8 AS disponivel,
+                        'use consultar_fatura para total, vencimento e fechamento da fatura' AS fatura,
+                        sincronizado_em::text AS atualizado_em
                  FROM pierre_contas
                  WHERE user_id = :u AND ativo = TRUE AND tipo = 'CREDIT'
                  ORDER BY nome"
