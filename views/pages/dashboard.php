@@ -459,7 +459,7 @@
     async function carregarWhats() {
       const st = document.getElementById('cx-whats-st'), dot = document.getElementById('cx-whats-dot');
       try {
-        const res = await fetch(_apiBase() + '/whatsapp.php', { cache: 'no-store' });
+        const res = await fetch(_apiBase() + '/whatsapp.php?leve=1', { cache: 'no-store' });
         if (res.status === 403) { document.getElementById('cx-whats').hidden = true; return; }   // robô não é desta conta
         const json = await res.json();
         if (!json.success) throw new Error();
@@ -490,7 +490,9 @@
 
     // ── Transações: resumo da semana e últimas do feed (30 dias) ─────────
     async function carregarTransacoes() {
-      const inicio = isoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 30));
+      // Só o necessário: a semana (resumo) ou os últimos 7 dias (6 transações do feed), o que começar antes.
+      const seteDias = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 7);
+      const inicio = isoLocal(seteDias < segunda ? seteDias : segunda);
       const fim    = isoLocal(domingo);
 
       try {

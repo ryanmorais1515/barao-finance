@@ -35,12 +35,12 @@ if ($base === '' || $instancia === '' || empty($cfg['evolution_apikey'])) {
 }
 
 /** Chama a Evolution; devolve [http, json]. http 0 = servidor fora do ar. */
-function evolution(string $metodo, string $caminho, ?array $corpo = null): array
+function evolution(string $metodo, string $caminho, ?array $corpo = null, int $timeout = 25): array
 {
     global $base, $cfg;
     $ch = curl_init($base . $caminho);
     curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => min(8, $timeout),
         CURLOPT_CUSTOMREQUEST => $metodo,
         CURLOPT_HTTPHEADER => ['apikey: ' . $cfg['evolution_apikey'], 'Content-Type: application/json'],
     ] + ($corpo !== null ? [CURLOPT_POSTFIELDS => json_encode($corpo)] : []));
@@ -103,6 +103,19 @@ if ($metodo === 'POST') {
 
 if ($metodo !== 'GET') {
     jsonResponse(false, 'Método não permitido.', [], 405);
+}
+
+// Modo leve (Dashboard): só o estado, 1 chamada curta, guardado por 1 minuto. A Evolution lenta ou fora do ar
+// não pode segurar a tela inicial.
+if (($_GET['leve'] ?? '') === '1') {
+    $arq = sys_get_temp_dir() . '/bf_wa_estado_' . md5($base . $instancia) . '.json';
+    $guardado = is_file($arq) && time() - filemtime($arq) < 60 ? json_decode((string)file_get_contents($arq), true) : null;
+    if (!is_array($guardado)) {
+        [$hs, $st] = evolution('GET', "/instance/connectionState/$inst", null, 4);
+        $guardado = ['servidor_ok' => $hs === 200, 'estado' => $st['instance']['state'] ?? 'unknown'];
+        @file_put_contents($arq, json_encode($guardado));
+    }
+    jsonResponse(true, 'Situação do WhatsApp.', $guardado);
 }
 
 [$http, $lista] = evolution('GET', "/instance/fetchInstances?instanceName=$inst");

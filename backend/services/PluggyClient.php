@@ -311,7 +311,7 @@ class PluggyClient
         foreach ($caminhos as $k => $p) {
             $ch = curl_init(self::BASE . $p);
             curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 6,
                 CURLOPT_HTTPHEADER => ['X-API-KEY: ' . $this->chave(), 'Accept: application/json'],
             ]);
             curl_multi_add_handle($multi, $ch);

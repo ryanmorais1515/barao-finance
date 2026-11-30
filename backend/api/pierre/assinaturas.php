@@ -111,12 +111,8 @@ if ($metodo !== 'GET') {
     jsonResponse(false, 'Método não permitido.', [], 405);
 }
 
-// Re-detecta assinaturas para garantir dados atualizados
-try {
-    $repo->detectarAssinaturas();
-} catch (\Exception $e) {
-    // Ignora erro na detecção — retorna o que estiver salvo
-}
+// A detecção (varre 400 dias de transações) roda na sincronização com os bancos quando entram transações
+// novas: abrir a tela só lê o que já foi detectado.
 
 $assinaturas = $repo->getAssinaturas();
 $assinaturasManuais = $repo->getAssinaturasManuais(true);

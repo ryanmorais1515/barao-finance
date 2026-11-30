@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bf-pwa-v10';
+const CACHE_VERSION = 'bf-pwa-v11';
 const CORE_CACHE = [
   './',
   './index.html',
@@ -73,6 +73,18 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isCriticalAsset = /\.(?:css|js|mjs|html|webmanifest)$/i.test(requestUrl.pathname);
+
+  // Arquivo versionado (app.css?v=<data do arquivo>): o conteúdo daquela versão nunca muda, então vem do
+  // cache do aparelho sem esperar a rede. Cada publicação muda o ?v= e o aparelho busca a versão nova.
+  if (isCriticalAsset && requestUrl.searchParams.has('v')) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+        if (response.ok) { const clone = response.clone(); caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone)); }
+        return response;
+      }))
+    );
+    return;
+  }
 
   if (isCriticalAsset) {
     event.respondWith(
