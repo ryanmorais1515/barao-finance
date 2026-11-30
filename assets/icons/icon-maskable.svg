@@ -1,22 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Barão Finance">
   <rect width="100" height="100" fill="#1F3A68"/>
   <g transform="translate(10 10) scale(0.8)">
-  <!-- orelhas caídas -->
-  <path d="M31 30 C19 27 13 44 18 58 C20.5 65 28 64 29.5 57 L33 40 Z" fill="#C7D3E6"/>
-  <path d="M69 30 C81 27 87 44 82 58 C79.5 65 72 64 70.5 57 L67 40 Z" fill="#C7D3E6"/>
-  <!-- cabeça -->
-  <path d="M50 24 C64 24 72 34 72 48 C72 62 63 72 50 72 C37 72 28 62 28 48 C28 34 36 24 50 24 Z" fill="#FFFFFF"/>
-  <!-- focinho -->
-  <ellipse cx="50" cy="60" rx="12.5" ry="10" fill="#E6ECF5"/>
-  <!-- olhos -->
-  <circle cx="41" cy="46" r="3.4" fill="#1F3A68"/>
-  <circle cx="59" cy="46" r="3.4" fill="#1F3A68"/>
-  <!-- nariz e boca -->
-  <ellipse cx="50" cy="55.5" rx="5.2" ry="3.8" fill="#1F3A68"/>
-  <path d="M50 59 V62.5 M50 62.5 C48 65 44.5 65 43.5 62.8 M50 62.5 C52 65 55.5 65 56.5 62.8" fill="none" stroke="#1F3A68" stroke-width="2" stroke-linecap="round"/>
-  <!-- coleira com medalha -->
-  <path d="M34 72.5 C44 78 56 78 66 72.5" fill="none" stroke="#C7D3E6" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="50" cy="81" r="6" fill="#E3B341"/>
-  <circle cx="50" cy="81" r="3.4" fill="none" stroke="#B8891F" stroke-width="1.4"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M33 41 C33 30 40.5 25 50 25 C59.5 25 67 30 67 41 V53 C67 64.5 59.5 72 50 72 C40.5 72 33 64.5 33 53 Z"/>
+    <path d="M34 33 C25 29.5 18.5 37 19.5 49 C20 56.5 25 59.5 29 56.5 C31.5 54.5 33 50 33 46"/>
+    <path d="M66 33 C75 29.5 81.5 37 80.5 49 C80 56.5 75 59.5 71 56.5 C68.5 54.5 67 50 67 46"/>
+    <path d="M50 60 V63.5 M50 63.5 C48 66.5 44.5 66 43.5 63.5 M50 63.5 C52 66.5 55.5 66 56.5 63.5"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="42.5" cy="46" r="2.8"/>
+    <circle cx="57.5" cy="46" r="2.8"/>
+    <path d="M45.5 55 H54.5 C54.5 58.2 52.4 60.5 50 60.5 C47.6 60.5 45.5 58.2 45.5 55 Z"/>
+  </g>
   </g>
 </svg>
