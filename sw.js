@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bf-pwa-v6';
+const CACHE_VERSION = 'bf-pwa-v7';
 const CORE_CACHE = [
   './',
   './index.html',

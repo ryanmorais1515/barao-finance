@@ -39,11 +39,19 @@
 
     <!-- Logo -->
     <div class="sidebar-logo">
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="48" height="48" rx="12" fill="#3b6fd4"/>
-        <path d="M14 34V20l10-8 10 8v14" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M20 34v-8h8v8" stroke="#a8c4f5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M10 34h28" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" rx="24" fill="#1F3A68"/>
+        <path d="M31 30 C19 27 13 44 18 58 C20.5 65 28 64 29.5 57 L33 40 Z" fill="#C7D3E6"/>
+        <path d="M69 30 C81 27 87 44 82 58 C79.5 65 72 64 70.5 57 L67 40 Z" fill="#C7D3E6"/>
+        <path d="M50 24 C64 24 72 34 72 48 C72 62 63 72 50 72 C37 72 28 62 28 48 C28 34 36 24 50 24 Z" fill="#FFFFFF"/>
+        <ellipse cx="50" cy="60" rx="12.5" ry="10" fill="#E6ECF5"/>
+        <circle cx="41" cy="46" r="3.4" fill="#1F3A68"/>
+        <circle cx="59" cy="46" r="3.4" fill="#1F3A68"/>
+        <ellipse cx="50" cy="55.5" rx="5.2" ry="3.8" fill="#1F3A68"/>
+        <path d="M50 59 V62.5 M50 62.5 C48 65 44.5 65 43.5 62.8 M50 62.5 C52 65 55.5 65 56.5 62.8" fill="none" stroke="#1F3A68" stroke-width="2" stroke-linecap="round"/>
+        <path d="M34 72.5 C44 78 56 78 66 72.5" fill="none" stroke="#C7D3E6" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="50" cy="81" r="6" fill="#E3B341"/>
+        <circle cx="50" cy="81" r="3.4" fill="none" stroke="#B8891F" stroke-width="1.4"/>
       </svg>
       <span class="sidebar-logo-name">Barão <span>Finance</span></span>
     </div>
@@ -359,11 +367,8 @@
   document.getElementById('top-user-email-dropdown').textContent = session?.email || 'Sem e-mail';
 
   const dateEl = document.getElementById('app-current-date');
-  dateEl.textContent = new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  }).format(new Date());
+  const hojeTxt = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  dateEl.textContent = hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1);   // so a 1a letra: o CSS capitalize deixava o "De" maiusculo
 
   const profileBtn = document.getElementById('btn-profile-menu');
   const profileDropdown = document.getElementById('app-profile-dropdown');
@@ -395,7 +400,7 @@
     const escuro = BFTema.atual() === 'escuro';
     temaBtn.setAttribute('aria-label', escuro ? 'Usar tema claro' : 'Usar tema escuro');
     temaBtn.title = escuro ? 'Tema claro' : 'Tema escuro';
-    if (metaTema) metaTema.setAttribute('content', escuro ? '#0B111C' : '#FFFFFF');
+    if (metaTema) metaTema.setAttribute('content', escuro ? '#0A0A0B' : '#FFFFFF');
   }
   temaBtn.addEventListener('click', () => {
     BFTema.definir(BFTema.atual() === 'escuro' ? 'claro' : 'escuro');

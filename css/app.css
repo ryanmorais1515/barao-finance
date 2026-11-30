@@ -4,34 +4,37 @@
 /* =============================================
    BARÃO FINANCE — App Shell & Inner Pages
    Tema claro (padrão) e escuro em [data-tema="escuro"]; o tema é aplicado por js/app-runtime.js.
-   Menu lateral sempre em azul petróleo. Títulos em Manrope, textos em Inter.
+   Claro: branco predominante com azul-marinho nos detalhes. Escuro: preto predominante com azul nos detalhes.
+   O menu lateral segue a cor predominante. Títulos em Manrope, textos em Inter.
    ============================================= */
 
 :root {
-  --primary:        #2F66D5;
-  --primary-dark:   #2556B8;
-  --accent:         #3F7AF0;
-  --page-accent:    #3F7AF0;
+  --primary:        #1F3A68;   /* azul-marinho */
+  --primary-dark:   #162B4E;
+  --accent:         #2C4F86;
+  --page-accent:    #2C4F86;
 
-  --bg-page:        #F4F6FA;
+  --bg-page:        #F9FAFB;
   --bg-card:        #FFFFFF;
-  --bg-input:       #F5F7FB;
-  --surface-2:      #F8FAFD;
+  --bg-input:       #F4F6F9;
+  --surface-2:      #F8F9FB;
 
-  --sidebar-bg:     #14202E;
-  --sidebar-hover:  rgba(255, 255, 255, 0.07);
-  --sidebar-active: #2F66D5;
-  --sidebar-text:   #B4BFCC;
+  --sidebar-bg:     #FFFFFF;
+  --sidebar-hover:  rgba(31, 58, 104, 0.06);
+  --sidebar-active: #1F3A68;
+  --sidebar-text:   #4A5568;
+  --sidebar-text-forte: #1A2333;
   --sidebar-text-active: #ffffff;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-label:  #7D8A9B;
+  --sidebar-border: #E8EBF0;
+  --sidebar-label:  #8A94A6;
+  --sidebar-destaque: #2C4F86;
 
-  --text-heading:   #14202E;
-  --text-body:      #334155;
-  --text-muted:     #64748B;
+  --text-heading:   #1A2333;
+  --text-body:      #3A4556;
+  --text-muted:     #6B7586;
 
-  --border:         #E2E8F0;
-  --line-soft:      #EDF1F6;
+  --border:         #E5E8EE;
+  --line-soft:      #EEF0F4;
 
   --danger:         #C93838;
   --danger-light:   #FDECEC;
@@ -50,7 +53,7 @@
   --radius-md:      16px;
   --radius-xl:      20px;
 
-  --shadow-card:    0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.05);
+  --shadow-card:    0 1px 2px rgba(26, 35, 51, 0.04), 0 4px 14px rgba(26, 35, 51, 0.045);
   --shadow-soft:    0 10px 28px -8px rgba(15, 23, 42, 0.16);
 
   --f-ui:           'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -61,24 +64,32 @@
 }
 
 :root[data-tema="escuro"] {
-  --primary:        #3F7AF0;
-  --primary-dark:   #2F66D5;
-  --accent:         #6FA2FF;
-  --page-accent:    #4F85ED;
+  --primary:        #4C78BE;   /* azul sóbrio que aparece bem sobre o preto */
+  --primary-dark:   #3D65A6;
+  --accent:         #7096D1;
+  --page-accent:    #4C78BE;
 
-  --bg-page:        #0B111C;
-  --bg-card:        #121B2B;
-  --bg-input:       #0E1624;
-  --surface-2:      #0F1826;
+  --bg-page:        #0A0A0B;
+  --bg-card:        #141416;
+  --bg-input:       #1B1B1E;
+  --surface-2:      #111113;
 
-  --sidebar-bg:     #0F1823;
+  --sidebar-bg:     #0A0A0B;
+  --sidebar-hover:  rgba(255, 255, 255, 0.06);
+  --sidebar-active: #4C78BE;
+  --sidebar-text:   #A3A8B1;
+  --sidebar-text-forte: #ECEEF1;
+  --sidebar-text-active: #ffffff;
+  --sidebar-border: #1F2023;
+  --sidebar-label:  #6E737C;
+  --sidebar-destaque: #7096D1;
 
-  --text-heading:   #E8EEF8;
-  --text-body:      #BFCDE3;
-  --text-muted:     #8597B3;
+  --text-heading:   #F1F2F4;
+  --text-body:      #C8CBD1;
+  --text-muted:     #8C9099;
 
-  --border:         #26354D;
-  --line-soft:      #1C2940;
+  --border:         #27282C;
+  --line-soft:      #1D1E21;
 
   --danger:         #E05C5C;
   --danger-light:   #3A1F25;
@@ -90,7 +101,7 @@
   --warning-light:  #3A311F;
   --warning-text:   #F0C98A;
 
-  --overlay:        rgba(5, 9, 16, 0.72);
+  --overlay:        rgba(0, 0, 0, 0.72);
   --sombra-cor:     rgba(0, 0, 0, 0.45);
 
   --shadow-card:    0 12px 30px rgba(0, 0, 0, 0.3), 0 3px 8px rgba(0, 0, 0, 0.2);
@@ -142,13 +153,13 @@ body:not(.inner-page) {
   width: 240px;
   flex-shrink: 0;
   background: var(--sidebar-bg);
-  border-right: 1px solid rgba(0, 0, 0, 0.2);
+  border-right: 1px solid var(--sidebar-border);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.08) transparent;
+  scrollbar-color: var(--sidebar-border) transparent;
 }
 
 /* Logo */
@@ -171,13 +182,13 @@ body:not(.inner-page) {
   font-family: var(--f-titulo);
   font-size: 1.12rem;
   font-weight: 800;
-  color: #fff;
+  color: var(--sidebar-text-forte);
   letter-spacing: -0.3px;
   white-space: nowrap;
 }
 
 .sidebar-logo-name span {
-  color: #8FB2FF;
+  color: var(--sidebar-destaque);
 }
 
 /* Navegação */
@@ -221,7 +232,7 @@ body:not(.inner-page) {
 
 .sidebar-nav-item:hover {
   background: var(--sidebar-hover);
-  color: #c8d4e8;
+  color: var(--sidebar-text-forte);
 }
 
 .sidebar-nav-item.active {
@@ -288,7 +299,7 @@ body:not(.inner-page) {
 .sidebar-user-name {
   font-size: 0.83rem;
   font-weight: 600;
-  color: #c8d4e8;
+  color: var(--sidebar-text-forte);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -332,7 +343,6 @@ body:not(.inner-page) {
   font-size: 1rem;
   font-weight: 700;
   color: var(--text-heading);
-  text-transform: capitalize;
   letter-spacing: 0.01em;
 }
 
@@ -362,7 +372,7 @@ body:not(.inner-page) {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #2F66D5;
+  background: var(--primary);
   font-family: var(--f-titulo);
   color: #fff;
   font-size: 0.9rem;
@@ -669,47 +679,12 @@ body.inner-page {
   padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
 
-.inner-page.tone-categorias {
-  --primary: #3f7af0;
-  --primary-dark: #2f66d5;
-  --page-accent: #4f85ed;
-}
 
-.inner-page.tone-despesas {
-  --primary: #c97a28;
-  --primary-dark: #ad671f;
-  --page-accent: #dc8f37;
-}
 
-.inner-page.tone-assinaturas {
-  --primary: #2a9d6a;
-  --primary-dark: #23875a;
-  --page-accent: #33b178;
-}
 
-.inner-page.tone-agenda {
-  --primary: #7a6cf0;
-  --primary-dark: #6557d6;
-  --page-accent: #8b7fff;
-}
 
-.inner-page.tone-metas {
-  --primary: #2a9d8f;
-  --primary-dark: #228377;
-  --page-accent: #35b8a8;
-}
 
-.inner-page.tone-ferramentas {
-  --primary: #3d8bd9;
-  --primary-dark: #2f74bb;
-  --page-accent: #58a6ee;
-}
 
-.inner-page.tone-transacoes {
-  --primary: #3b8bdc;
-  --primary-dark: #3078c2;
-  --page-accent: #4ea2ff;
-}
 
 /* Cabeçalho da página */
 .page-header {

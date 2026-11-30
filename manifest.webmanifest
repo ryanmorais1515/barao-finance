@@ -9,8 +9,8 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
-  "background_color": "#f2f5fb",
-  "theme_color": "#3b6fd4",
+  "background_color": "#ffffff",
+  "theme_color": "#1F3A68",
   "icons": [
     {
       "src": "./assets/icons/icon.svg",

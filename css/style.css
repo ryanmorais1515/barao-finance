@@ -7,11 +7,11 @@
   ============================================= */
 
 :root {
-  --primary:        #2F66D5;
-  --primary-dark:   #2556B8;
-  --accent:         #3F7AF0;
+  --primary:        #1F3A68;
+  --primary-dark:   #162B4E;
+  --accent:         #2C4F86;
 
-  --bg-page:        #F4F6FA;
+  --bg-page:        #F9FAFB;
   --bg-card:        #FFFFFF;
   --bg-input:       #FFFFFF;
   --bg-input-focus: #FFFFFF;
@@ -22,7 +22,7 @@
   --text-light:     #f8fafc;
 
   --border:         #D5DDE8;
-  --border-focus:   #2F66D5;
+  --border-focus:   #1F3A68;
 
   --danger:         #C93838;
   --danger-light:   #FDECEC;
@@ -36,7 +36,7 @@
   --radius-lg:      22px;
 
   --shadow-card:    0 1px 2px rgba(15, 23, 42, 0.04), 0 24px 60px -20px rgba(15, 23, 42, 0.22);
-  --shadow-input:   0 0 0 3px rgba(47, 102, 213, 0.16);
+  --shadow-input:   0 0 0 3px rgba(31, 58, 104, 0.16);
 
   --f-ui:           'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --f-titulo:       'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -46,18 +46,18 @@
 }
 
 :root[data-tema="escuro"] {
-  --primary:        #3F7AF0;
-  --primary-dark:   #2F66D5;
-  --accent:         #6FA2FF;
-  --bg-page:        #0B111C;
-  --bg-card:        #121B2B;
-  --bg-input:       #0E1624;
-  --bg-input-focus: #111D30;
-  --text-heading:   #E8EEF8;
-  --text-body:      #BFCDE3;
-  --text-muted:     #8597B3;
-  --border:         #2B3B55;
-  --border-focus:   #4F85ED;
+  --primary:        #4C78BE;
+  --primary-dark:   #3D65A6;
+  --accent:         #7096D1;
+  --bg-page:        #0A0A0B;
+  --bg-card:        #141416;
+  --bg-input:       #1B1B1E;
+  --bg-input-focus: #202024;
+  --text-heading:   #F1F2F4;
+  --text-body:      #C8CBD1;
+  --text-muted:     #8C9099;
+  --border:         #2A2B30;
+  --border-focus:   #7096D1;
   --danger:         #E05C5C;
   --danger-light:   #3A1F25;
   --danger-text:    #FFB3B3;
@@ -65,7 +65,7 @@
   --success-light:  #17332A;
   --success-text:   #9DE0C0;
   --shadow-card:    0 24px 60px -12px rgba(0, 0, 0, 0.6);
-  --shadow-input:   0 0 0 3px rgba(79, 133, 237, 0.22);
+  --shadow-input:   0 0 0 3px rgba(76, 120, 190, 0.25);
   color-scheme: dark;
 }
 
