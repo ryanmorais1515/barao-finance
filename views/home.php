@@ -19,8 +19,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Barão Finance</title>
   <link rel="manifest" href="../manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="../assets/icons/icon.svg?v=3" />
-  <link rel="apple-touch-icon" href="../assets/icons/icon-180.svg?v=3" />
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/icon.svg?v=4" />
+  <link rel="apple-touch-icon" href="../assets/icons/icon-180.svg?v=4" />
   <meta name="theme-color" content="#FFFFFF" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -41,16 +41,17 @@
     <div class="sidebar-logo">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">
         <rect width="100" height="100" rx="24" fill="#1F3A68"/>
-        <g fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M33 41 C33 30 40.5 25 50 25 C59.5 25 67 30 67 41 V53 C67 64.5 59.5 72 50 72 C40.5 72 33 64.5 33 53 Z"/>
-          <path d="M34 33 C25 29.5 18.5 37 19.5 49 C20 56.5 25 59.5 29 56.5 C31.5 54.5 33 50 33 46"/>
-          <path d="M66 33 C75 29.5 81.5 37 80.5 49 C80 56.5 75 59.5 71 56.5 C68.5 54.5 67 50 67 46"/>
-          <path d="M50 60 V63.5 M50 63.5 C48 66.5 44.5 66 43.5 63.5 M50 63.5 C52 66.5 55.5 66 56.5 63.5"/>
+        <g fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M37 37 C37 28 42.5 23.5 50 23.5 C57.5 23.5 63 28 63 37 V54 C63 64 57.5 71 50 71 C42.5 71 37 64 37 54 Z"/>
+          <path d="M39 27.5 C31 25 25 31 24 43 C23 54 25 63 30.5 63 C34.5 63 36.5 57 37 49"/>
+          <path d="M61 27.5 C69 25 75 31 76 43 C77 54 75 63 69.5 63 C65.5 63 63.5 57 63 49"/>
+          <path d="M50 58.5 V61 M50 61 C48.5 63.5 45.5 63.3 44.8 61.2 M50 61 C51.5 63.5 54.5 63.3 55.2 61.2"/>
         </g>
+        <path d="M47.6 63.4 C47.6 67.8 52.4 67.8 52.4 63.4 Z" fill="#FFFFFF"/>
         <g fill="#FFFFFF">
-          <circle cx="42.5" cy="46" r="2.8"/>
-          <circle cx="57.5" cy="46" r="2.8"/>
-          <path d="M45.5 55 H54.5 C54.5 58.2 52.4 60.5 50 60.5 C47.6 60.5 45.5 58.2 45.5 55 Z"/>
+          <circle cx="44" cy="44" r="2.7"/>
+          <circle cx="56" cy="44" r="2.7"/>
+          <path d="M46.6 52.5 H53.4 C53.4 55.4 51.8 57.4 50 57.4 C48.2 57.4 46.6 55.4 46.6 52.5 Z"/>
         </g>
       </svg>
       <span class="sidebar-logo-name">Barão <span>Finance</span></span>
