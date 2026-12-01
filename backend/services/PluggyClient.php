@@ -269,12 +269,17 @@ class PluggyClient
         }
         $ch = curl_init(self::BASE . '/auth');
         curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 20,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,   // hospedagem compartilhada costuma falhar por IPv6
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
             CURLOPT_POSTFIELDS => json_encode(['clientId' => PLUGGY_CLIENT_ID, 'clientSecret' => PLUGGY_CLIENT_SECRET]),
         ]);
         $res = json_decode((string)curl_exec($ch), true);
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($http === 0) {
+            // Nem chegou na Pluggy (rede, DNS, SSL): o motivo real fica na mensagem para dar para diagnosticar.
+            throw new RuntimeException('sem conexão com a Pluggy (curl ' . curl_errno($ch) . ': ' . curl_error($ch) . ').');
+        }
         if ($http !== 200 || empty($res['apiKey'])) {
             throw new RuntimeException('autenticação recusada (' . ($res['codeDescription'] ?? $res['message'] ?? "HTTP $http") . ').');
         }
@@ -311,7 +316,8 @@ class PluggyClient
         foreach ($caminhos as $k => $p) {
             $ch = curl_init(self::BASE . $p);
             curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 6,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
                 CURLOPT_HTTPHEADER => ['X-API-KEY: ' . $this->chave(), 'Accept: application/json'],
             ]);
             curl_multi_add_handle($multi, $ch);

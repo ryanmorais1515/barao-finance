@@ -709,6 +709,9 @@ TXT;
         if ($http !== 200 || !is_array($json)) {
             $motivo = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
             error_log('[assistente] API ' . $http . ': ' . mb_substr((string)$raw, 0, 500));
+            if (stripos($motivo, 'credit balance') !== false) {
+                throw new RuntimeException('Os créditos da IA (Anthropic) acabaram. Recarregue em console.anthropic.com > Settings > Billing e mande a mensagem de novo.');
+            }
             throw new RuntimeException('A IA não respondeu corretamente (código ' . $http . ($motivo !== '' ? ': ' . mb_substr($motivo, 0, 160) : '') . ').');
         }
 
