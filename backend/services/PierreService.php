@@ -89,7 +89,7 @@ class PierreService
 
         // Janela das transações: primeira execução 90 dias; depois, desde a última sync (com folga de 3 dias).
         // Só conta a última sync COMPLETA: depois de uma falha, a janela volta até ela e nada fica para trás.
-        $ultimaSync = $repo->getUltimaSincronizacao('sucesso');
+        $ultimaSync = $repo->getUltimaSincronizacao('sucesso', 'completo');   // a rápida (só contas) não baixa transações
         $inicio = !empty($ultimaSync['sincronizado_em'])
             ? date('Y-m-d', strtotime($ultimaSync['sincronizado_em'] . ' -3 days'))
             : date('Y-m-d', strtotime('-90 days'));
@@ -211,6 +211,11 @@ class PierreService
             $erros[] = 'Sem resposta agora, tente de novo mais tarde: ' . implode(', ', $this->pluggy->bancosComFalha);
         }
         $status = empty($erros) ? 'sucesso' : ($totalContas > 0 ? 'parcial' : 'erro');
+        // Registra também a atualização rápida (antes só a completa ficava gravada: falha aqui não deixava rastro).
+        $repo->registrarSincronizacao([
+            'tipo' => 'contas', 'status' => $status, 'total_contas' => $totalContas, 'total_transacoes' => 0,
+            'total_assinaturas' => 0, 'detalhes' => empty($erros) ? null : implode('; ', $erros),
+        ]);
         return [
             'success' => $status !== 'erro', 'status' => $status,
             'total_contas' => $totalContas, 'total_transacoes' => 0, 'total_assinaturas' => 0, 'erros' => $erros,

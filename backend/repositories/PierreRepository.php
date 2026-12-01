@@ -1864,13 +1864,14 @@ class PierreRepository
         ]);
     }
 
-    public function getUltimaSincronizacao(?string $status = null): ?array
+    public function getUltimaSincronizacao(?string $status = null, ?string $tipo = null): ?array
     {
         $stmt = $this->pdo->prepare(
             'SELECT * FROM pierre_sincronizacoes WHERE user_id = :user_id'
-            . ($status !== null ? ' AND status = :status' : '') . ' ORDER BY sincronizado_em DESC LIMIT 1'
+            . ($status !== null ? ' AND status = :status' : '') . ($tipo !== null ? ' AND tipo = :tipo' : '')
+            . ' ORDER BY sincronizado_em DESC LIMIT 1'
         );
-        $stmt->execute([':user_id' => $this->userId] + ($status !== null ? [':status' => $status] : []));
+        $stmt->execute([':user_id' => $this->userId] + ($status !== null ? [':status' => $status] : []) + ($tipo !== null ? [':tipo' => $tipo] : []));
         $row = $stmt->fetch();
         return $row ?: null;
     }
