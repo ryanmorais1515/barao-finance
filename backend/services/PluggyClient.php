@@ -260,6 +260,40 @@ class PluggyClient
     /* ── HTTP ─────────────────────────────────────────────────────────── */
 
     /** API key vale 2 h; guardada em arquivo por 1h50 para não pedir uma por requisição. */
+    /**
+     * Endereço atual da api.pluggy.ai por DNS público (Cloudflare, depois Google), guardado por 50 s.
+     * A Pluggy fica atrás de um balanceador da AWS cujos IPs mudam a cada minuto, e o DNS da KingHost
+     * passou a devolver um IP antigo (de outro cliente da AWS): curl 51, certificado de outro domínio.
+     * Fixar o IP certo mantém a validação do certificado (SNI e nome continuam api.pluggy.ai).
+     * Sem resposta do DNS público, devolve [] e o curl usa o DNS do servidor.
+     */
+    private static function enderecos(): array
+    {
+        static $memoria = null;
+        if ($memoria !== null) return $memoria;
+        $host = parse_url(self::BASE, PHP_URL_HOST);
+        $arq = sys_get_temp_dir() . '/pluggy_dns_' . md5($host) . '.json';
+        if (is_file($arq) && time() - filemtime($arq) < 50) {
+            $ips = json_decode((string)file_get_contents($arq), true);
+            if (is_array($ips) && $ips) return $memoria = [$host . ':443:' . $ips[array_rand($ips)]];   // um IP só: curl antigo não aceita lista
+        }
+        foreach (['https://cloudflare-dns.com/dns-query?name=', 'https://dns.google/resolve?name='] as $doh) {
+            $ch = curl_init($doh . rawurlencode($host) . '&type=A');
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4, CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_HTTPHEADER => ['Accept: application/dns-json']]);
+            $r = json_decode((string)curl_exec($ch), true);
+            $ips = [];
+            foreach ((array)($r['Answer'] ?? []) as $a) {
+                if ((int)($a['type'] ?? 0) === 1 && filter_var($a['data'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) $ips[] = $a['data'];
+            }
+            if ($ips) {
+                @file_put_contents($arq, json_encode($ips), LOCK_EX);
+                return $memoria = [$host . ':443:' . $ips[array_rand($ips)]];   // um IP só: curl antigo não aceita lista
+            }
+        }
+        return $memoria = [];
+    }
+
     private function chave(bool $renovar = false): string
     {
         if ($this->apiKey && !$renovar) return $this->apiKey;
@@ -271,6 +305,7 @@ class PluggyClient
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,   // hospedagem compartilhada costuma falhar por IPv6
+            CURLOPT_RESOLVE => self::enderecos(),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
             CURLOPT_POSTFIELDS => json_encode(['clientId' => PLUGGY_CLIENT_ID, 'clientSecret' => PLUGGY_CLIENT_SECRET]),
         ]);
@@ -318,6 +353,7 @@ class PluggyClient
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                CURLOPT_RESOLVE => self::enderecos(),
                 CURLOPT_HTTPHEADER => ['X-API-KEY: ' . $this->chave(), 'Accept: application/json'],
             ]);
             curl_multi_add_handle($multi, $ch);
