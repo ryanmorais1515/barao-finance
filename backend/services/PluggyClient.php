@@ -113,6 +113,7 @@ class PluggyClient
                     'connectorName'     => $banco,
                     'connectorImageUrl' => $logo,
                     'itemLastUpdatedAt' => $item['lastUpdatedAt'] ?? null,
+                    'itemNextSyncAt'    => $item['nextAutoSyncAt'] ?? null,   // Meu Pluggy: próxima leitura do banco
                     'itemStatus'        => $item['status'] ?? null,
                     'itemIsActive'      => ($item['status'] ?? '') !== 'LOGIN_ERROR',
                     'creditData'        => $a['creditData'] ?? null,

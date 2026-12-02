@@ -558,7 +558,8 @@
       return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats()]);
     }
 
-    recarregarTudo();
+    // Última sincronização com mais de 1 h: atualiza sozinho em segundo plano e redesenha.
+    recarregarTudo().then(() => PierreSync.seVelho(recarregarTudo));
   </script>
 
 </body>

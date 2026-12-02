@@ -242,6 +242,9 @@
           // Data em que o banco atualizou no Meu Pluggy. Conexão parada = saldo antigo, não o atual.
           const atualizadoEm = new Date(c.itemLastUpdatedAt || c._sincronizado_em || NaN);
           const parada = !isNaN(atualizadoEm) && (Date.now() - atualizadoEm) > 2 * 864e5;
+          // O Meu Pluggy lê cada banco 1x por dia: mostra quando será a próxima leitura (gasto de hoje só aparece depois dela).
+          const proxData = new Date(c.itemNextSyncAt || NaN);
+          const proxima = isNaN(proxData) ? '' : proxData.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
           const quando = isNaN(atualizadoEm) ? ''
             : atualizadoEm.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
           const div = document.createElement('div');
@@ -267,7 +270,7 @@
             <div class="ct-rodape">
               ${quando ? `<div class="conta-atualizado${parada ? ' parada' : ''}">${parada
                 ? `Saldo de ${quando}: a conexão parou. Reconecte no Meu Pluggy.`
-                : `Atualizado em ${quando}`}</div>` : '<span></span>'}
+                : `Banco lido em ${quando}${proxima ? ` · próxima leitura ${proxima}` : ''}`}</div>` : '<span></span>'}
               <button type="button" class="conta-ver">Movimentações ›</button>
             </div>
           `;
@@ -432,7 +435,7 @@
     mv('mv-overlay').addEventListener('click', (e) => { if (e.target === mv('mv-overlay')) mvFechar(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mv('mv-overlay').classList.contains('open')) mvFechar(); });
 
-    carregarContas();
+    carregarContas().then(() => PierreSync.seVelho(carregarContas));
   </script>
 
 </body>

@@ -67,5 +67,26 @@ const PierreSync = (() => {
     }
   }
 
-  return { atualizar };
+  /**
+   * Atualiza sozinho, em segundo plano, se a última sincronização tiver mais de `minutos`.
+   * Não trava a tela: a página já mostrou o que tinha e só recarrega quando os dados novos chegam.
+   * Uma tentativa a cada 5 min por aba, para não repetir ao trocar de tela.
+   */
+  async function seVelho(recarregarFn, minutos = 60) {
+    try {
+      const ultimaTentativa = Number(sessionStorage.getItem('bf_auto_sync') || 0);
+      if (Date.now() - ultimaTentativa < 5 * 60 * 1000) return;
+      const st = await (await fetch(_apiBase() + '/pierre/status.php', { cache: 'no-store' })).json();
+      const quando = st?.data?.ultima_sync ? Date.parse(String(st.data.ultima_sync).replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')) : 0;
+      if (quando && Date.now() - quando < minutos * 60 * 1000) return;
+      sessionStorage.setItem('bf_auto_sync', String(Date.now()));
+      const res = await fetch(_apiBase() + '/pierre/sincronizar.php', { method: 'POST', cache: 'no-store' });
+      await res.json();
+      if (typeof recarregarFn === 'function') await recarregarFn();
+    } catch (_) {
+      // sem rede ou sem conexão com os bancos: fica o que já está na tela
+    }
+  }
+
+  return { atualizar, seVelho };
 })();
