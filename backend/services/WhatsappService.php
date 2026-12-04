@@ -184,7 +184,6 @@ class WhatsappService
         if ($corpo !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($corpo, JSON_UNESCAPED_UNICODE));
         $raw = curl_exec($ch);
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         $json = is_string($raw) ? json_decode($raw, true) : null;
         if ($http < 200 || $http >= 300 || !is_array($json)) {
@@ -222,6 +221,16 @@ class WhatsappService
         } catch (\Throwable $e) {
             error_log('[whatsapp] presença falhou: ' . $e->getMessage());
         }
+    }
+
+    /** Aviso do sistema (sem passar pela IA) para o número autorizado do robô. */
+    public function avisarDono(string $texto): void
+    {
+        $numero = $this->soDigitos((string)($this->cfg['numero_autorizado'] ?? ''));
+        if ($numero === '' || empty($this->cfg['evolution_url']) || empty($this->cfg['instancia'])) {
+            throw new RuntimeException('WhatsApp não configurado');
+        }
+        $this->enviar($numero, $texto);
     }
 
     private function enviar(string $numero, string $texto): void
@@ -277,13 +286,16 @@ class WhatsappService
             ]);
             $raw = curl_exec($ch);
             $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
         } finally {
             @unlink($tmp);
         }
 
         $json = is_string($raw) ? json_decode($raw, true) : null;
         $texto = is_array($json) ? trim((string)($json['text'] ?? '')) : '';
+        if (is_array($json) && ($json['error']['code'] ?? '') === 'insufficient_quota') {
+            require_once __DIR__ . '/CreditosIaService.php';
+            (new CreditosIaService())->marcarEsgotado('openai');
+        }
         if ($http !== 200 || $texto === '') throw new RuntimeException('transcrição falhou (' . $http . ')');
         return $texto;
     }

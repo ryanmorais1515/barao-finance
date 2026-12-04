@@ -641,13 +641,16 @@ TXT;
             $contexto = $ultimaResposta !== null && $ultimaResposta !== ''
                 ? "Última resposta do assistente: " . mb_substr($ultimaResposta, 0, 400) . "\n\n" : '';
             $resp = $this->enviarPayload([
-                'model' => 'claude-haiku-4-5-20251001',
+                'model' => 'claude-haiku-5-5',
                 'max_tokens' => 5,
+                // Sim/não não precisa pensar; sem pensamento o limite de 5 tokens basta.
+                'thinking' => ['type' => 'disabled'],
+                'output_config' => ['effort' => 'low'],
                 'system' => 'Você é um filtro. Responda APENAS "SIM" ou "NÃO". Responda SIM se a mensagem do usuário é: sobre finanças pessoais '
                     . '(gastos, saldos, cartões, faturas, limites, dívidas, empréstimos, investimentos, metas, assinaturas, parcelamentos, '
                     . 'contas a pagar, pagamentos do mês, contas fixas, orçamento, renda, quem deve parcela ao usuário), '
                     . 'sobre a agenda, compromissos, lembretes ou tarefas, sobre ANOTAÇÕES que o usuário quer guardar, buscar ou editar '
-                    . '(qualquer texto, link, código ou ideia que ele mande salvar), sobre conexões do app (WhatsApp, bancos), '
+                    . '(qualquer texto, link, código ou ideia que ele mande salvar), sobre conexões do app (WhatsApp, bancos), sobre os créditos/saldo das APIs de IA (Anthropic, Claude, OpenAI) e recargas, '
                     . 'sobre o uso do aplicativo Barão Finance (inclusive sincronizar dados), '
                     . 'um cumprimento simples, ou uma resposta curta de continuação (sim, não, confirmo, um valor, uma data) à pergunta do assistente. '
                     . 'Responda NÃO para qualquer outro assunto: receitas, piadas, programação, política, notícias, saúde, conhecimentos gerais, '
@@ -668,7 +671,7 @@ TXT;
     private function chamarApi(array $sistema, array $mensagens, ?array $escolhaFerramenta = null): array
     {
         $payload = [
-            'model' => (string)($this->config['modelo'] ?? 'claude-sonnet-5-5'),
+            'model' => (string)($this->config['modelo'] ?? 'claude-haiku-5-5'),
             // O modelo pensa antes de responder e isso conta no limite: 1500 cortava respostas com várias ferramentas.
             'max_tokens' => 6000,
             'output_config' => ['effort' => 'medium'],
@@ -699,7 +702,6 @@ TXT;
         ]);
         $raw = curl_exec($ch);
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($raw === false) throw new RuntimeException('Não consegui falar com a IA agora. Tente em instantes.');
 
@@ -710,6 +712,8 @@ TXT;
             $motivo = is_array($json) ? (string)($json['error']['message'] ?? '') : '';
             error_log('[assistente] API ' . $http . ': ' . mb_substr((string)$raw, 0, 500));
             if (stripos($motivo, 'credit balance') !== false) {
+                require_once __DIR__ . '/CreditosIaService.php';
+                (new CreditosIaService())->marcarEsgotado('anthropic');
                 throw new RuntimeException('Os créditos da IA (Anthropic) acabaram. Recarregue em console.anthropic.com > Settings > Billing e mande a mensagem de novo.');
             }
             throw new RuntimeException('A IA não respondeu corretamente (código ' . $http . ($motivo !== '' ? ': ' . mb_substr($motivo, 0, 160) : '') . ').');

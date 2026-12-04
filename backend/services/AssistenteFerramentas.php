@@ -22,7 +22,7 @@ class AssistenteFerramentas
     /** Só leitura: não entram no comprovante "✅ …" da resposta. */
     public const LEITURA = ['consultar_fatura', 'buscar_transacoes', 'consultar_pagamentos_mes', 'consultar_parcelamentos',
         'consultar_limite_semana', 'consultar_conexoes', 'consultar_anotacoes', 'ler_anotacao', 'consultar_auditoria',
-        'consultar_metas', 'consultar_emprestimos', 'consultar_assinaturas'];
+        'consultar_metas', 'consultar_emprestimos', 'consultar_assinaturas', 'consultar_creditos_ia'];
 
     public static function definicoes(): array
     {
@@ -56,6 +56,10 @@ class AssistenteFerramentas
             $f('consultar_anotacoes', 'Lista anotações (textos, links, códigos guardados) com id e um trecho. Busca por nome, tag ou conteúdo.', ['busca' => $s('Texto a procurar (opcional).')]),
             $f('ler_anotacao', 'Conteúdo completo de uma anotação.', ['id' => $s('id da anotação (de consultar_anotacoes).')], ['id']),
             $f('consultar_auditoria', 'Últimas atualizações dos bancos e últimas ações pedidas pelo WhatsApp.'),
+            $f('consultar_creditos_ia', 'Créditos pré-pagos das APIs de IA (Anthropic/Claude e OpenAI): saldo informado na última recarga, gasto desde então e se acabou. Valores em dólar (US$).'),
+            $f('registrar_recarga_ia', 'Registra o saldo de créditos de IA depois de uma recarga (o valor que aparece no painel de Billing, em US$).',
+                ['provedor' => ['type' => 'string', 'enum' => ['anthropic', 'openai'], 'description' => 'anthropic = Claude; openai = ChatGPT/OpenAI.'],
+                 'saldo' => $n('Saldo atual em dólares (US$).')], ['provedor', 'saldo']),
 
             // ── Metas e renda ──
             $f('criar_meta', 'Cria uma meta de economia.', ['nome' => $s('Nome da meta.'), 'valor_alvo' => $n('Valor total em R$.'),
@@ -197,6 +201,27 @@ class AssistenteFerramentas
                 foreach ($s['itens'] as $it) $l[] = $dm($it['data']) . ' · ' . $it['descricao'] . ' · ' . $brl($it['valor']);
                 foreach ($s['diluidos'] as $it) $l[] = $dm($it['data']) . ' · ' . $it['descricao'] . ' · ' . $brl($it['nesta_semana']) . " (combustível {$it['parte']})";
                 return [implode("\n", $l), false];
+
+            case 'consultar_creditos_ia':
+            case 'registrar_recarga_ia':
+                require_once __DIR__ . '/CreditosIaService.php';
+                $svc = new CreditosIaService();
+                if ($nome === 'registrar_recarga_ia') {
+                    try {
+                        $svc->registrarRecarga((string)($in['provedor'] ?? ''), (float)($in['saldo'] ?? -1));
+                    } catch (InvalidArgumentException $e) {
+                        return [$e->getMessage(), true];
+                    }
+                }
+                $usd = static fn($v) => 'US$ ' . number_format((float)$v, 2, ',', '.');
+                $l = [];
+                foreach ($svc->status($nome === 'consultar_creditos_ia') as $c) {
+                    $l[] = $c['nome'] . ': ' . ($c['esgotado'] ? 'ACABOU' : ($c['restante'] === null ? 'saldo não informado'
+                        : ($c['mede_gasto'] ? 'restam cerca de ' . $usd($c['restante']) . ' (gasto desde a recarga ' . $usd($c['gasto']) . ', dados com até 24h de atraso)'
+                                            : $usd($c['saldo_informado']) . ' informados na recarga (gasto não medido: falta a chave de admin)')));
+                }
+                $l[] = 'Alerta no WhatsApp abaixo de ' . $usd($svc->limiteAlerta()) . '.';
+                return [($nome === 'registrar_recarga_ia' ? "Saldo registrado.\n" : '') . implode("\n", $l), false];
 
             case 'consultar_conexoes':
                 return [self::conexoes($uid), false];

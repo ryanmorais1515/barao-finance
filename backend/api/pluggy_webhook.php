@@ -37,6 +37,14 @@ $item = (string)($evt['itemId'] ?? ($evt['item']['id'] ?? ''));
 if (!is_array($evt) || !array_key_exists($item, PLUGGY_ITEMS)) exit;
 if (!in_array((string)($evt['event'] ?? ''), ['item/updated', 'item/created'], true)) exit;
 
+// O aviso chega todo dia: aproveita para conferir os créditos de IA (no máximo 1x por hora) mesmo sem abrir o app.
+try {
+    require_once __DIR__ . '/../services/CreditosIaService.php';
+    (new CreditosIaService())->verificar();
+} catch (\Throwable $e) {
+    error_log('[pluggy_webhook] créditos: ' . $e->getMessage());
+}
+
 try {
     $pdo = getConnection();
     $dono = $pdo->query('SELECT owner_user_id FROM pierre_integracao_owner WHERE singleton_id = 1')->fetchColumn();

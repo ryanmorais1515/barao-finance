@@ -117,6 +117,7 @@
     .lm-msg.estourou { color: var(--danger-text); }
     .lm-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; align-items: end; margin-top: .8rem; }
     .lm-form[hidden] { display: none; }
+    #ia-form { margin: .2rem 0 .8rem; }
     .lm-form .btn-sync { width: auto; min-height: 46px; }
     .lm-det { margin-top: .7rem; border-top: 1px solid var(--border); padding-top: .35rem; }
     .lm-det summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .35rem; min-height: 40px; font-size: .82rem; font-weight: 700; color: var(--text-body); }
@@ -283,6 +284,11 @@
     <button type="button" class="cx-linha" id="cx-bancos" onclick="abrirPagina('pages/contas.php')">
       <span class="cx-dot" id="cx-bancos-dot"></span><span class="cx-nome">Bancos</span><span class="cx-st" id="cx-bancos-st">verificando…</span>
     </button>
+    <div id="cx-ia"></div>
+    <form class="lm-form" id="ia-form" hidden>
+      <label class="campo"><span id="ia-rotulo">Saldo atual (US$)</span><input class="ctrl" id="ia-valor" type="number" min="0" step="0.01" inputmode="decimal" required /></label>
+      <button type="submit" class="btn-sync">Salvar</button>
+    </form>
   </div>
 
   <!-- Resumo da semana -->
@@ -472,6 +478,56 @@
       }
     }
 
+    // Créditos de IA: o saldo é o informado na recarga menos o gasto lido das APIs de custo (com atraso de horas).
+    let iaProv = null;
+    async function carregarIa(dados) {
+      const box = document.getElementById('cx-ia');
+      try {
+        if (!dados) {
+          const res = await fetch(_apiBase() + '/creditos_ia.php', { cache: 'no-store' });
+          if (res.status === 403) return;   // chaves de IA não são desta conta
+          const json = await res.json();
+          if (!json.success) throw new Error();
+          dados = json.data;
+        }
+        box.innerHTML = '';
+        for (const p of dados.provedores) {
+          const baixo = p.esgotado || (p.restante !== null && p.restante < dados.alerta_usd);
+          const usd = v => 'US$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const txt = p.esgotado ? 'acabou — recarregue'
+            : p.restante !== null ? (p.mede_gasto ? '≈ ' : '') + usd(p.restante) + (p.mede_gasto ? ' restantes' : ' informados')
+            : 'informe o saldo';
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'cx-linha';
+          b.title = p.mede_gasto ? 'Gasto desde a recarga: ' + usd(p.gasto) + (p.conferido_ate ? ' (conferido até ' + new Date(p.conferido_ate).toLocaleString('pt-BR') + ')' : '') : 'Toque para informar o saldo depois de recarregar';
+          b.innerHTML = '<span class="cx-dot ' + (baixo ? 'erro' : p.restante !== null ? 'ok' : '') + '"></span><span class="cx-nome"></span><span class="cx-st' + (baixo ? ' erro' : '') + '"></span>';
+          b.querySelector('.cx-nome').textContent = p.nome;
+          b.querySelector('.cx-st').textContent = txt;
+          b.addEventListener('click', () => {
+            const f = document.getElementById('ia-form');
+            f.hidden = iaProv === p.provedor && !f.hidden;
+            iaProv = p.provedor;
+            document.getElementById('ia-rotulo').textContent = 'Saldo atual na ' + p.nome + ' (US$)';
+            if (!f.hidden) document.getElementById('ia-valor').focus();
+          });
+          box.appendChild(b);
+        }
+      } catch (_) { box.innerHTML = ''; }
+    }
+    document.getElementById('ia-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(_apiBase() + '/creditos_ia.php', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provedor: iaProv, saldo: document.getElementById('ia-valor').value }),
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        e.target.hidden = true; e.target.reset();
+        carregarIa(json.data);
+      } catch (err) { alert(err.message || 'Não foi possível salvar.'); }
+    });
+
     document.getElementById('lm-editar').addEventListener('click', () => {
       const f = document.getElementById('lm-form');
       f.hidden = !f.hidden;
@@ -555,7 +611,7 @@
     }
 
     function recarregarTudo() {
-      return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats()]);
+      return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats(), carregarIa()]);
     }
 
     // Última sincronização com mais de 1 h: atualiza sozinho em segundo plano e redesenha.
