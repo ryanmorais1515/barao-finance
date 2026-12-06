@@ -243,5 +243,29 @@ ok($s->documentos($t) === [], 'documentos desde agora → vazio');
 $m = $s->memoria();
 ok($m['memoria']['versao'] === 5 && $m['regras']['versao'] === 0 && $m['regras']['conteudo'] === [], 'memoria() para o painel');
 
+// ── Backup do cofre do Obsidian ──
+$t = 1_800_000_000;
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$arq = fn($c, $txt = 'x') => ['caminho' => $c, 'conteudo' => $txt, 'binario' => false, 'hash' => md5($txt)];
+$s->cerebroGravar([$arq('a.md'), $arq('../x.md'), $arq('/etc/y.md'), $arq('')], []);
+ok(array_keys($s->cerebroHashes()) === ['a.md'], 'caminho perigoso ignorado');
+$s->cerebroGravar([], ['a.md']);
+ok($s->cerebroHashes() === [] && $s->cerebroBaixar(0)['arquivos'] === [], 'apagado some das listas');
+ok((int)$pdo->query("SELECT COUNT(*) FROM alfred_cerebro")->fetchColumn() === 1, 'apagado continua guardado');
+$s->cerebroGravar([$arq('a.md', 'novo')], []);
+ok(($s->cerebroHashes()['a.md'] ?? '') === md5('novo'), 'regravar ressuscita');
+$s->cerebroGravar([], ['a.md']);
+$t += 86400 * 31;
+$s->faxina();
+ok((int)$pdo->query("SELECT COUNT(*) FROM alfred_cerebro")->fetchColumn() === 0, 'apagado há 31 dias sai de vez');
+$s->cerebroGravar([$arq('b.md'), $arq('c.md'), $arq('d/e.md')], []);
+$p0 = $s->cerebroBaixar(0, 2); $p1 = $s->cerebroBaixar(1, 2);
+ok(count($p0['arquivos']) === 2 && $p0['mais'] === true && count($p1['arquivos']) === 1 && $p1['mais'] === false, 'baixar paginado');
+ok($p0['arquivos'][0]['caminho'] === 'b.md' && $p0['arquivos'][0]['binario'] === false, 'baixar ordenado com binario');
+$s->gravarAoVivo([['tipo' => 'memoria', 'texto' => 'salva — x'], ['tipo' => 'pedido', 'texto' => 'oi']]);
+$ev = $s->aoVivo(0)['eventos'];
+ok(count($ev) === 2 && $ev[0]['tipo'] === 'memoria', 'ao vivo aceita tipos novos');
+
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

@@ -12,6 +12,8 @@
  * GET  pedidos         → pedidos feitos pelo celular (cada um entregue uma vez)
  * POST resposta {id, texto, ok}
  * GET  documentos      → memória, regras, rotina… (versão + conteúdo)
+ * GET  cerebro_hashes  → {caminho: hash} do backup do Obsidian · GET cerebro_baixar&pagina=N (restaurar)
+ * POST cerebro {arquivos:[{caminho, conteudo, binario, hash}], apagados:[caminho]}
  * POST documento {chave, versao_base, op} → grava; conflito volta em 200 com conflito:true e o atual
  *
  * Acesso: cabeçalho X-Jarvis-Token (mesmo token de config/jarvis.php). Errado ou ausente → 404.
@@ -39,8 +41,8 @@ function sair(array $dados, int $codigo = 200): void
 
 $acao = (string)($_GET['acao'] ?? '');
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$soGet = ['buscar', 'decisoes', 'pedidos', 'documentos'];
-$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento'];
+$soGet = ['buscar', 'decisoes', 'pedidos', 'documentos', 'cerebro_hashes', 'cerebro_baixar'];
+$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento', 'cerebro'];
 if (!in_array($acao, [...$soGet, ...$soPost], true)) sair(['erro' => 'ação desconhecida'], 404);
 if ($metodo !== (in_array($acao, $soGet, true) ? 'GET' : 'POST')) sair(['erro' => 'método não permitido'], 405);
 $b = $metodo === 'POST' ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : [];
@@ -61,6 +63,10 @@ try {
         case 'ao_vivo':   $alfred->gravarAoVivo((array)($b['eventos'] ?? [])); sair(['ok' => true]);
         case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos()]);
         case 'documentos': sair(['ok' => true, 'documentos' => $alfred->documentos((int)($_GET['desde'] ?? 0))]);
+        case 'cerebro_hashes': sair(['ok' => true, 'hashes' => (object)$alfred->cerebroHashes()]);
+        case 'cerebro_baixar': sair(['ok' => true] + $alfred->cerebroBaixar((int)($_GET['pagina'] ?? 0)));
+        case 'cerebro':
+            sair(['ok' => true, 'gravados' => $alfred->cerebroGravar((array)($b['arquivos'] ?? []), (array)($b['apagados'] ?? []))]);
         case 'documento':
             try {
                 sair($alfred->gravarDocumento((string)($b['chave'] ?? ''), (int)($b['versao_base'] ?? -1),

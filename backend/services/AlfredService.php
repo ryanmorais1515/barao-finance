@@ -17,7 +17,9 @@ class AlfredService
     private const TTL_ENTRADA = 72 * 3600;
     private const PILHAS = ['voce', 'rascunho', 'ignorar'];
     public const DOCUMENTOS = ['memoria', 'regras', 'identidade', 'rotina', 'atalhos', 'sugestoes'];
-    private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro'];
+    private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro',
+                                   'memoria', 'regra', 'cerebro', 'pedido'];
+    private const CEREBRO_GUARDA_APAGADO = 86400 * 30;
 
     private PDO $pdo;
     private ?string $pubMac;
@@ -121,6 +123,18 @@ class AlfredService
               versao INT NOT NULL,
               atualizado_em BIGINT NOT NULL,
               origem VARCHAR(16) NOT NULL
+            );
+            SQL));
+        // Backup do cofre do Obsidian (o Mac envia o que mudou; apagados ficam 30 dias).
+        schemaOnce($pdo, 'alfred_v4', fn() => $pdo->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS alfred_cerebro (
+              caminho VARCHAR(512) PRIMARY KEY,
+              conteudo TEXT NOT NULL,
+              binario SMALLINT NOT NULL DEFAULT 0,
+              hash VARCHAR(64) NOT NULL,
+              tamanho INT NOT NULL,
+              atualizado_em BIGINT NOT NULL,
+              apagado_em BIGINT
             );
             SQL));
     }
@@ -639,6 +653,54 @@ class AlfredService
         return $r;
     }
 
+    // ───────────── Backup do cofre do Obsidian ─────────────
+
+    private static function caminhoSeguro(string $c): bool
+    {
+        return $c !== '' && strlen($c) <= 512 && $c[0] !== '/' && !preg_match('#(^|/)\.\.(/|$)#', $c) && !str_contains($c, "\0");
+    }
+
+    public function cerebroHashes(): array
+    {
+        $r = [];
+        foreach ($this->pdo->query('SELECT caminho, hash FROM alfred_cerebro WHERE apagado_em IS NULL') as $l) $r[$l['caminho']] = $l['hash'];
+        return $r;
+    }
+
+    public function cerebroGravar(array $arquivos, array $apagados): int
+    {
+        $ins = $this->pdo->prepare('INSERT INTO alfred_cerebro (caminho, conteudo, binario, hash, tamanho, atualizado_em, apagado_em)
+            VALUES (?, ?, ?, ?, ?, ?, NULL)
+            ON CONFLICT (caminho) DO UPDATE SET conteudo = EXCLUDED.conteudo, binario = EXCLUDED.binario, hash = EXCLUDED.hash,
+              tamanho = EXCLUDED.tamanho, atualizado_em = EXCLUDED.atualizado_em, apagado_em = NULL');
+        $n = 0;
+        foreach ($arquivos as $a) {
+            $c = (string)($a['caminho'] ?? '');
+            if (!is_array($a) || !self::caminhoSeguro($c) || !is_string($a['conteudo'] ?? null)) continue;
+            $ins->execute([$c, $a['conteudo'], !empty($a['binario']) ? 1 : 0, substr((string)($a['hash'] ?? ''), 0, 64),
+                           strlen($a['conteudo']), $this->agora()]);
+            $n++;
+        }
+        $del = $this->pdo->prepare('UPDATE alfred_cerebro SET apagado_em = ? WHERE caminho = ? AND apagado_em IS NULL');
+        foreach ($apagados as $c) if (is_string($c)) $del->execute([$this->agora(), $c]);
+        return $n;
+    }
+
+    public function cerebroBaixar(int $pagina, int $porPagina = 50): array
+    {
+        $porPagina = max(1, min($porPagina, 200));
+        $st = $this->pdo->prepare('SELECT caminho, conteudo, binario FROM alfred_cerebro WHERE apagado_em IS NULL
+                                   ORDER BY caminho LIMIT ? OFFSET ?');
+        $st->bindValue(1, $porPagina + 1, PDO::PARAM_INT);
+        $st->bindValue(2, max(0, $pagina) * $porPagina, PDO::PARAM_INT);
+        $st->execute();
+        $l = $st->fetchAll();
+        $mais = count($l) > $porPagina;
+        $l = array_slice($l, 0, $porPagina);
+        return ['arquivos' => array_map(fn($r) => ['caminho' => $r['caminho'], 'conteudo' => $r['conteudo'],
+            'binario' => (bool)(int)$r['binario']], $l), 'mais' => $mais];
+    }
+
     public function faxina(): void
     {
         $t = $this->agora();
@@ -649,6 +711,8 @@ class AlfredService
         $this->pdo->prepare('DELETE FROM alfred_ao_vivo WHERE quando < ?')->execute([$t - 86400]);
         $this->expirarPedidos();
         $this->pdo->prepare('DELETE FROM alfred_pedidos WHERE criado_em < ?')->execute([$t - 86400 * 7]);
+        $this->pdo->prepare('DELETE FROM alfred_cerebro WHERE apagado_em IS NOT NULL AND apagado_em < ?')
+            ->execute([$t - self::CEREBRO_GUARDA_APAGADO]);
         $this->pdo->exec('DELETE FROM alfred_ao_vivo WHERE id <= (SELECT id FROM alfred_ao_vivo ORDER BY id DESC LIMIT 1 OFFSET 1000)');
     }
 
