@@ -1,0 +1,495 @@
+<?php
+/**
+ * Alfred (assistente de voz no Mac do Ryan) dentro do Barão.
+ *
+ * - Webhook do WhatsApp → alfred_entrada, cifrado para a chave pública do Mac (só conversa e hora em claro).
+ * - API do Mac (/backend/api/alfred.php): busca mensagens, publica a triagem, recebe decisões, sinal de vida, ao vivo.
+ * - API do painel (/backend/api/alfred_painel.php): resumo, ao vivo, decisões e saúde para o dashboard.
+ *
+ * Todo SQL aqui roda em PostgreSQL e em SQLite (testes): datas em segundos Unix passadas por parâmetro.
+ */
+
+class AlfredService
+{
+    public const ONLINE_SEGUNDOS = 180;   // o Mac manda sinal a cada 60 s
+    private const TTL_ENTRADA = 72 * 3600;
+    private const PILHAS = ['voce', 'rascunho', 'ignorar'];
+    private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro'];
+
+    private PDO $pdo;
+    private ?string $pubMac;
+    private Closure $relogio;
+
+    public function __construct(PDO $pdo, ?string $chavePublicaMac = null, ?Closure $agora = null)
+    {
+        $this->pdo = $pdo;
+        $bin = $chavePublicaMac !== null ? base64_decode($chavePublicaMac, true) : false;
+        $this->pubMac = ($bin !== false && strlen($bin) === 32) ? $bin : null;
+        $this->relogio = $agora ?? fn() => time();
+    }
+
+    public static function doConfig(): self
+    {
+        require_once __DIR__ . '/../config/database.php';
+        require_once __DIR__ . '/../utils/schema.php';
+        $cfg = @include __DIR__ . '/../config/alfred.php';
+        $pdo = getConnection();
+        self::migrar($pdo);
+        return new self($pdo, is_array($cfg) ? (string)($cfg['chave_publica_mac'] ?? '') : null);
+    }
+
+    public static function migrar(PDO $pdo): void
+    {
+        schemaOnce($pdo, 'alfred_v1', fn() => $pdo->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS alfred_entrada (
+              id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+              canal VARCHAR(16) NOT NULL DEFAULT 'whatsapp',
+              msg_id VARCHAR(128) NOT NULL,
+              conversa VARCHAR(128) NOT NULL,
+              de_mim SMALLINT NOT NULL DEFAULT 0,
+              grupo SMALLINT NOT NULL DEFAULT 0,
+              recebido_em BIGINT NOT NULL,
+              cifrado TEXT NOT NULL,
+              expira_em BIGINT NOT NULL,
+              CONSTRAINT uq_alfred_entrada_msg UNIQUE (canal, msg_id)
+            );
+            CREATE INDEX IF NOT EXISTS ix_alfred_entrada_expira ON alfred_entrada (expira_em);
+            CREATE TABLE IF NOT EXISTS alfred_itens (
+              id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+              chave VARCHAR(160) NOT NULL UNIQUE,
+              canal VARCHAR(16) NOT NULL,
+              conversa VARCHAR(255) NOT NULL,
+              remetente VARCHAR(255) NOT NULL,
+              assunto VARCHAR(255) NOT NULL DEFAULT '',
+              resumo TEXT NOT NULL,
+              rascunho TEXT,
+              pilha VARCHAR(16) NOT NULL CHECK (pilha IN ('voce', 'rascunho', 'ignorar')),
+              prioridade SMALLINT NOT NULL DEFAULT 0,
+              estado VARCHAR(16) NOT NULL DEFAULT 'aberto'
+                CHECK (estado IN ('aberto', 'aprovado', 'enviado', 'descartado', 'lido', 'erro')),
+              texto_final TEXT,
+              erro VARCHAR(255),
+              recebido_em BIGINT NOT NULL,
+              atualizado_em BIGINT NOT NULL,
+              decidido_em BIGINT,
+              entregue_mac SMALLINT NOT NULL DEFAULT 1
+            );
+            CREATE INDEX IF NOT EXISTS ix_alfred_itens_pilha ON alfred_itens (estado, pilha);
+            CREATE INDEX IF NOT EXISTS ix_alfred_itens_pendentes ON alfred_itens (decidido_em) WHERE entregue_mac = 0;
+            CREATE TABLE IF NOT EXISTS alfred_atividade (
+              id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+              quando BIGINT NOT NULL,
+              origem VARCHAR(16) NOT NULL,
+              nivel VARCHAR(8) NOT NULL DEFAULT 'info',
+              texto VARCHAR(500) NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_alfred_atividade_quando ON alfred_atividade (quando);
+            CREATE TABLE IF NOT EXISTS alfred_estado (
+              chave VARCHAR(64) PRIMARY KEY,
+              valor TEXT NOT NULL,
+              quando BIGINT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS alfred_ao_vivo (
+              id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+              quando DOUBLE PRECISION NOT NULL,
+              tipo VARCHAR(16) NOT NULL,
+              texto VARCHAR(600) NOT NULL DEFAULT '',
+              valor DOUBLE PRECISION
+            );
+            CREATE INDEX IF NOT EXISTS ix_alfred_ao_vivo_quando ON alfred_ao_vivo (quando);
+            SQL));
+    }
+
+    private function agora(): int
+    {
+        return (int)($this->relogio)();
+    }
+
+    // ───────────── Cifra ─────────────
+    // "v1." + base64( pub_efêmera(32) | nonce(12) | cifra+tag ); chave = sha256("alfred-v1" | comum | pub_ef | pub_mac)
+    // ChaCha20-Poly1305 IETF com a pub_ef como dado associado. Só a chave privada do Mac (Keychain) abre.
+    public function cifrarParaMac(string $texto): string
+    {
+        if ($this->pubMac === null) {
+            throw new RuntimeException('chave_publica_mac ausente ou inválida em config/alfred.php');
+        }
+        $par   = sodium_crypto_box_keypair();
+        $skEf  = sodium_crypto_box_secretkey($par);
+        $pubEf = sodium_crypto_box_publickey($par);
+        $comum = sodium_crypto_scalarmult($skEf, $this->pubMac);
+        $chave = hash('sha256', 'alfred-v1' . $comum . $pubEf . $this->pubMac, true);
+        $nonce = random_bytes(12);
+        $cifra = sodium_crypto_aead_chacha20poly1305_ietf_encrypt($texto, $pubEf, $nonce, $chave);
+        sodium_memzero($skEf);
+        sodium_memzero($comum);
+        sodium_memzero($chave);
+        return 'v1.' . base64_encode($pubEf . $nonce . $cifra);
+    }
+
+    // ───────────── Webhook do WhatsApp ─────────────
+    public function guardarDoWebhook(array $evt): int
+    {
+        if ($this->pubMac === null) {
+            return 0;
+        }
+        if (strtolower(str_replace('_', '.', (string)($evt['event'] ?? ''))) !== 'messages.upsert') {
+            return 0;
+        }
+        $dados = $evt['data'] ?? [];
+        $lista = (isset($dados['key']) || isset($dados['message'])) ? [$dados] : (array)$dados;
+        if (isset($dados['messages']) && is_array($dados['messages'])) {
+            $lista = $dados['messages'];
+        }
+        $ins = $this->pdo->prepare(
+            "INSERT INTO alfred_entrada (canal, msg_id, conversa, de_mim, grupo, recebido_em, cifrado, expira_em)
+             VALUES ('whatsapp', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (canal, msg_id) DO NOTHING"
+        );
+        $t = $this->agora();
+        $gravadas = 0;
+        foreach ($lista as $m) {
+            if (!is_array($m)) continue;
+            $key = $m['key'] ?? [];
+            $conversa = (string)($key['remoteJid'] ?? '');
+            $msgId = (string)($key['id'] ?? '');
+            if ($conversa === '' || $msgId === '' || $conversa === 'status@broadcast' || str_ends_with($conversa, '@newsletter')) {
+                continue;
+            }
+            [$tipo, $texto] = self::extrairTexto($m);
+            if ($tipo === 'sistema' || $tipo === 'reação') continue;
+            $ts = (int)($m['messageTimestamp'] ?? $t);
+            $carga = [
+                'texto'        => $texto,
+                'tipo'         => $tipo,
+                'nome'         => (string)($m['pushName'] ?? ''),
+                'participante' => (string)($key['participant'] ?? ''),
+                'respondendo'  => (string)($m['message']['extendedTextMessage']['contextInfo']['quotedMessage']['conversation'] ?? ''),
+            ];
+            $ins->execute([
+                mb_substr($msgId, 0, 128),
+                mb_substr($conversa, 0, 128),
+                !empty($key['fromMe']) ? 1 : 0,
+                str_ends_with($conversa, '@g.us') ? 1 : 0,
+                $ts > 0 ? $ts : $t,
+                $this->cifrarParaMac(json_encode($carga, JSON_UNESCAPED_UNICODE)),
+                $t + self::TTL_ENTRADA,
+            ]);
+            $gravadas += $ins->rowCount();   // 0 quando o Evolution reenvia a mesma mensagem
+        }
+        $this->faxina();
+        return $gravadas;
+    }
+
+    private static function extrairTexto(array $m): array
+    {
+        $msg = $m['message'] ?? [];
+        if (isset($msg['ephemeralMessage']['message'])) $msg = $msg['ephemeralMessage']['message'];
+        if (isset($msg['viewOnceMessageV2']['message'])) $msg = $msg['viewOnceMessageV2']['message'];
+        $tipos = [
+            'conversation'        => ['texto', null],
+            'extendedTextMessage' => ['texto', 'text'],
+            'imageMessage'        => ['imagem', 'caption'],
+            'videoMessage'        => ['vídeo', 'caption'],
+            'documentMessage'     => ['documento', 'fileName'],
+            'audioMessage'        => ['áudio', null],
+            'stickerMessage'      => ['figurinha', null],
+            'locationMessage'     => ['localização', 'name'],
+            'contactMessage'      => ['contato', 'displayName'],
+            'reactionMessage'     => ['reação', 'text'],
+            'pollCreationMessage' => ['enquete', 'name'],
+        ];
+        foreach ($tipos as $chave => [$tipo, $campo]) {
+            if (!array_key_exists($chave, $msg)) continue;
+            if ($chave === 'conversation') return [$tipo, (string)$msg['conversation']];
+            $v = $campo ? (string)($msg[$chave][$campo] ?? '') : '';
+            if ($tipo === 'áudio' && !empty($msg[$chave]['seconds'])) $v = $msg[$chave]['seconds'] . ' s';
+            return [$tipo, $v];
+        }
+        if (isset($msg['protocolMessage'])) return ['sistema', ''];
+        return ['outro', (string)($m['messageType'] ?? '')];
+    }
+
+    // ───────────── API do Mac ─────────────
+    public function buscar(int $limite): array
+    {
+        $lim = max(1, min(500, $limite));
+        $rows = $this->pdo->query("SELECT id, canal, msg_id, conversa, de_mim, grupo, recebido_em, cifrado
+                                   FROM alfred_entrada ORDER BY recebido_em, id LIMIT $lim")->fetchAll();
+        return array_map(static fn($r) => [
+            'id' => (int)$r['id'], 'canal' => $r['canal'], 'msg_id' => $r['msg_id'], 'conversa' => $r['conversa'],
+            'de_mim' => (bool)$r['de_mim'], 'grupo' => (bool)$r['grupo'], 'recebido_em' => (int)$r['recebido_em'],
+            'cifrado' => $r['cifrado'],
+        ], $rows);
+    }
+
+    public function confirmar(array $ids): int
+    {
+        $ids = array_slice(array_values(array_filter(array_map('intval', $ids))), 0, 1000);
+        if (!$ids) return 0;
+        $st = $this->pdo->prepare('DELETE FROM alfred_entrada WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+        $st->execute($ids);
+        return $st->rowCount();
+    }
+
+    public function publicarItens(array $itens): int
+    {
+        $t = $this->agora();
+        $sel = $this->pdo->prepare('SELECT id, estado FROM alfred_itens WHERE chave = ?');
+        $upd = $this->pdo->prepare('UPDATE alfred_itens SET remetente=?, assunto=?, resumo=?, rascunho=?, pilha=?, prioridade=?,
+                                    recebido_em=?, atualizado_em=? WHERE id=? AND estado = \'aberto\'');
+        $ins = $this->pdo->prepare("INSERT INTO alfred_itens (chave, canal, conversa, remetente, assunto, resumo, rascunho, pilha,
+                                    prioridade, estado, recebido_em, atualizado_em, entregue_mac)
+                                    VALUES (?,?,?,?,?,?,?,?,?,'aberto',?,?,1)");
+        $n = 0;
+        foreach (array_slice($itens, 0, 500) as $i) {
+            if (!is_array($i)) continue;
+            $chave = self::limpar($i['chave'] ?? '', 160);
+            if ($chave === '') continue;
+            $vals = [
+                self::limpar($i['remetente'] ?? '', 255) ?: 'Desconhecido',
+                self::limpar($i['assunto'] ?? '', 255),
+                self::limpar($i['resumo'] ?? '', 2000),
+                isset($i['rascunho']) && $i['rascunho'] !== '' ? self::limpar($i['rascunho'], 4000) : null,
+                in_array($i['pilha'] ?? '', self::PILHAS, true) ? $i['pilha'] : 'voce',
+                !empty($i['prioridade']) ? 1 : 0,
+                (int)($i['recebido_em'] ?? $t),
+                $t,
+            ];
+            $sel->execute([$chave]);
+            $ex = $sel->fetch();
+            // O Mac avisa que o assunto se resolveu fora do painel (ex.: o Ryan respondeu pelo celular).
+            if (!empty($i['resolvido'])) {
+                if ($ex && $ex['estado'] === 'aberto') {
+                    // AND estado = 'aberto': o Ryan pode ter decidido entre a leitura acima e esta gravação
+                    $res = $this->pdo->prepare("UPDATE alfred_itens SET estado = 'lido', decidido_em = ?, atualizado_em = ?
+                                                WHERE id = ? AND estado = 'aberto'");
+                    $res->execute([$t, $t, $ex['id']]);
+                    $n += $res->rowCount();
+                }
+                continue;
+            }
+            if ($ex) {
+                if ($ex['estado'] === 'aberto') {   // não mexe no que o Ryan já decidiu
+                    $upd->execute([...$vals, $ex['id']]);
+                    $n += $upd->rowCount();
+                }
+            } else {
+                $canal = ($i['canal'] ?? '') === 'email' ? 'email' : 'whatsapp';
+                $ins->execute([$chave, $canal, self::limpar($i['conversa'] ?? '', 255), ...$vals]);
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    public function decisoes(): array
+    {
+        $rows = $this->pdo->query("SELECT id, chave, canal, conversa, remetente, assunto, estado, texto_final, decidido_em
+                                   FROM alfred_itens WHERE entregue_mac = 0 ORDER BY decidido_em, id LIMIT 200")->fetchAll();
+        if ($rows) {
+            $ids = array_map('intval', array_column($rows, 'id'));
+            $this->pdo->prepare('UPDATE alfred_itens SET entregue_mac = 1 WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')
+                ->execute($ids);
+        }
+        foreach ($rows as &$r) {
+            $r['id'] = (int)$r['id'];
+            $r['decidido_em'] = (int)$r['decidido_em'];
+        }
+        return $rows;
+    }
+
+    public function resultado(string $chave, bool $ok, string $erro): void
+    {
+        $this->pdo->prepare('UPDATE alfred_itens SET estado = ?, erro = ?, atualizado_em = ? WHERE chave = ?')
+            ->execute([$ok ? 'enviado' : 'erro', $ok ? null : (self::limpar($erro, 255) ?: 'falhou'), $this->agora(), self::limpar($chave, 160)]);
+    }
+
+    /** Sinal de vida do Mac (a cada 60 s) e resumo do ciclo, quando ligado. */
+    public function status(array $b): void
+    {
+        // O sinal de vida e o ciclo mandam campos diferentes: mescla, sem apagar o que o outro mandou.
+        $campos = [
+            'versao'         => self::limpar($b['versao'] ?? '', 40),
+            'estado'         => self::limpar($b['estado'] ?? '', 20),
+            'ciclo_ligado'   => (bool)($b['ciclo_ligado'] ?? false),
+            'ao_vivo_ligado' => (bool)($b['ao_vivo_ligado'] ?? false),
+            'ciclo'          => self::limpar($b['ciclo'] ?? '', 200),
+            'modo'           => self::limpar($b['modo'] ?? '', 40),
+            'email_ok'       => (bool)($b['email_ok'] ?? false),
+            'whatsapp_ok'    => (bool)($b['whatsapp_ok'] ?? false),
+            'claude_ok'      => (bool)($b['claude_ok'] ?? false),
+        ];
+        $novo = array_intersect_key($campos, $b);
+        $this->estadoSalvar('mac', $novo + (array)($this->estadoLer('mac')['valor'] ?? []));
+    }
+
+    public function gravarAoVivo(array $eventos): void
+    {
+        $ins = $this->pdo->prepare('INSERT INTO alfred_ao_vivo (quando, tipo, texto, valor) VALUES (?, ?, ?, ?)');
+        $ultimoEstado = null;
+        foreach (array_slice($eventos, 0, 300) as $e) {
+            if (!is_array($e) || !in_array($e['tipo'] ?? '', self::TIPOS_AO_VIVO, true)) continue;
+            $q = (float)($e['quando'] ?? $this->agora());
+            $v = isset($e['valor']) && is_numeric($e['valor']) ? (float)$e['valor'] : null;
+            $ins->execute([$q, $e['tipo'], self::limpar($e['texto'] ?? '', 600), $v]);
+            if ($e['tipo'] === 'estado') $ultimoEstado = ['estado' => self::limpar($e['texto'] ?? '', 20), 'desde' => $q];
+        }
+        if ($ultimoEstado) $this->estadoSalvar('voz_estado', $ultimoEstado);
+        $this->estadoSalvar('voz_visto', ['quando' => $this->agora()]);
+    }
+
+    public function atividade(array $linhas, string $origem = 'mac'): void
+    {
+        $ins = $this->pdo->prepare('INSERT INTO alfred_atividade (quando, origem, nivel, texto) VALUES (?,?,?,?)');
+        foreach (array_slice($linhas, 0, 100) as $l) {
+            $txt = self::limpar(is_array($l) ? ($l['texto'] ?? '') : $l, 500);
+            $niv = is_array($l) && in_array($l['nivel'] ?? '', ['info', 'aviso', 'erro'], true) ? $l['nivel'] : 'info';
+            if ($txt !== '') $ins->execute([$this->agora(), $origem, $niv, $txt]);
+        }
+    }
+
+    // ───────────── API do painel ─────────────
+    /** Há quantos segundos o Mac deu sinal (status ou ao vivo); null se nunca. */
+    private function vistoHa(): ?int
+    {
+        $ts = array_filter([$this->estadoLer('mac')['quando'] ?? null, $this->estadoLer('voz_visto')['quando'] ?? null]);
+        return $ts ? $this->agora() - max($ts) : null;
+    }
+
+    public function saude(): array
+    {
+        $visto = $this->vistoHa();
+        $mac = $this->estadoLer('mac')['valor'] ?? [];
+        return [
+            'online'     => $visto !== null && $visto < self::ONLINE_SEGUNDOS,
+            'visto_ha_s' => $visto,
+            'versao'     => (string)($mac['versao'] ?? ''),
+            'estado'     => (string)($mac['estado'] ?? ''),
+            'ciclo'      => (bool)($mac['ciclo_ligado'] ?? false),
+            'ao_vivo'    => (bool)($mac['ao_vivo_ligado'] ?? false),
+        ];
+    }
+
+    public function resumo(): array
+    {
+        $st = $this->pdo->prepare("SELECT id, canal, conversa, remetente, assunto, resumo, rascunho, pilha, prioridade,
+                                          estado, texto_final, erro, recebido_em, decidido_em
+                                   FROM alfred_itens WHERE estado = 'aberto' OR decidido_em > ?
+                                   ORDER BY prioridade DESC, recebido_em DESC LIMIT 400");
+        $st->execute([$this->agora() - 86400]);
+        $itens = array_map(static function ($i) {
+            $i['id'] = (int)$i['id'];
+            $i['prioridade'] = (int)$i['prioridade'];
+            $i['recebido_em'] = (int)$i['recebido_em'];
+            $i['decidido_em'] = $i['decidido_em'] !== null ? (int)$i['decidido_em'] : null;
+            return $i;
+        }, $st->fetchAll());
+        $ativ = array_map(static function ($a) {
+            $a['quando'] = (int)$a['quando'];
+            return $a;
+        }, $this->pdo->query('SELECT quando, origem, nivel, texto FROM alfred_atividade ORDER BY quando DESC, id DESC LIMIT 40')->fetchAll());
+        $saude = $this->saude();
+        return [
+            'agora'     => $this->agora(),
+            'mac'       => ['online' => $saude['online'], 'visto_ha' => $saude['visto_ha_s'], 'detalhes' => $this->estadoLer('mac')['valor'] ?? null],
+            'fila_mac'  => (int)$this->pdo->query('SELECT COUNT(*) FROM alfred_entrada')->fetchColumn(),
+            'itens'     => $itens,
+            'atividade' => $ativ,
+        ];
+    }
+
+    public function aoVivo(int $desde): array
+    {
+        if ($desde > 0) {
+            $st = $this->pdo->prepare('SELECT id, quando, tipo, texto, valor FROM alfred_ao_vivo WHERE id > ? ORDER BY id LIMIT 300');
+            $st->execute([$desde]);
+            $ev = $st->fetchAll();
+        } else {
+            $ev = array_reverse($this->pdo->query('SELECT id, quando, tipo, texto, valor FROM alfred_ao_vivo ORDER BY id DESC LIMIT 150')->fetchAll());
+        }
+        $ev = array_map(static fn($e) => [
+            'id' => (int)$e['id'], 'quando' => (float)$e['quando'], 'tipo' => $e['tipo'], 'texto' => $e['texto'],
+            'valor' => $e['valor'] !== null ? (float)$e['valor'] : null,
+        ], $ev);
+        $saude = $this->saude();
+        return [
+            'agora'   => $this->agora(),
+            'online'  => $saude['online'],
+            'estado'  => $this->estadoLer('voz_estado')['valor'] ?? null,
+            'eventos' => $ev,
+        ];
+    }
+
+    /** @throws DomainException código = status HTTP (400, 404, 409) */
+    public function decidir(int $id, string $decisao, array $b): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM alfred_itens WHERE id = ?');
+        $st->execute([$id]);
+        $item = $st->fetch();
+        if (!$item) throw new DomainException('Item não encontrado.', 404);
+        $t = $this->agora();
+
+        if ($decisao === 'mover') {
+            $pilha = (string)($b['pilha'] ?? '');
+            if (!in_array($pilha, self::PILHAS, true)) throw new DomainException('Pilha inválida.', 400);
+            $this->pdo->prepare('UPDATE alfred_itens SET pilha = ?, atualizado_em = ? WHERE id = ?')->execute([$pilha, $t, $id]);
+            return ['estado' => $item['estado'], 'pilha' => $pilha];
+        }
+        if ($decisao === 'reabrir') {
+            $this->pdo->prepare("UPDATE alfred_itens SET estado = 'aberto', decidido_em = NULL, texto_final = NULL, erro = NULL,
+                                 atualizado_em = ?, entregue_mac = 1 WHERE id = ? AND estado IN ('lido','descartado','erro')")
+                ->execute([$t, $id]);
+            return ['estado' => 'aberto'];
+        }
+        if (!in_array($decisao, ['descartar', 'lido', 'enviar'], true)) throw new DomainException('Decisão inválida.', 400);
+        if ($item['estado'] !== 'aberto' && $item['estado'] !== 'erro') throw new DomainException('Este item já foi decidido.', 409);
+
+        if ($decisao === 'enviar') {
+            $texto = self::limpar($b['texto'] ?? '', 4000);
+            if ($texto === '') throw new DomainException('Escreva a resposta antes de enviar.', 400);
+            // Quem envia é o Mac, no próximo ciclo (o robô do Barão sempre põe o prefixo dele).
+            $this->pdo->prepare("UPDATE alfred_itens SET estado = 'aprovado', texto_final = ?, erro = NULL, decidido_em = ?,
+                                 atualizado_em = ?, entregue_mac = 0 WHERE id = ?")->execute([$texto, $t, $t, $id]);
+            $this->atividade(['Resposta aprovada para ' . $item['remetente'] . ' (o Mac envia)'], 'painel');
+            return ['estado' => 'aprovado'];
+        }
+        $novo = $decisao === 'lido' ? 'lido' : 'descartado';
+        $this->pdo->prepare('UPDATE alfred_itens SET estado = ?, decidido_em = ?, atualizado_em = ?, entregue_mac = 0 WHERE id = ?')
+            ->execute([$novo, $t, $t, $id]);
+        return ['estado' => $novo];
+    }
+
+    // ───────────── Apoio ─────────────
+    /** Barata (índices); roda no webhook e em cada chamada do Mac, dispensa cron. */
+    public function faxina(): void
+    {
+        $t = $this->agora();
+        $this->pdo->prepare('DELETE FROM alfred_entrada WHERE expira_em < ?')->execute([$t]);
+        $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado <> 'aberto' AND entregue_mac = 1 AND atualizado_em < ?")->execute([$t - 86400 * 7]);
+        $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado = 'aberto' AND atualizado_em < ?")->execute([$t - 86400 * 30]);
+        $this->pdo->prepare('DELETE FROM alfred_atividade WHERE quando < ?')->execute([$t - 86400 * 14]);
+        $this->pdo->prepare('DELETE FROM alfred_ao_vivo WHERE quando < ?')->execute([$t - 86400]);
+        $this->pdo->exec('DELETE FROM alfred_ao_vivo WHERE id <= (SELECT id FROM alfred_ao_vivo ORDER BY id DESC LIMIT 1 OFFSET 1000)');
+    }
+
+    private function estadoSalvar(string $chave, array $valor): void
+    {
+        $this->pdo->prepare('INSERT INTO alfred_estado (chave, valor, quando) VALUES (?, ?, ?)
+                             ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, quando = EXCLUDED.quando')
+            ->execute([$chave, json_encode($valor, JSON_UNESCAPED_UNICODE), $this->agora()]);
+    }
+
+    private function estadoLer(string $chave): ?array
+    {
+        $st = $this->pdo->prepare('SELECT valor, quando FROM alfred_estado WHERE chave = ?');
+        $st->execute([$chave]);
+        $r = $st->fetch();
+        return $r ? ['valor' => json_decode($r['valor'], true), 'quando' => (int)$r['quando']] : null;
+    }
+
+    private static function limpar($v, int $max): string
+    {
+        $s = trim(is_scalar($v) ? (string)$v : '');
+        $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s) ?? '';
+        return mb_substr($s, 0, $max);
+    }
+}

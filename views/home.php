@@ -130,6 +130,13 @@
         WhatsApp
       </a>
 
+      <a class="sidebar-nav-item" data-page="pages/alfred.php" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5" stroke-dasharray="4.5 1.5"/><path d="M8 16.5L12 7l4 9.5"/><circle cx="12" cy="14" r="1" fill="currentColor"/>
+        </svg>
+        Alfred
+      </a>
+
       <a class="sidebar-nav-item" data-page="pages/metas.php" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>

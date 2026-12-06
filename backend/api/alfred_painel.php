@@ -1,0 +1,53 @@
+<?php
+/**
+ * ENDPOINT — /backend/api/alfred_painel.php?acao=...   (página Alfred e dashboard)
+ *
+ * GET  saude              → online, visto_ha_s, versao, estado, ciclo, ao_vivo (linha do dashboard)
+ * GET  resumo             → estado do Mac, itens das pilhas e atividade
+ * GET  ao_vivo&desde=ID   → o que o Alfred ouve, entende e fala
+ * POST decidir {id, decisao: enviar|mover|lido|descartar|reabrir, texto?, pilha?}
+ *
+ * Só o dono (user_email de config/jarvis.php) usa; outra conta recebe 403.
+ */
+
+require_once __DIR__ . '/../config/cors.php';
+require_once __DIR__ . '/../utils/response.php';
+require_once __DIR__ . '/../utils/auth.php';
+require_once __DIR__ . '/../models/UserModel.php';
+require_once __DIR__ . '/../services/AlfredService.php';
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+
+$userId = requireAuthenticatedUserId();
+$cfg = @include __DIR__ . '/../config/jarvis.php';
+$dono = (new UserModel())->findByEmail(is_array($cfg) ? (string)($cfg['user_email'] ?? '') : '');
+if ($dono === null || (string)$dono['id'] !== (string)$userId) {
+    jsonResponse(false, 'O Alfred não está configurado para esta conta.', [], 403);
+}
+
+$acao = (string)($_GET['acao'] ?? '');
+try {
+    $alfred = AlfredService::doConfig();
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        if ($acao !== 'decidir') jsonResponse(false, 'Ação desconhecida.', [], 404);
+        if (stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) {
+            jsonResponse(false, 'Envie JSON.', [], 415);
+        }
+        $b = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        try {
+            jsonResponse(true, 'ok', $alfred->decidir((int)($b['id'] ?? 0), (string)($b['decisao'] ?? ''), $b));
+        } catch (DomainException $e) {
+            jsonResponse(false, $e->getMessage(), [], $e->getCode() ?: 400);
+        }
+    }
+    switch ($acao) {
+        case 'saude':   jsonResponse(true, 'ok', $alfred->saude());
+        case 'resumo':  jsonResponse(true, 'ok', $alfred->resumo());
+        case 'ao_vivo': jsonResponse(true, 'ok', $alfred->aoVivo((int)($_GET['desde'] ?? 0)));
+    }
+    jsonResponse(false, 'Ação desconhecida.', [], 404);
+} catch (\Throwable $e) {
+    error_log('[alfred_painel] ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+    jsonResponse(false, 'Erro ao falar com o Alfred.', [], 500);
+}

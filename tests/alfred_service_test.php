@@ -1,0 +1,183 @@
+<?php
+// Testes do AlfredService em SQLite na memória (não toca o banco de produção).
+// Rodar: php tests/alfred_service_test.php
+declare(strict_types=1);
+
+require __DIR__ . '/../backend/services/AlfredService.php';
+
+$falhas = 0;
+function ok(bool $cond, string $nome): void
+{
+    global $falhas;
+    echo ($cond ? 'ok   ' : 'FALHA') . "  $nome\n";
+    if (!$cond) $falhas++;
+}
+
+function banco(): PDO
+{
+    $pdo = new PDO('sqlite::memory:', null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec("CREATE TABLE alfred_entrada (id INTEGER PRIMARY KEY AUTOINCREMENT, canal TEXT NOT NULL DEFAULT 'whatsapp',
+        msg_id TEXT NOT NULL, conversa TEXT NOT NULL, de_mim INTEGER NOT NULL DEFAULT 0, grupo INTEGER NOT NULL DEFAULT 0,
+        recebido_em INTEGER NOT NULL, cifrado TEXT NOT NULL, expira_em INTEGER NOT NULL, UNIQUE (canal, msg_id))");
+    $pdo->exec("CREATE TABLE alfred_itens (id INTEGER PRIMARY KEY AUTOINCREMENT, chave TEXT NOT NULL UNIQUE, canal TEXT NOT NULL,
+        conversa TEXT NOT NULL, remetente TEXT NOT NULL, assunto TEXT NOT NULL DEFAULT '', resumo TEXT NOT NULL, rascunho TEXT,
+        pilha TEXT NOT NULL, prioridade INTEGER NOT NULL DEFAULT 0, estado TEXT NOT NULL DEFAULT 'aberto', texto_final TEXT,
+        erro TEXT, recebido_em INTEGER NOT NULL, atualizado_em INTEGER NOT NULL, decidido_em INTEGER,
+        entregue_mac INTEGER NOT NULL DEFAULT 1)");
+    $pdo->exec("CREATE TABLE alfred_atividade (id INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL,
+        origem TEXT NOT NULL, nivel TEXT NOT NULL DEFAULT 'info', texto TEXT NOT NULL)");
+    $pdo->exec("CREATE TABLE alfred_estado (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, quando INTEGER NOT NULL)");
+    $pdo->exec("CREATE TABLE alfred_ao_vivo (id INTEGER PRIMARY KEY AUTOINCREMENT, quando REAL NOT NULL, tipo TEXT NOT NULL,
+        texto TEXT NOT NULL DEFAULT '', valor REAL)");
+    return $pdo;
+}
+
+$par   = sodium_crypto_box_keypair();
+$skMac = sodium_crypto_box_secretkey($par);
+$pubMac = sodium_crypto_box_publickey($par);
+$t = 1_800_000_000;
+$relogio = function () use (&$t) { return $t; };
+
+function abrir(string $cifrado, string $skMac, string $pubMac): ?array
+{
+    $bruto = base64_decode(substr($cifrado, 3));
+    $pubEf = substr($bruto, 0, 32);
+    $nonce = substr($bruto, 32, 12);
+    $comum = sodium_crypto_scalarmult($skMac, $pubEf);
+    $chave = hash('sha256', 'alfred-v1' . $comum . $pubEf . $pubMac, true);
+    $txt = sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($bruto, 44), $pubEf, $nonce, $chave);
+    return $txt === false ? null : json_decode($txt, true);
+}
+
+function evento(string $jid, string $id, array $message): array
+{
+    return ['event' => 'messages.upsert', 'data' => [
+        'key' => ['remoteJid' => $jid, 'id' => $id, 'fromMe' => false],
+        'message' => $message, 'messageTimestamp' => 1_799_999_000, 'pushName' => 'Fulano',
+    ]];
+}
+
+// ── Webhook → entrada cifrada ──
+$pdo = banco();
+$s = new AlfredService($pdo, base64_encode($pubMac), $relogio);
+$evt = evento('5511999999999@s.whatsapp.net', 'M1', ['conversation' => 'oi']);
+ok($s->guardarDoWebhook($evt) === 1, 'webhook grava mensagem de texto');
+ok($s->guardarDoWebhook($evt) === 0, 'webhook repetido não duplica');
+$msgs = $s->buscar(10);
+ok(count($msgs) === 1 && str_starts_with($msgs[0]['cifrado'], 'v1.'), 'buscar devolve cifrado v1.');
+ok(!str_contains($pdo->query('SELECT cifrado FROM alfred_entrada')->fetchColumn(), 'oi'), 'texto não fica legível no banco');
+$aberto = abrir($msgs[0]['cifrado'], $skMac, $pubMac);
+ok(($aberto['texto'] ?? null) === 'oi' && ($aberto['nome'] ?? null) === 'Fulano', 'chave do Mac abre a mensagem');
+ok($s->confirmar([$msgs[0]['id']]) === 1 && $s->buscar(10) === [], 'confirmar apaga do servidor');
+
+ok($s->guardarDoWebhook(evento('status@broadcast', 'M2', ['conversation' => 'x'])) === 0, 'ignora status@broadcast');
+ok($s->guardarDoWebhook(evento('123@newsletter', 'M3', ['conversation' => 'x'])) === 0, 'ignora newsletter');
+ok($s->guardarDoWebhook(evento('5511@s.whatsapp.net', 'M4', ['reactionMessage' => ['text' => '👍']])) === 0, 'ignora reação');
+ok($s->guardarDoWebhook(['event' => 'connection.update', 'data' => []]) === 0, 'ignora outros eventos');
+
+$semChave = new AlfredService(banco(), null, $relogio);
+$r = null;
+try { $r = $semChave->guardarDoWebhook($evt); } catch (\Throwable $e) { $r = 'exceção'; }
+ok($r === 0, 'sem chave do Mac: não grava e não quebra');
+$semChave2 = new AlfredService(banco(), 'curta', $relogio);
+try { $r = $semChave2->guardarDoWebhook($evt); } catch (\Throwable $e) { $r = 'exceção'; }
+ok($r === 0, 'chave inválida: não grava e não quebra');
+
+// ── Itens e decisões ──
+$pdo = banco();
+$s = new AlfredService($pdo, base64_encode($pubMac), $relogio);
+ok($s->publicarItens([['chave' => 'k1', 'canal' => 'whatsapp', 'conversa' => 'c1', 'remetente' => 'Ana',
+    'resumo' => 'resumo 1', 'rascunho' => 'olá', 'pilha' => 'voce']]) === 1, 'publica item novo');
+$id = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='k1'")->fetchColumn();
+$d = $s->decidir($id, 'lido', []);
+ok(($d['estado'] ?? null) === 'lido', 'decidir lido');
+ok($s->publicarItens([['chave' => 'k1', 'remetente' => 'Ana', 'resumo' => 'resumo novo', 'pilha' => 'voce']]) === 0,
+    'Mac não sobrescreve item já decidido');
+ok($pdo->query("SELECT resumo FROM alfred_itens WHERE id=$id")->fetchColumn() === 'resumo 1', 'resumo antigo mantido');
+
+function codigo(callable $f): int
+{
+    try { $f(); } catch (DomainException $e) { return $e->getCode(); }
+    return 0;
+}
+ok(codigo(fn() => $s->decidir($id, 'enviar', ['texto' => 'x'])) === 409, 'enviar em item decidido → 409');
+ok(codigo(fn() => $s->decidir(9999, 'lido', [])) === 404, 'item inexistente → 404');
+$s->publicarItens([['chave' => 'k2', 'remetente' => 'Bia', 'resumo' => 'r', 'pilha' => 'rascunho']]);
+$id2 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='k2'")->fetchColumn();
+ok(codigo(fn() => $s->decidir($id2, 'enviar', ['texto' => '  '])) === 400, 'enviar texto vazio → 400');
+ok(codigo(fn() => $s->decidir($id2, 'mover', ['pilha' => 'xx'])) === 400, 'pilha inválida → 400');
+ok(codigo(fn() => $s->decidir($id2, 'inventada', [])) === 400, 'decisão inválida → 400');
+ok(($s->decidir($id2, 'enviar', ['texto' => 'Pode sim'])['estado'] ?? null) === 'aprovado', 'enviar → aprovado (Mac envia)');
+$dec = $s->decisoes();
+ok(count($dec) === 2 && in_array('Pode sim', array_column($dec, 'texto_final'), true), 'decisões chegam ao Mac');
+ok($s->decisoes() === [], 'decisões entregues uma vez só');
+$s->resultado('k2', true, '');
+ok($pdo->query("SELECT estado FROM alfred_itens WHERE id=$id2")->fetchColumn() === 'enviado', 'resultado ok → enviado');
+$res = $s->resumo();
+ok(count($res['itens']) === 2 && $res['mac']['online'] === false, 'resumo lista itens e Mac offline');
+
+// ── Saúde (sinal de vida) ──
+$t = 1_800_000_000;
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$sd = $s->saude();
+ok($sd['online'] === false && $sd['visto_ha_s'] === null, 'saúde: nunca conectou');
+$s->status(['versao' => 'alfred-mac 1.0', 'estado' => 'aguardando', 'ciclo_ligado' => false, 'ao_vivo_ligado' => true]);
+$t += 100;
+$sd = $s->saude();
+ok($sd['online'] === true && $sd['visto_ha_s'] === 100 && $sd['versao'] === 'alfred-mac 1.0'
+    && $sd['estado'] === 'aguardando' && $sd['ao_vivo'] === true && $sd['ciclo'] === false, 'saúde: online com detalhes');
+$t += 100;
+$sd = $s->saude();
+ok($sd['online'] === false && $sd['visto_ha_s'] === 200, 'saúde: offline depois de 180 s');
+
+// ── Ao vivo e faxina ──
+$s->gravarAoVivo([['tipo' => 'voce', 'texto' => 'que horas são', 'quando' => $t], ['tipo' => 'hacker', 'texto' => 'x']]);
+$av = $s->aoVivo(0);
+ok(count($av['eventos']) === 1 && $av['eventos'][0]['texto'] === 'que horas são', 'ao vivo grava só tipos válidos');
+$ins = $pdo->prepare('INSERT INTO alfred_ao_vivo (quando, tipo, texto) VALUES (?, ?, ?)');
+for ($i = 0; $i < 1005; $i++) $ins->execute([$t, 'info', "e$i"]);
+$s->faxina();
+ok((int)$pdo->query('SELECT COUNT(*) FROM alfred_ao_vivo')->fetchColumn() === 1000, 'faxina deixa 1000 linhas de ao vivo');
+
+// ── Revisão: status mesclado e corrida Mac × painel ──
+$t = 1_800_000_000;
+$s = new AlfredService(banco(), null, $relogio);
+$s->status(['versao' => 'v', 'estado' => 'ouvindo', 'ciclo_ligado' => true, 'ao_vivo_ligado' => true]);
+$s->status(['versao' => 'v', 'ciclo' => '3 triadas', 'whatsapp_ok' => true]);   // o ciclo manda outros campos
+$sd = $s->saude();
+ok($sd['estado'] === 'ouvindo' && $sd['ciclo'] === true && $sd['ao_vivo'] === true, 'status do ciclo não apaga o do sinal de vida');
+ok(($s->resumo()['mac']['detalhes']['ciclo'] ?? null) === '3 triadas', 'status do sinal de vida não apaga o do ciclo');
+
+// O Mac lê o item como aberto, o Ryan aprova no meio, e só então o Mac grava.
+class StmtGancho extends PDOStatement
+{
+    public static ?Closure $depoisDoSelect = null;
+    protected function __construct() {}
+    public function execute(?array $params = null): bool
+    {
+        $r = parent::execute($params);
+        if (self::$depoisDoSelect && str_starts_with($this->queryString, 'SELECT id, estado FROM alfred_itens')) {
+            $f = self::$depoisDoSelect; self::$depoisDoSelect = null; $f();
+        }
+        return $r;
+    }
+}
+foreach ([['resolvido' => true], ['resumo' => 'resumo novo do Mac']] as $extra) {
+    $pdo = banco();
+    $s = new AlfredService($pdo, null, $relogio);
+    $s->publicarItens([['chave' => 'k9', 'remetente' => 'Ana', 'resumo' => 'r', 'pilha' => 'voce']]);
+    $id9 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='k9'")->fetchColumn();
+    $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [StmtGancho::class, []]);
+    StmtGancho::$depoisDoSelect = fn() => $s->decidir($id9, 'enviar', ['texto' => 'Pode sim']);
+    $n = $s->publicarItens([['chave' => 'k9', 'remetente' => 'Ana', 'pilha' => 'voce'] + $extra]);
+    $row = $pdo->query("SELECT estado, resumo FROM alfred_itens WHERE id=$id9")->fetch();
+    ok($row['estado'] === 'aprovado' && $row['resumo'] === 'r' && $n === 0,
+        'Mac não sobrescreve aprovação feita no meio (' . array_key_first($extra) . ')');
+}
+
+echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
+exit($falhas ? 1 : 0);

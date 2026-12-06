@@ -284,6 +284,9 @@
     <button type="button" class="cx-linha" id="cx-bancos" onclick="abrirPagina('pages/contas.php')">
       <span class="cx-dot" id="cx-bancos-dot"></span><span class="cx-nome">Bancos</span><span class="cx-st" id="cx-bancos-st">verificando…</span>
     </button>
+    <button type="button" class="cx-linha" id="cx-alfred" onclick="abrirPagina('pages/alfred.php')">
+      <span class="cx-dot" id="cx-alfred-dot"></span><span class="cx-nome">Alfred</span><span class="cx-st" id="cx-alfred-st">verificando…</span>
+    </button>
     <div id="cx-ia"></div>
     <form class="lm-form" id="ia-form" hidden>
       <label class="campo"><span id="ia-rotulo">Saldo atual (US$)</span><input class="ctrl" id="ia-valor" type="number" min="0" step="0.01" inputmode="decimal" required /></label>
@@ -478,6 +481,24 @@
       }
     }
 
+    // Alfred (Mac): online se mandou sinal nos últimos 3 min.
+    async function carregarAlfred() {
+      const st = document.getElementById('cx-alfred-st'), dot = document.getElementById('cx-alfred-dot');
+      try {
+        const res = await fetch(_apiBase() + '/alfred_painel.php?acao=saude', { cache: 'no-store' });
+        if (res.status === 403) { document.getElementById('cx-alfred').hidden = true; return; }   // Alfred não é desta conta
+        const json = await res.json();
+        if (!json.success) throw new Error();
+        const { online, visto_ha_s: s } = json.data;
+        const ha = s < 3600 ? Math.max(1, Math.floor(s / 60)) + ' min' : s < 86400 ? Math.floor(s / 3600) + ' h' : Math.floor(s / 86400) + ' dias';
+        dot.className = 'cx-dot ' + (online ? 'ok' : 'erro');
+        st.className = 'cx-st' + (online ? '' : ' erro');
+        st.textContent = online ? 'online' : s == null ? 'nunca conectou' : 'offline há ' + ha;
+      } catch (_) {
+        dot.className = 'cx-dot erro'; st.className = 'cx-st erro'; st.textContent = 'não foi possível verificar';
+      }
+    }
+
     // Créditos de IA: o saldo é o informado na recarga menos o gasto lido das APIs de custo (com atraso de horas).
     let iaProv = null;
     async function carregarIa(dados) {
@@ -611,7 +632,7 @@
     }
 
     function recarregarTudo() {
-      return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats(), carregarIa()]);
+      return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats(), carregarAlfred(), carregarIa()]);
     }
 
     // Última sincronização com mais de 1 h: atualiza sozinho em segundo plano e redesenha.

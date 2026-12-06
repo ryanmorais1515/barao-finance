@@ -37,25 +37,14 @@ if (function_exists('fastcgi_finish_request')) {
     flush();
 }
 
-// Alfred: repassa o mesmo aviso de mensagem para alfred.elinka.com.br, que guarda cifrado para o Mac.
-// Configurado em config/alfred.php (gerado pelo configurar_alfred.py). Falhar aqui nunca afeta o Barão.
-$alfred = @include __DIR__ . '/../config/alfred.php';
-$eventoAlfred = strtolower(str_replace('_', '.', (string)($evt['event'] ?? '')));
-if (is_array($alfred) && !empty($alfred['webhook']) && $eventoAlfred === 'messages.upsert') {
+// Alfred: guarda a mensagem cifrada para o Mac (chave em config/alfred.php). Falhar aqui nunca afeta o Barão.
+if (is_array($evt) && strtolower(str_replace('_', '.', (string)($evt['event'] ?? ''))) === 'messages.upsert'
+    && is_file(__DIR__ . '/../config/alfred.php')) {
     try {
-        $ch = curl_init((string)$alfred['webhook']);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $bruto,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT        => 6,
-        ]);
-        curl_exec($ch);
-        curl_close($ch);
+        require_once __DIR__ . '/../services/AlfredService.php';
+        AlfredService::doConfig()->guardarDoWebhook($evt);
     } catch (Throwable $e) {
-        error_log('[alfred] repasse falhou: ' . $e->getMessage());
+        error_log('[alfred] ' . $e->getMessage());
     }
 }
 
