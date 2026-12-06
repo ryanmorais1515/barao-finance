@@ -7,108 +7,194 @@
   <link rel="stylesheet" href="../../css/app.css?v=<?= @filemtime(__DIR__ . '/../../css/app.css') ?>" />
   <script src="../../js/app-runtime.js?v=<?= @filemtime(__DIR__ . '/../../js/app-runtime.js') ?>"></script>
   <style>
-    .af { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
-    .af-mac { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem; }
-    .af-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted); flex: none; }
-    .af-dot.ok { background: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 20%, transparent); }
-    .af-dot.erro { background: var(--danger); }
-    .af-mac-txt { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
-    .af-mac-txt b { color: var(--text-heading); font-size: 1rem; }
-    .af-mac-txt span { color: var(--text-muted); font-size: .84rem; }
-    .af-abas { display: flex; gap: .4rem; flex-wrap: wrap; }
-    .af-aba { min-height: 40px; padding: 0 1rem; border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg-card);
-              color: var(--text-heading); font-weight: 700; font-size: .88rem; cursor: pointer; }
-    .af-aba[aria-pressed="true"], .af-aba[aria-selected="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .af-aba .n { opacity: .75; margin-left: .3rem; font-weight: 600; }
+    .af { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .af-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    @media (min-width: 901px) { .af-chat { position: sticky; top: 1rem; } }
+    @media (max-width: 900px) { .af { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 760px) { .af-seg button, .af-aba, .af-chip, .af-btn { font-size: 14px !important; } }
+
+    .panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 1rem; }
+    .panel-topo { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .8rem; flex-wrap: wrap; }
+    .panel-title { font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; margin: 0;
+                   color: color-mix(in srgb, var(--page-accent) 55%, var(--text-muted)); }
+
+    /* Status no cabeçalho */
+    .af-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .8rem; border-radius: 999px; font-size: .8rem; font-weight: 700;
+               background: var(--bg-input); border: 1px solid var(--border); color: var(--text-muted); position: relative; }
+    .af-pill.ok { background: var(--success-light); border-color: transparent; color: var(--success-text); }
+    .af-pill.erro { background: var(--danger-light); border-color: transparent; color: var(--danger-text); }
+    .af-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+    .af-pill.ok .af-dot { animation: af-pulso 2s ease-in-out infinite; }
+    @keyframes af-pulso { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+    @media (prefers-reduced-motion: reduce) { .af-pill.ok .af-dot { animation: none; } }
+
+    /* Cartão do Mac */
+    .af-mac { display: flex; align-items: center; gap: .85rem; }
+    .af-avatar { width: 46px; height: 46px; border-radius: 14px; flex: none; display: grid; place-items: center; color: #fff;
+                 font-family: var(--f-titulo); font-weight: 800; font-size: 1.3rem;
+                 background: linear-gradient(135deg, var(--accent), var(--primary-dark)); position: relative; }
+    .af-avatar i { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%;
+                   border: 3px solid var(--bg-card); background: var(--text-muted); }
+    .af-avatar i.ok { background: var(--success); }
+    .af-avatar i.erro { background: var(--danger); }
+    .af-mac-txt { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .af-mac-txt b { color: var(--text-heading); font-size: 1rem; font-family: var(--f-titulo); }
+    .af-mac-txt span { color: var(--text-muted); font-size: .82rem; }
+
+    /* Conversa */
+    .af-chat { display: flex; flex-direction: column; }
+    .af-falas { list-style: none; margin: 0; padding: .25rem .1rem; display: flex; flex-direction: column; gap: .5rem; overflow-y: auto; }
+    .af-chat .af-falas { min-height: 300px; max-height: 56vh; }
+    .af-fala { max-width: 82%; padding: .6rem .85rem; border-radius: 16px; font-size: .9rem; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
+    .af-fala small { display: block; font-size: .68rem; color: var(--text-muted); margin-top: .2rem; }
+    .af-fala.voce { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 5px; }
+    .af-fala.voce small { color: rgba(255,255,255,.72); text-align: right; }
+    .af-fala.alfred { align-self: flex-start; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-body); border-bottom-left-radius: 5px; }
+    .af-fala.pensando { color: var(--text-muted); }
+    .af-fala.pensando::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: af-pts 1.2s steps(4) infinite; }
+    @keyframes af-pts { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+    .af-fala.erro { background: var(--danger-light); border-color: transparent; color: var(--danger-text); }
+    .af-sis { align-self: center; font-size: .76rem; color: var(--text-muted); background: var(--bg-input); padding: .25rem .65rem; border-radius: 999px; }
+    .af-sis.erro { color: var(--danger-text); background: var(--danger-light); }
+
+    .af-boasvindas { margin: auto; text-align: center; padding: 1.5rem .5rem; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+    .af-boasvindas b { color: var(--text-heading); font-family: var(--f-titulo); font-size: 1.05rem; }
+    .af-boasvindas span { color: var(--text-muted); font-size: .85rem; }
+    .af-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: .35rem; }
+    .af-chip { border: 1px solid var(--border); background: var(--bg-card); color: var(--text-body); border-radius: 999px;
+               padding: .45rem .8rem; font: inherit; font-size: .8rem; cursor: pointer; transition: border-color var(--transition), color var(--transition); }
+    .af-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .af-chip:disabled { opacity: .5; cursor: default; }
+
+    .af-form { display: flex; align-items: center; gap: .35rem; margin-top: .8rem; padding: .3rem .3rem .3rem .9rem; border-radius: 16px;
+               border: 1.5px solid var(--border); background: var(--bg-input); transition: border-color var(--transition); }
+    .af-form:focus-within { border-color: var(--primary); }
+    .af-form input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; color: var(--text-heading); font: inherit; font-size: 16px; outline: none; }
+    .af-ico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 0; cursor: pointer;
+              background: transparent; color: var(--text-muted); transition: background var(--transition), color var(--transition); }
+    .af-ico:hover:not(:disabled) { background: var(--bg-card); color: var(--text-heading); }
+    .af-ico svg { width: 20px; height: 20px; }
+    .af-ico.enviar { background: var(--primary); color: #fff; }
+    .af-ico.enviar:hover:not(:disabled) { background: var(--primary-dark); color: #fff; }
+    .af-ico:disabled { opacity: .45; cursor: default; }
+    .af-mic.gravando { background: var(--danger); color: #fff; animation: af-pulso-mic 1.4s ease-in-out infinite; }
+    @keyframes af-pulso-mic { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 25%, transparent); } }
+
+    .af-ler { display: inline-flex; align-items: center; gap: .5rem; margin-top: .65rem; font-size: .8rem; color: var(--text-muted); cursor: pointer; align-self: flex-start; }
+    .af-ler input { appearance: none; width: 32px; height: 18px; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; margin: 0; transition: background var(--transition); }
+    .af-ler input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform var(--transition); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .af-ler input:checked { background: var(--primary); }
+    .af-ler input:checked::after { transform: translateX(14px); }
+    .af-ler input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    /* Abas (segmentado) */
+    .af-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border); }
+    .af-seg button { min-height: 32px; padding: 0 .8rem; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted);
+                     font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .af-seg button[aria-pressed="true"] { background: var(--bg-card); color: var(--text-heading); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+    .af-pilhas { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .75rem; }
+    .af-aba { display: inline-flex; align-items: center; gap: .4rem; min-height: 34px; padding: 0 .75rem; border-radius: 999px; border: 1px solid var(--border);
+              background: transparent; color: var(--text-body); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .af-aba[aria-selected="true"] { background: color-mix(in srgb, var(--primary) 10%, var(--bg-card)); border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); color: var(--primary); }
+    :root[data-tema="escuro"] .af-aba[aria-selected="true"] { color: var(--accent); }
+    .af-aba .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+                 background: var(--bg-input); color: var(--text-muted); font-size: .7rem; }
+    .af-aba[aria-selected="true"] .n { background: var(--primary); color: #fff; }
+
+    /* Mensagens */
     .af-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
-    .af-item { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .45rem; }
-    .af-item-topo { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; }
-    .af-item-topo b { color: var(--text-heading); }
-    .af-item-topo small, .af-nota { color: var(--text-muted); font-size: .8rem; }
-    .af-urgente { color: var(--danger-text); font-size: .72rem; font-weight: 800; text-transform: uppercase; margin-left: .4rem; }
-    .af-resumo { color: var(--text-body, inherit); font-size: .92rem; line-height: 1.45; margin: 0; }
-    .af-selo { font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+    .af-item { padding: .85rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; gap: .5rem; }
+    .af-item-topo { display: flex; align-items: center; gap: .6rem; }
+    .af-ini { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: .8rem; font-weight: 800;
+              background: color-mix(in srgb, var(--primary) 12%, var(--bg-card)); color: var(--primary); }
+    :root[data-tema="escuro"] .af-ini { color: var(--accent); }
+    .af-item-topo b { color: var(--text-heading); font-size: .9rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .af-item-topo small, .af-nota { color: var(--text-muted); font-size: .76rem; }
+    .af-urgente { display: inline-block; color: var(--danger-text); background: var(--danger-light); font-size: .64rem; font-weight: 800; text-transform: uppercase;
+                  letter-spacing: .04em; padding: .1rem .4rem; border-radius: 6px; margin-left: .4rem; vertical-align: 1px; }
+    .af-resumo { color: var(--text-body); font-size: .88rem; line-height: 1.45; margin: 0; }
+    .af-selo { font-size: .78rem; font-weight: 700; color: var(--success-text); }
     .af-selo.erro { color: var(--danger-text); }
-    .af-texto { width: 100%; min-height: 90px; padding: .7rem .8rem; border-radius: 12px; border: 1.5px solid var(--border);
-                background: var(--bg-input); color: var(--text-heading); font: inherit; resize: vertical; box-sizing: border-box; }
+    .af-texto { width: 100%; min-height: 84px; padding: .65rem .75rem; border-radius: 12px; border: 1.5px solid var(--border);
+                background: var(--bg-card); color: var(--text-heading); font: inherit; font-size: .88rem; resize: vertical; box-sizing: border-box; }
+    .af-texto:focus { outline: none; border-color: var(--primary); }
     .af-acoes { display: flex; flex-wrap: wrap; gap: .4rem; }
-    .af-btn { min-height: 40px; padding: 0 1rem; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-input);
-              color: var(--text-heading); font-weight: 700; font-size: .86rem; cursor: pointer; }
+    .af-btn { min-height: 36px; padding: 0 .85rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card);
+              color: var(--text-heading); font: inherit; font-weight: 700; font-size: .8rem; cursor: pointer; }
+    .af-btn:hover:not(:disabled) { border-color: var(--primary); }
     .af-btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; }
     .af-btn:disabled { opacity: .6; cursor: default; }
-    .af-vazio { padding: 1.5rem 1.25rem; text-align: center; color: var(--text-muted); }
-    .af-vazio b { display: block; color: var(--text-heading); margin-bottom: .25rem; }
-    .af-falas { list-style: none; margin: 0; padding: 1rem; display: flex; flex-direction: column; gap: .5rem; max-height: 62vh; overflow-y: auto; }
-    .af-fala { max-width: 82%; padding: .55rem .8rem; border-radius: 14px; font-size: .92rem; line-height: 1.4; }
-    .af-fala small { display: block; font-size: .7rem; color: var(--text-muted); margin-top: .2rem; }
-    .af-fala.voce { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
-    .af-fala.voce small { color: rgba(255,255,255,.75); }
-    .af-fala.alfred { align-self: flex-start; background: var(--bg-input); color: var(--text-heading); border-bottom-left-radius: 4px; }
-    .af-sis { align-self: center; font-size: .78rem; color: var(--text-muted); }
-    .af-sis.erro { color: var(--danger-text); }
-    .af-ativ { list-style: none; margin: .5rem 0 0; padding: 0; font-size: .84rem; color: var(--text-muted); }
-    .af-ativ li { padding: .35rem 0; border-bottom: 1px solid var(--border); }
+    .af-vazio { padding: 2rem 1rem; text-align: center; color: var(--text-muted); font-size: .85rem; border: 1px dashed var(--border); border-radius: 14px; }
+    .af-vazio b { display: block; color: var(--text-heading); margin-bottom: .25rem; font-size: .92rem; }
+    #af-falas { min-height: 220px; max-height: 50vh; }
+
+    .af-ativ-det summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .af-ativ-det summary::-webkit-details-marker { display: none; }
+    .af-ativ-det summary::after { content: '›'; font-size: 1.2rem; color: var(--text-muted); transition: transform var(--transition); }
+    .af-ativ-det[open] summary::after { transform: rotate(90deg); }
+    .af-ativ { list-style: none; margin: .6rem 0 0; padding: 0; font-size: .82rem; color: var(--text-body); }
+    .af-ativ li { padding: .45rem 0; border-top: 1px solid var(--line-soft); }
     .af-ativ li.erro { color: var(--danger-text); }
-    .af-chat { padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
-    .af-chat h2 { margin: 0; font-size: 1rem; color: var(--text-heading); }
-    .af-chat .af-falas { max-height: 46vh; padding: 0; }
-    .af-fala.pensando { opacity: .7; font-style: italic; }
-    .af-fala.erro { background: color-mix(in srgb, var(--danger) 14%, var(--bg-input)); color: var(--danger-text); }
-    .af-form { display: flex; gap: .4rem; }
-    .af-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 .9rem; border-radius: 12px; border: 1.5px solid var(--border);
-                     background: var(--bg-input); color: var(--text-heading); font: inherit; font-size: 16px; }
-    .af-mic { width: 44px; padding: 0; font-size: 1.15rem; }
-    .af-mic.gravando { background: var(--danger); border-color: var(--danger); color: #fff; }
-    .af-ler { display: flex; align-items: center; gap: .45rem; font-size: .84rem; color: var(--text-muted); }
-    .af-toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); background: var(--text-heading); color: var(--bg-card);
-                padding: .7rem 1.1rem; border-radius: 12px; font-weight: 600; font-size: .9rem; z-index: 10; }
+
+    .af-toast { position: fixed; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text-heading); color: var(--bg-card);
+                padding: .7rem 1.1rem; border-radius: 12px; font-weight: 600; font-size: .88rem; z-index: 10; box-shadow: var(--shadow-soft); }
   </style>
 </head>
 <body class="inner-page">
   <div class="page-header">
     <div class="page-header-left">
       <h1>Alfred</h1>
-      <p>Seu assistente no Mac: mensagens e o que ele está ouvindo</p>
+      <p>Seu mordomo no Mac: converse, veja mensagens e o que ele está ouvindo</p>
+    </div>
+    <div class="page-header-actions">
+      <span class="af-pill" id="af-pill"><span class="af-dot"></span><span id="af-pill-txt">Verificando…</span></span>
     </div>
   </div>
 
   <div class="af">
-    <div class="card af-mac" aria-live="polite">
-      <span class="af-dot" id="af-dot"></span>
-      <div class="af-mac-txt"><b id="af-mac-titulo">Verificando o Mac…</b><span id="af-mac-sub"></span></div>
-    </div>
-
-    <section class="card af-chat" aria-labelledby="af-chat-titulo">
-      <h2 id="af-chat-titulo">Falar com o Alfred</h2>
+    <section class="panel af-chat" aria-labelledby="af-chat-titulo">
+      <div class="panel-topo"><h2 class="panel-title" id="af-chat-titulo">Conversa</h2></div>
       <ul class="af-falas" id="af-conversa" aria-live="polite"></ul>
       <form class="af-form" id="af-form" autocomplete="off">
         <input id="af-pedido" maxlength="2000" placeholder="Peça algo ao Alfred…" aria-label="Pedido para o Alfred" enterkeyhint="send" />
-        <button class="af-btn af-mic" id="af-mic" type="button" aria-label="Falar" aria-pressed="false" hidden>🎤</button>
-        <button class="af-btn pri" id="af-enviar" type="submit">Enviar</button>
+        <button class="af-ico af-mic" id="af-mic" type="button" aria-label="Falar" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button class="af-ico enviar" id="af-enviar" type="submit" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
       </form>
       <label class="af-ler"><input type="checkbox" id="af-ler" /> Ler respostas em voz alta</label>
     </section>
 
-    <div class="af-abas" role="group" aria-label="Seções">
-      <button class="af-aba" type="button" data-vista="mensagens" aria-pressed="true">Mensagens</button>
-      <button class="af-aba" type="button" data-vista="ao-vivo" aria-pressed="false">Ao vivo</button>
-    </div>
+    <div class="af-col">
+      <div class="panel af-mac">
+        <div class="af-avatar" aria-hidden="true">A<i id="af-dot"></i></div>
+        <div class="af-mac-txt"><b id="af-mac-titulo">Verificando o Mac…</b><span id="af-mac-sub"></span></div>
+      </div>
 
-    <section id="v-mensagens">
-      <div class="af-abas" role="tablist" aria-label="Pilhas" id="af-pilhas" style="margin-bottom:.75rem"></div>
-      <ul class="af-lista" id="af-lista" role="tabpanel"></ul>
-      <details class="card" style="margin-top:1rem">
-        <summary style="cursor:pointer;font-weight:700">O que o Alfred fez</summary>
+      <section class="panel" aria-label="Mensagens e ao vivo">
+        <div class="panel-topo">
+          <div class="af-seg" role="group" aria-label="Seções">
+            <button type="button" data-vista="mensagens" aria-pressed="true">Mensagens</button>
+            <button type="button" data-vista="ao-vivo" aria-pressed="false">Ao vivo</button>
+          </div>
+        </div>
+        <div id="v-mensagens">
+          <div class="af-pilhas" role="tablist" aria-label="Pilhas" id="af-pilhas"></div>
+          <ul class="af-lista" id="af-lista" role="tabpanel"></ul>
+        </div>
+        <div id="v-ao-vivo" hidden>
+          <ul class="af-falas" id="af-falas" aria-live="polite"></ul>
+          <p class="af-nota" style="margin:.6rem 0 0">Aparece aqui quando o Alfred está ligado no Mac com <code>ALFRED_AO_VIVO=ligado</code>.</p>
+        </div>
+      </section>
+
+      <details class="panel af-ativ-det">
+        <summary><span class="panel-title">O que o Alfred fez</span></summary>
         <ul class="af-ativ" id="af-ativ"></ul>
       </details>
-    </section>
-
-    <section id="v-ao-vivo" hidden>
-      <div class="card">
-        <ul class="af-falas" id="af-falas" aria-live="polite"></ul>
-      </div>
-      <p class="af-nota" style="margin-top:.5rem">Aparece aqui quando o Alfred está ligado no Mac com <code>ALFRED_AO_VIVO=ligado</code>.</p>
-    </section>
+    </div>
   </div>
   <div class="af-toast" id="af-toast" role="status" hidden></div>
 
@@ -148,10 +234,15 @@
 
     function desenharMac(mac) {
       const d = mac.detalhes || {};
-      $('af-dot').className = 'af-dot ' + (mac.online ? 'ok' : 'erro');
-      $('af-mac-titulo').textContent = mac.online ? 'Alfred online' : mac.visto_ha == null ? 'Alfred nunca conectou' : 'Alfred offline';
+      const est = mac.online ? 'ok' : 'erro';
+      $('af-dot').className = est;
+      $('af-pill').className = 'af-pill ' + est;
+      $('af-pill-txt').textContent = mac.online ? 'Online' : mac.visto_ha == null ? 'Nunca conectou' : 'Offline ' + haQuanto(mac.visto_ha);
+      const estado = ESTADOS[d.estado] || d.estado || 'online';
+      $('af-mac-titulo').textContent = mac.online ? estado[0].toUpperCase() + estado.slice(1)
+        : mac.visto_ha == null ? 'Alfred nunca conectou' : 'Alfred desligado no Mac';
       const partes = mac.online
-        ? [ESTADOS[d.estado] || d.estado, d.ciclo_ligado ? 'lendo mensagens' : 'mensagens desligadas', d.versao]
+        ? [d.ciclo_ligado ? 'Lendo mensagens' : 'Mensagens desligadas', d.versao]
         : [mac.visto_ha == null ? 'Ligue o Alfred no Mac' : 'Último sinal ' + haQuanto(mac.visto_ha)];
       $('af-mac-sub').textContent = partes.filter(Boolean).join(' · ');
     }
@@ -174,7 +265,7 @@
       }));
       const lista = $('af-lista');
       if (!g[pilha].length) {
-        const li = el('li', 'card af-vazio'); li.append(el('b', '', VAZIO[pilha][0]), VAZIO[pilha][1]);
+        const li = el('li', 'af-vazio'); li.append(el('b', '', VAZIO[pilha][0]), VAZIO[pilha][1]);
         lista.replaceChildren(li);
       } else lista.replaceChildren(...g[pilha].map(item));
       const ativ = dados.atividade || [];
@@ -186,9 +277,10 @@
     function botao(txt, fn, pri) { const b = el('button', 'af-btn' + (pri ? ' pri' : ''), txt); b.type = 'button'; b.onclick = () => { b.disabled = true; fn(); }; return b; }
 
     function item(i) {
-      const li = el('li', 'card af-item');
+      const li = el('li', 'af-item');
       const topo = el('div', 'af-item-topo');
-      const quem = el('b', '', (i.canal === 'email' ? '✉︎ ' : '') + i.remetente);
+      topo.appendChild(el('span', 'af-ini', i.canal === 'email' ? '✉︎' : (String(i.remetente || '?').trim()[0] || '?').toUpperCase()));
+      const quem = el('b', '', i.remetente);
       if (i.prioridade && i.estado === 'aberto') quem.appendChild(el('span', 'af-urgente', 'Urgente'));
       topo.append(quem, el('small', '', hora(i.recebido_em)));
       li.append(topo, el('p', 'af-resumo', (i.assunto ? i.assunto + '. ' : '') + i.resumo));
@@ -230,6 +322,7 @@
     function semPermissao(msg) {
       semAcesso = true;
       $('af-mac-titulo').textContent = msg; $('af-mac-sub').textContent = '';
+      $('af-pill').className = 'af-pill erro'; $('af-pill-txt').textContent = 'Sem acesso';
       document.querySelectorAll('[data-vista]').forEach((b) => (b.disabled = true));
       $('af-lista').replaceChildren(); $('af-pilhas').replaceChildren(); estadoEnvio();
     }
@@ -304,12 +397,12 @@
 
     function desenharConversa(pedidos, inicial) {
       const lista = $('af-conversa');
-      if (!pedidos.length) { lista.replaceChildren(el('li', 'af-sis', 'Pergunte qualquer coisa: hora, saldo, música, lembretes…')); return false; }
+      if (!pedidos.length) { lista.replaceChildren(boasVindas()); return false; }
       const itens = [];
       let pendente = false;
       for (const p of pedidos) {
         const eu = el('li', 'af-fala voce', p.texto); eu.appendChild(el('small', '', hora(p.criado_em))); itens.push(eu);
-        if (p.estado === 'novo' || p.estado === 'pegou') { pendente = true; itens.push(el('li', 'af-fala alfred pensando', 'pensando…')); continue; }
+        if (p.estado === 'novo' || p.estado === 'pegou') { pendente = true; itens.push(el('li', 'af-fala alfred pensando', 'pensando')); continue; }
         const ele = el('li', 'af-fala alfred' + (p.estado === 'erro' ? ' erro' : ''), p.resposta || '');
         if (p.respondido_em) ele.appendChild(el('small', '', hora(p.respondido_em)));
         itens.push(ele);
@@ -320,10 +413,26 @@
       return pendente;
     }
 
+    const SUGESTOES = ['Que horas são?', 'Qual meu saldo?', 'Toca uma música', 'Me lembra de beber água às 15h'];
+    function boasVindas() {
+      const li = el('li', 'af-boasvindas');
+      li.append(el('div', 'af-avatar', 'A'), el('b', '', 'Às suas ordens, senhor.'),
+        el('span', '', 'Escreva ou toque no microfone. O Alfred responde daqui mesmo.'));
+      const chips = el('div', 'af-chips');
+      for (const t of SUGESTOES) {
+        const c = el('button', 'af-chip', t); c.type = 'button'; c.disabled = macOnline === false || semAcesso;
+        c.onclick = () => { $('af-pedido').value = t; $('af-form').requestSubmit(); };
+        chips.appendChild(c);
+      }
+      li.appendChild(chips);
+      return li;
+    }
+
     function estadoEnvio() {
       const off = macOnline === false;
       $('af-pedido').placeholder = off ? 'O Alfred está desligado no Mac' : 'Peça algo ao Alfred…';
       ['af-pedido', 'af-enviar', 'af-mic'].forEach((id) => ($(id).disabled = off || semAcesso));
+      document.querySelectorAll('.af-chip').forEach((c) => (c.disabled = off || semAcesso));
     }
 
     async function puxarConversa(inicial = false) {
