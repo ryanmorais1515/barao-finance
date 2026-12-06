@@ -49,6 +49,17 @@
     .af-ativ { list-style: none; margin: .5rem 0 0; padding: 0; font-size: .84rem; color: var(--text-muted); }
     .af-ativ li { padding: .35rem 0; border-bottom: 1px solid var(--border); }
     .af-ativ li.erro { color: var(--danger-text); }
+    .af-chat { padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+    .af-chat h2 { margin: 0; font-size: 1rem; color: var(--text-heading); }
+    .af-chat .af-falas { max-height: 46vh; padding: 0; }
+    .af-fala.pensando { opacity: .7; font-style: italic; }
+    .af-fala.erro { background: color-mix(in srgb, var(--danger) 14%, var(--bg-input)); color: var(--danger-text); }
+    .af-form { display: flex; gap: .4rem; }
+    .af-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 .9rem; border-radius: 12px; border: 1.5px solid var(--border);
+                     background: var(--bg-input); color: var(--text-heading); font: inherit; font-size: 16px; }
+    .af-mic { width: 44px; padding: 0; font-size: 1.15rem; }
+    .af-mic.gravando { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .af-ler { display: flex; align-items: center; gap: .45rem; font-size: .84rem; color: var(--text-muted); }
     .af-toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); background: var(--text-heading); color: var(--bg-card);
                 padding: .7rem 1.1rem; border-radius: 12px; font-weight: 600; font-size: .9rem; z-index: 10; }
   </style>
@@ -66,6 +77,17 @@
       <span class="af-dot" id="af-dot"></span>
       <div class="af-mac-txt"><b id="af-mac-titulo">Verificando o Mac…</b><span id="af-mac-sub"></span></div>
     </div>
+
+    <section class="card af-chat" aria-labelledby="af-chat-titulo">
+      <h2 id="af-chat-titulo">Falar com o Alfred</h2>
+      <ul class="af-falas" id="af-conversa" aria-live="polite"></ul>
+      <form class="af-form" id="af-form" autocomplete="off">
+        <input id="af-pedido" maxlength="2000" placeholder="Peça algo ao Alfred…" aria-label="Pedido para o Alfred" enterkeyhint="send" />
+        <button class="af-btn af-mic" id="af-mic" type="button" aria-label="Falar" aria-pressed="false" hidden>🎤</button>
+        <button class="af-btn pri" id="af-enviar" type="submit">Enviar</button>
+      </form>
+      <label class="af-ler"><input type="checkbox" id="af-ler" /> Ler respostas em voz alta</label>
+    </section>
 
     <div class="af-abas" role="group" aria-label="Seções">
       <button class="af-aba" type="button" data-vista="mensagens" aria-pressed="true">Mensagens</button>
@@ -209,7 +231,7 @@
       semAcesso = true;
       $('af-mac-titulo').textContent = msg; $('af-mac-sub').textContent = '';
       document.querySelectorAll('[data-vista]').forEach((b) => (b.disabled = true));
-      $('af-lista').replaceChildren(); $('af-pilhas').replaceChildren();
+      $('af-lista').replaceChildren(); $('af-pilhas').replaceChildren(); estadoEnvio();
     }
 
     async function carregar() {
@@ -217,6 +239,7 @@
       try {
         dados = await api('resumo');
         desenharMac(dados.mac);
+        macOnline = dados.mac.online; estadoEnvio();
         desenharMensagens();
       } catch (e) {
         if (e.status === 403) return semPermissao(e.message);
@@ -262,8 +285,103 @@
       $('v-ao-vivo').hidden = vista !== 'ao-vivo';
       puxarAoVivo();
     }));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { carregar(); puxarAoVivo(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { carregar(); puxarAoVivo(); puxarConversa(); } });
 
+    // ── Falar com o Alfred (texto ou voz; a voz é transcrita pelo próprio navegador) ──
+    let timerConversa = null, macOnline = null;
+    const lidos = new Set();
+    try { $('af-ler').checked = localStorage.getItem('alfred.lerVoz') === '1'; } catch (_) {}
+    $('af-ler').onchange = () => { liberarVoz(); try { localStorage.setItem('alfred.lerVoz', $('af-ler').checked ? '1' : '0'); } catch (_) {} };
+
+    function lerEmVozAlta(txt) {
+      if (!$('af-ler').checked || !('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'pt-BR';
+      const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('pt'));
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    }
+
+    function desenharConversa(pedidos, inicial) {
+      const lista = $('af-conversa');
+      if (!pedidos.length) { lista.replaceChildren(el('li', 'af-sis', 'Pergunte qualquer coisa: hora, saldo, música, lembretes…')); return false; }
+      const itens = [];
+      let pendente = false;
+      for (const p of pedidos) {
+        const eu = el('li', 'af-fala voce', p.texto); eu.appendChild(el('small', '', hora(p.criado_em))); itens.push(eu);
+        if (p.estado === 'novo' || p.estado === 'pegou') { pendente = true; itens.push(el('li', 'af-fala alfred pensando', 'pensando…')); continue; }
+        const ele = el('li', 'af-fala alfred' + (p.estado === 'erro' ? ' erro' : ''), p.resposta || '');
+        if (p.respondido_em) ele.appendChild(el('small', '', hora(p.respondido_em)));
+        itens.push(ele);
+        if (!lidos.has(p.id)) { lidos.add(p.id); if (!inicial && p.estado === 'respondido') lerEmVozAlta(p.resposta || ''); }
+      }
+      lista.replaceChildren(...itens);
+      lista.scrollTop = lista.scrollHeight;
+      return pendente;
+    }
+
+    function estadoEnvio() {
+      const off = macOnline === false;
+      $('af-pedido').placeholder = off ? 'O Alfred está desligado no Mac' : 'Peça algo ao Alfred…';
+      ['af-pedido', 'af-enviar', 'af-mic'].forEach((id) => ($(id).disabled = off || semAcesso));
+    }
+
+    async function puxarConversa(inicial = false) {
+      clearTimeout(timerConversa);
+      if (semAcesso) return;
+      try {
+        const r = await api('conversa');
+        macOnline = r.online; estadoEnvio();
+        if (desenharConversa(r.pedidos, inicial)) timerConversa = setTimeout(() => puxarConversa(), 2000);
+      } catch (e) {
+        if (e.status === 403) return semPermissao(e.message);
+        timerConversa = setTimeout(() => puxarConversa(), 4000);   // rede do celular oscila: tenta de novo
+      }
+    }
+
+    // O iPhone só deixa a página falar depois de um toque: libera a voz no envio e ao marcar a opção.
+    function liberarVoz() {
+      if ($('af-ler').checked && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    }
+
+    $('af-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const txt = $('af-pedido').value.trim();
+      if (!txt) return;
+      liberarVoz();
+      $('af-enviar').disabled = true;
+      try { await api('pedir', { texto: txt }); $('af-pedido').value = ''; }
+      catch (e) { toast(e.message); }
+      $('af-enviar').disabled = false;
+      puxarConversa();
+    });
+
+    const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (Reconhecer) {
+      const mic = $('af-mic');
+      let rec = null;
+      mic.hidden = false;
+      mic.onclick = () => {
+        if (rec) { rec.stop(); return; }
+        rec = new Reconhecer();
+        rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
+        let final = '';
+        rec.onresult = (e) => {
+          let parcial = '';
+          for (const r of e.results) (r.isFinal ? (final = r[0].transcript) : (parcial += r[0].transcript));
+          $('af-pedido').value = final || parcial;
+        };
+        rec.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Não consegui ouvir (' + e.error + ').'); };
+        rec.onend = () => {
+          rec = null; mic.classList.remove('gravando'); mic.setAttribute('aria-pressed', 'false');
+          if (final.trim()) $('af-form').requestSubmit();
+        };
+        mic.classList.add('gravando'); mic.setAttribute('aria-pressed', 'true');
+        rec.start();
+      };
+    }
+
+    puxarConversa(true);
     carregar();
     setInterval(() => { if (document.visibilityState === 'visible' && !document.activeElement?.matches('textarea')) carregar(); }, 20000);
   </script>

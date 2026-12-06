@@ -12,6 +12,8 @@
 class AlfredService
 {
     public const ONLINE_SEGUNDOS = 180;   // o Mac manda sinal a cada 60 s
+    public const PEDIDO_EXPIRA = 120;     // pedido do celular sem resposta vira erro
+    private const SEM_RESPOSTA = 'O Alfred não respondeu a tempo.';
     private const TTL_ENTRADA = 72 * 3600;
     private const PILHAS = ['voce', 'rascunho', 'ignorar'];
     private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro'];
@@ -97,6 +99,18 @@ class AlfredService
               valor DOUBLE PRECISION
             );
             CREATE INDEX IF NOT EXISTS ix_alfred_ao_vivo_quando ON alfred_ao_vivo (quando);
+            SQL));
+        // Pedidos feitos pelo celular (página Alfred) que o Mac busca e responde.
+        schemaOnce($pdo, 'alfred_v2', fn() => $pdo->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS alfred_pedidos (
+              id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+              texto VARCHAR(2000) NOT NULL,
+              estado VARCHAR(16) NOT NULL DEFAULT 'novo' CHECK (estado IN ('novo', 'pegou', 'respondido', 'erro')),
+              resposta TEXT,
+              criado_em BIGINT NOT NULL,
+              respondido_em BIGINT
+            );
+            CREATE INDEX IF NOT EXISTS ix_alfred_pedidos_estado ON alfred_pedidos (estado);
             SQL));
     }
 
@@ -458,6 +472,58 @@ class AlfredService
         return ['estado' => $novo];
     }
 
+    // ───────────── Pedidos pelo celular ─────────────
+    /** @throws DomainException 400 se vazio ou com mais de 2000 caracteres */
+    public function pedir(string $texto): int
+    {
+        $texto = trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $texto) ?? '');
+        if ($texto === '') throw new DomainException('Escreva ou fale o pedido.', 400);
+        if (mb_strlen($texto) > 2000) throw new DomainException('Pedido longo demais (máximo 2000 caracteres).', 400);
+        $this->pdo->prepare("INSERT INTO alfred_pedidos (texto, estado, criado_em) VALUES (?, 'novo', ?)")
+            ->execute([$texto, $this->agora()]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    /** Entrega ao Mac os pedidos novos (cada um uma vez só). */
+    public function pedidosNovos(): array
+    {
+        $this->expirarPedidos();
+        $rows = $this->pdo->query("SELECT id, texto FROM alfred_pedidos WHERE estado = 'novo' ORDER BY id LIMIT 1")->fetchAll();
+        $entregues = [];
+        $marcar = $this->pdo->prepare("UPDATE alfred_pedidos SET estado = 'pegou' WHERE id = ? AND estado = 'novo'");
+        foreach ($rows as $r) {
+            $marcar->execute([$r['id']]);
+            if ($marcar->rowCount()) $entregues[] = ['id' => (int)$r['id'], 'texto' => $r['texto']];
+        }
+        return $entregues;
+    }
+
+    public function responderPedido(int $id, string $texto, bool $ok): void
+    {
+        $this->pdo->prepare("UPDATE alfred_pedidos SET estado = ?, resposta = ?, respondido_em = ?
+                             WHERE id = ? AND estado IN ('novo', 'pegou')")
+            ->execute([$ok ? 'respondido' : 'erro', self::limpar($texto, 4000), $this->agora(), $id]);
+    }
+
+    /** Últimos 30 pedidos, do mais antigo para o mais novo. */
+    public function conversa(): array
+    {
+        $this->expirarPedidos();
+        $rows = $this->pdo->query('SELECT id, texto, estado, resposta, criado_em, respondido_em
+                                   FROM alfred_pedidos ORDER BY id DESC LIMIT 30')->fetchAll();
+        return array_reverse(array_map(static fn($r) => [
+            'id' => (int)$r['id'], 'texto' => $r['texto'], 'estado' => $r['estado'], 'resposta' => $r['resposta'],
+            'criado_em' => (int)$r['criado_em'], 'respondido_em' => $r['respondido_em'] !== null ? (int)$r['respondido_em'] : null,
+        ], $rows));
+    }
+
+    private function expirarPedidos(): void
+    {
+        $this->pdo->prepare("UPDATE alfred_pedidos SET estado = 'erro', resposta = ?, respondido_em = ?
+                             WHERE estado IN ('novo', 'pegou') AND criado_em < ?")
+            ->execute([self::SEM_RESPOSTA, $this->agora(), $this->agora() - self::PEDIDO_EXPIRA]);
+    }
+
     // ───────────── Apoio ─────────────
     /** Barata (índices); roda no webhook e em cada chamada do Mac, dispensa cron. */
     public function faxina(): void
@@ -468,6 +534,8 @@ class AlfredService
         $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado = 'aberto' AND atualizado_em < ?")->execute([$t - 86400 * 30]);
         $this->pdo->prepare('DELETE FROM alfred_atividade WHERE quando < ?')->execute([$t - 86400 * 14]);
         $this->pdo->prepare('DELETE FROM alfred_ao_vivo WHERE quando < ?')->execute([$t - 86400]);
+        $this->expirarPedidos();
+        $this->pdo->prepare('DELETE FROM alfred_pedidos WHERE criado_em < ?')->execute([$t - 86400 * 7]);
         $this->pdo->exec('DELETE FROM alfred_ao_vivo WHERE id <= (SELECT id FROM alfred_ao_vivo ORDER BY id DESC LIMIT 1 OFFSET 1000)');
     }
 

@@ -30,6 +30,8 @@ function banco(): PDO
     $pdo->exec("CREATE TABLE alfred_atividade (id INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL,
         origem TEXT NOT NULL, nivel TEXT NOT NULL DEFAULT 'info', texto TEXT NOT NULL)");
     $pdo->exec("CREATE TABLE alfred_estado (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, quando INTEGER NOT NULL)");
+    $pdo->exec("CREATE TABLE alfred_pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL,
+        estado TEXT NOT NULL DEFAULT 'novo', resposta TEXT, criado_em INTEGER NOT NULL, respondido_em INTEGER)");
     $pdo->exec("CREATE TABLE alfred_ao_vivo (id INTEGER PRIMARY KEY AUTOINCREMENT, quando REAL NOT NULL, tipo TEXT NOT NULL,
         texto TEXT NOT NULL DEFAULT '', valor REAL)");
     return $pdo;
@@ -178,6 +180,35 @@ foreach ([['resolvido' => true], ['resumo' => 'resumo novo do Mac']] as $extra) 
     ok($row['estado'] === 'aprovado' && $row['resumo'] === 'r' && $n === 0,
         'Mac não sobrescreve aprovação feita no meio (' . array_key_first($extra) . ')');
 }
+
+// ── Pedidos pelo celular ──
+$t = 1_800_000_000;
+$s = new AlfredService(banco(), null, $relogio);
+ok(codigo(fn() => $s->pedir('   ')) === 400, 'pedido vazio → 400');
+ok(codigo(fn() => $s->pedir(str_repeat('a', 2001))) === 400, 'pedido longo demais → 400');
+$p1 = $s->pedir(' que horas são ');
+$novos = $s->pedidosNovos();
+ok(count($novos) === 1 && $novos[0]['id'] === $p1 && $novos[0]['texto'] === 'que horas são', 'Mac recebe o pedido');
+ok($s->pedidosNovos() === [], 'pedido entregue ao Mac uma vez só');
+$s->responderPedido($p1, 'São 10h', true);
+$c = $s->conversa();
+ok($c[0]['estado'] === 'respondido' && $c[0]['resposta'] === 'São 10h', 'resposta aparece na conversa');
+$s->responderPedido($p1, 'outra', true);
+ok($s->conversa()[0]['resposta'] === 'São 10h', 'resposta repetida não sobrescreve');
+$p2 = $s->pedir('oi');
+$t += 121;
+$s->faxina();
+$c = $s->conversa();
+$ult = end($c);
+ok($ult['id'] === $p2 && $ult['estado'] === 'erro' && $ult['resposta'] === 'O Alfred não respondeu a tempo.', 'sem resposta em 120 s → erro');
+$s->responderPedido($p2, 'tarde demais', true);
+$c = $s->conversa(); $ult = end($c);
+ok($ult['estado'] === 'erro', 'resposta atrasada não ressuscita o pedido');
+$s->pedir('a'); $s->pedir('b');
+ok(count($s->pedidosNovos()) === 1, 'Mac pega um pedido por vez');
+for ($i = 0; $i < 35; $i++) $s->pedir("p$i");
+$c = $s->conversa();
+ok(count($c) === 30 && $c[0]['id'] < $c[29]['id'], 'conversa: últimos 30 em ordem');
 
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

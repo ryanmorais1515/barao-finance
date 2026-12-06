@@ -9,6 +9,8 @@
  * POST resultado       → resultado de um envio feito pelo Mac
  * POST status          → sinal de vida (a cada 60 s)
  * POST atividade, ao_vivo
+ * GET  pedidos         → pedidos feitos pelo celular (cada um entregue uma vez)
+ * POST resposta {id, texto, ok}
  *
  * Acesso: cabeçalho X-Jarvis-Token (mesmo token de config/jarvis.php). Errado ou ausente → 404.
  * Respostas no formato {"ok": true, ...} que o alfred/mensagens/nuvem.py espera.
@@ -35,15 +37,15 @@ function sair(array $dados, int $codigo = 200): void
 
 $acao = (string)($_GET['acao'] ?? '');
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$soGet = ['buscar', 'decisoes'];
-$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo'];
+$soGet = ['buscar', 'decisoes', 'pedidos'];
+$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta'];
 if (!in_array($acao, [...$soGet, ...$soPost], true)) sair(['erro' => 'ação desconhecida'], 404);
 if ($metodo !== (in_array($acao, $soGet, true) ? 'GET' : 'POST')) sair(['erro' => 'método não permitido'], 405);
 $b = $metodo === 'POST' ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : [];
 
 try {
     $alfred = AlfredService::doConfig();
-    $alfred->faxina();
+    if ($acao !== 'pedidos') $alfred->faxina();   // pedidos roda a cada 2 s; a faxina vem nas outras chamadas
     switch ($acao) {
         case 'buscar':    sair(['ok' => true, 'mensagens' => $alfred->buscar((int)($_GET['limite'] ?? 200))]);
         case 'confirmar': sair(['ok' => true, 'apagadas' => $alfred->confirmar((array)($b['ids'] ?? []))]);
@@ -55,6 +57,10 @@ try {
         case 'status':    $alfred->status($b); sair(['ok' => true]);
         case 'atividade': $alfred->atividade((array)($b['linhas'] ?? [])); sair(['ok' => true]);
         case 'ao_vivo':   $alfred->gravarAoVivo((array)($b['eventos'] ?? [])); sair(['ok' => true]);
+        case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos()]);
+        case 'resposta':
+            $alfred->responderPedido((int)($b['id'] ?? 0), (string)($b['texto'] ?? ''), !empty($b['ok']));
+            sair(['ok' => true]);
     }
 } catch (\Throwable $e) {
     error_log('[alfred] ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
