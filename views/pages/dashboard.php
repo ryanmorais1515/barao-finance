@@ -272,7 +272,7 @@
     <details class="lm-det">
       <summary>O que entrou na conta</summary>
       <div id="lm-itens"></div>
-      <p class="lm-nota">Conta de segunda a domingo. Fica fora: pagamento de fatura, transferência entre suas contas, parcelas de empréstimo, assinaturas e compras parceladas de outra pessoa. Combustível é dividido em 4 semanas.</p>
+      <p class="lm-nota">Conta de segunda a domingo. Fica fora: pagamento de fatura, contas pagas (boletos e contas fixas), transferência entre suas contas, parcelas de empréstimo, assinaturas e compras parceladas de outra pessoa. Combustível é dividido em 4 semanas.</p>
     </details>
   </div>
 

@@ -508,6 +508,15 @@ class MetasRepository
         // Assinatura detectada: mesmo valor de uma assinatura ativa (Claro, ChatGPT, seguro…).
         $filtro .= " AND NOT EXISTS (SELECT 1 FROM pierre_assinaturas a WHERE a.user_id = pierre_transacoes.user_id
                          AND COALESCE(a.ativa, TRUE) AND ABS(a.valor - ABS(pierre_transacoes.valor)) < 0.01)";
+        // Contas pagas não são gasto do dia a dia: boleto ("Pagamento de conta …": carro, IPTU, proteção veicular),
+        // conta fixa cadastrada (mesmo valor) e parcela de empréstimo cadastrado, mesmo com categoria errada do banco.
+        $filtro .= " AND LOWER(descricao) !~ 'pagamento de (conta|boleto|t[ií]tulo)'
+            AND NOT EXISTS (SELECT 1 FROM contas_fixas cf WHERE cf.user_id = pierre_transacoes.user_id
+                         AND cf.ativo AND ABS(cf.valor - ABS(pierre_transacoes.valor)) < 0.01)
+            AND NOT EXISTS (SELECT 1 FROM emprestimos e WHERE e.user_id = pierre_transacoes.user_id AND e.ativo
+                         AND COALESCE(e.padrao_busca, '') <> ''
+                         AND LOWER(pierre_transacoes.descricao) LIKE '%' || SPLIT_PART(LOWER(e.padrao_busca), ' ', 1) || '%'
+                         AND ABS(pierre_transacoes.valor) BETWEEN e.valor_parcela * 0.9 AND e.valor_parcela * 1.05)";
 
         $diluir = "(COALESCE(LOWER(categoria), '') ~ '" . self::DILUIR_REGEX . "' OR LOWER(descricao) ~ '" . self::DILUIR_REGEX . "')";
         $s = $this->pdo->prepare(
