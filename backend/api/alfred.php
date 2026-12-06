@@ -11,6 +11,8 @@
  * POST atividade, ao_vivo
  * GET  pedidos         → pedidos feitos pelo celular (cada um entregue uma vez)
  * POST resposta {id, texto, ok}
+ * GET  documentos      → memória, regras, rotina… (versão + conteúdo)
+ * POST documento {chave, versao_base, op} → grava; conflito volta em 200 com conflito:true e o atual
  *
  * Acesso: cabeçalho X-Jarvis-Token (mesmo token de config/jarvis.php). Errado ou ausente → 404.
  * Respostas no formato {"ok": true, ...} que o alfred/mensagens/nuvem.py espera.
@@ -37,8 +39,8 @@ function sair(array $dados, int $codigo = 200): void
 
 $acao = (string)($_GET['acao'] ?? '');
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$soGet = ['buscar', 'decisoes', 'pedidos'];
-$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta'];
+$soGet = ['buscar', 'decisoes', 'pedidos', 'documentos'];
+$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento'];
 if (!in_array($acao, [...$soGet, ...$soPost], true)) sair(['erro' => 'ação desconhecida'], 404);
 if ($metodo !== (in_array($acao, $soGet, true) ? 'GET' : 'POST')) sair(['erro' => 'método não permitido'], 405);
 $b = $metodo === 'POST' ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : [];
@@ -58,6 +60,12 @@ try {
         case 'atividade': $alfred->atividade((array)($b['linhas'] ?? [])); sair(['ok' => true]);
         case 'ao_vivo':   $alfred->gravarAoVivo((array)($b['eventos'] ?? [])); sair(['ok' => true]);
         case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos()]);
+        case 'documentos': sair(['ok' => true, 'documentos' => $alfred->documentos((int)($_GET['desde'] ?? 0))]);
+        case 'documento':
+            try {
+                sair($alfred->gravarDocumento((string)($b['chave'] ?? ''), (int)($b['versao_base'] ?? -1),
+                    is_array($b['op'] ?? null) ? $b['op'] : [], 'mac'));   // conflito vem em 200 com conflito:true
+            } catch (DomainException $e) { sair(['erro' => $e->getMessage()], 400); }
         case 'resposta':
             $alfred->responderPedido((int)($b['id'] ?? 0), (string)($b['texto'] ?? ''), !empty($b['ok']));
             sair(['ok' => true]);

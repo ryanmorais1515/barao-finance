@@ -16,6 +16,7 @@ class AlfredService
     private const SEM_RESPOSTA = 'O Alfred não respondeu a tempo.';
     private const TTL_ENTRADA = 72 * 3600;
     private const PILHAS = ['voce', 'rascunho', 'ignorar'];
+    public const DOCUMENTOS = ['memoria', 'regras', 'identidade', 'rotina', 'atalhos', 'sugestoes'];
     private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro'];
 
     private PDO $pdo;
@@ -111,6 +112,16 @@ class AlfredService
               respondido_em BIGINT
             );
             CREATE INDEX IF NOT EXISTS ix_alfred_pedidos_estado ON alfred_pedidos (estado);
+            SQL));
+        // Memória, regras, rotina… do Alfred: o banco é a fonte principal, o Mac guarda cópia local.
+        schemaOnce($pdo, 'alfred_v3', fn() => $pdo->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS alfred_documentos (
+              chave VARCHAR(32) PRIMARY KEY,
+              conteudo TEXT NOT NULL,
+              versao INT NOT NULL,
+              atualizado_em BIGINT NOT NULL,
+              origem VARCHAR(16) NOT NULL
+            );
             SQL));
     }
 
@@ -526,6 +537,108 @@ class AlfredService
 
     // ───────────── Apoio ─────────────
     /** Barata (índices); roda no webhook e em cada chamada do Mac, dispensa cron. */
+    // ───────────── Documentos do Alfred (versão por documento) ─────────────
+    // O Mac e o painel mandam a versão em que se basearam e uma operação; só grava se a versão ainda é a atual.
+    // Em conflito devolve o atual: o Mac reaplica a mesma operação por cima (nenhuma edição apaga a outra).
+
+    public function documentos(int $desde = 0): array
+    {
+        $st = $this->pdo->prepare('SELECT chave, versao, conteudo, atualizado_em FROM alfred_documentos WHERE atualizado_em > ? ORDER BY chave');
+        $st->execute([$desde]);
+        return array_map(fn($r) => ['chave' => $r['chave'], 'versao' => (int)$r['versao'],
+            'conteudo' => json_decode($r['conteudo'], true) ?? [], 'atualizado_em' => (int)$r['atualizado_em']], $st->fetchAll());
+    }
+
+    private function documento(string $chave): array
+    {
+        $st = $this->pdo->prepare('SELECT versao, conteudo FROM alfred_documentos WHERE chave = ?');
+        $st->execute([$chave]);
+        $r = $st->fetch();
+        return $r ? ['versao' => (int)$r['versao'], 'conteudo' => json_decode($r['conteudo'], true) ?? []]
+                  : ['versao' => 0, 'conteudo' => []];
+    }
+
+    public static function aplicarOperacao($conteudo, array $op)
+    {
+        $lista = is_array($conteudo) ? array_values($conteudo) : [];
+        $indice = fn() => (is_int($op['indice'] ?? null) && array_key_exists($op['indice'], $lista))
+            ? $op['indice'] : throw new DomainException('Item não encontrado.', 400);
+        switch ($op['op'] ?? '') {
+            case 'substituir_tudo':
+                if (!array_key_exists('conteudo', $op)) throw new DomainException('Falta o conteúdo.', 400);
+                return $op['conteudo'];
+            case 'acrescentar':
+                if (!is_array($op['item'] ?? null)) throw new DomainException('Falta o item.', 400);
+                $lista[] = $op['item'];
+                return $lista;
+            case 'remover_contendo':
+                $campo = (string)($op['campo'] ?? ''); $trecho = mb_strtolower((string)($op['trecho'] ?? ''));
+                if ($trecho === '') throw new DomainException('Falta o trecho.', 400);
+                return array_values(array_filter($lista, fn($i) => !str_contains(mb_strtolower((string)($i[$campo] ?? '')), $trecho)));
+            case 'remover_chave':
+                $campo = (string)($op['campo'] ?? ''); $valor = (string)($op['valor'] ?? '');
+                return array_values(array_filter($lista, fn($i) => (string)($i[$campo] ?? '') !== $valor));
+            case 'remover_indice':
+                array_splice($lista, $indice(), 1);
+                return $lista;
+            case 'editar_indice':
+                $i = $indice(); $texto = trim((string)($op['texto'] ?? ''));
+                if ($texto === '' || !is_string($op['campo'] ?? null)) throw new DomainException('Texto vazio.', 400);
+                $lista[$i][$op['campo']] = $texto;
+                return $lista;
+        }
+        throw new DomainException('Operação desconhecida.', 400);
+    }
+
+    public function gravarDocumento(string $chave, int $versaoBase, array $op, string $origem): array
+    {
+        if (!in_array($chave, self::DOCUMENTOS, true)) throw new DomainException('Documento desconhecido.', 400);
+        $atual = $this->documento($chave);
+        if ($atual['versao'] !== $versaoBase) return ['ok' => false, 'conflito' => true] + $atual;
+        $novo = self::aplicarOperacao($atual['conteudo'], $op);
+        $json = json_encode($novo, JSON_UNESCAPED_UNICODE);
+        $versao = $versaoBase + 1;
+        try {
+            if ($versaoBase === 0) {
+                $this->pdo->prepare('INSERT INTO alfred_documentos (chave, conteudo, versao, atualizado_em, origem) VALUES (?, ?, 1, ?, ?)')
+                    ->execute([$chave, $json, $this->agora(), $origem]);
+                $gravou = true;
+            } else {
+                $st = $this->pdo->prepare('UPDATE alfred_documentos SET conteudo = ?, versao = ?, atualizado_em = ?, origem = ?
+                                           WHERE chave = ? AND versao = ?');
+                $st->execute([$json, $versao, $this->agora(), $origem, $chave, $versaoBase]);
+                $gravou = $st->rowCount() === 1;
+            }
+        } catch (PDOException $e) {
+            $gravou = false;   // outro gravou a versão 1 ao mesmo tempo
+        }
+        if (!$gravou) return ['ok' => false, 'conflito' => true] + $this->documento($chave);
+        return ['ok' => true, 'versao' => $versao, 'conteudo' => $novo];
+    }
+
+    /** Para o painel: o que o Alfred sabe, com as versões (para editar). */
+    public function memoria(): array
+    {
+        $r = [];
+        foreach (self::DOCUMENTOS as $c) $r[$c] = $this->documento($c);
+        return $r;
+    }
+
+    /** Painel: só apaga/edita memórias e regras e apaga atalhos. */
+    public function editarMemoria(array $b): array
+    {
+        $chave = (string)($b['chave'] ?? '');
+        $op = is_array($b['op'] ?? null) ? $b['op'] : [];
+        $permitidas = ['memoria' => ['remover_indice', 'editar_indice'], 'regras' => ['remover_indice', 'editar_indice'],
+                       'atalhos' => ['remover_chave']];
+        if (!in_array($op['op'] ?? '', $permitidas[$chave] ?? [], true)) throw new DomainException('Edição não permitida.', 400);
+        if ($chave !== 'atalhos') $op['campo'] = $chave === 'memoria' ? 'fato' : 'regra';
+        else $op['campo'] = 'nome';
+        $r = $this->gravarDocumento($chave, (int)($b['versao_base'] ?? -1), $op, 'painel');
+        if (!$r['ok']) throw new DomainException('Mudou enquanto você editava. Atualize e tente de novo.', 409);
+        return $r;
+    }
+
     public function faxina(): void
     {
         $t = $this->agora();

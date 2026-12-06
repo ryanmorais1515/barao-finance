@@ -34,6 +34,10 @@ function banco(): PDO
         estado TEXT NOT NULL DEFAULT 'novo', resposta TEXT, criado_em INTEGER NOT NULL, respondido_em INTEGER)");
     $pdo->exec("CREATE TABLE alfred_ao_vivo (id INTEGER PRIMARY KEY AUTOINCREMENT, quando REAL NOT NULL, tipo TEXT NOT NULL,
         texto TEXT NOT NULL DEFAULT '', valor REAL)");
+    $pdo->exec("CREATE TABLE alfred_documentos (chave TEXT PRIMARY KEY, conteudo TEXT NOT NULL, versao INTEGER NOT NULL,
+        atualizado_em INTEGER NOT NULL, origem TEXT NOT NULL)");
+    $pdo->exec("CREATE TABLE alfred_cerebro (caminho TEXT PRIMARY KEY, conteudo TEXT NOT NULL, binario INTEGER NOT NULL,
+        hash TEXT NOT NULL, tamanho INTEGER NOT NULL, atualizado_em INTEGER NOT NULL, apagado_em INTEGER)");
     return $pdo;
 }
 
@@ -209,6 +213,35 @@ ok(count($s->pedidosNovos()) === 1, 'Mac pega um pedido por vez');
 for ($i = 0; $i < 35; $i++) $s->pedir("p$i");
 $c = $s->conversa();
 ok(count($c) === 30 && $c[0]['id'] < $c[29]['id'], 'conversa: últimos 30 em ordem');
+
+// ── Documentos versionados (memória, regras, rotina…) ──
+$t = 1_800_000_000;
+$s = new AlfredService(banco(), null, $relogio);
+$r = $s->gravarDocumento('memoria', 0, ['op' => 'substituir_tudo', 'conteudo' => [['fato' => 'a']]], 'mac');
+ok($r['ok'] === true && $r['versao'] === 1, 'documento novo → versão 1');
+$r = $s->gravarDocumento('memoria', 0, ['op' => 'substituir_tudo', 'conteudo' => [['fato' => 'z']]], 'mac');
+ok(($r['conflito'] ?? false) === true && $r['versao'] === 1 && $r['conteudo'] === [['fato' => 'a']], 'base velha → conflito com o atual');
+$r = $s->gravarDocumento('memoria', 1, ['op' => 'acrescentar', 'item' => ['fato' => 'b']], 'mac');
+ok($r['versao'] === 2 && count($r['conteudo']) === 2, 'acrescentar');
+$r = $s->gravarDocumento('memoria', 2, ['op' => 'remover_contendo', 'campo' => 'fato', 'trecho' => 'A'], 'mac');
+ok($r['conteudo'] === [['fato' => 'b']], 'remover_contendo sem diferenciar maiúsculas');
+$r = $s->gravarDocumento('memoria', 3, ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'fato', 'texto' => 'c'], 'painel');
+ok($r['conteudo'] === [['fato' => 'c']], 'editar_indice');
+ok(codigo(fn() => $s->gravarDocumento('memoria', 4, ['op' => 'remover_indice', 'indice' => 5], 'mac')) === 400, 'índice inválido → 400');
+ok(codigo(fn() => $s->gravarDocumento('senhas', 0, ['op' => 'substituir_tudo', 'conteudo' => []], 'mac')) === 400, 'chave desconhecida → 400');
+ok(codigo(fn() => $s->gravarDocumento('memoria', 4, ['op' => 'inventada'], 'mac')) === 400, 'operação desconhecida → 400');
+$s->gravarDocumento('atalhos', 0, ['op' => 'substituir_tudo', 'conteudo' => [['nome' => 'cinema'], ['nome' => 'foco']]], 'mac');
+$r = $s->gravarDocumento('atalhos', 1, ['op' => 'remover_chave', 'campo' => 'nome', 'valor' => 'cinema'], 'mac');
+ok($r['conteudo'] === [['nome' => 'foco']], 'remover_chave');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'identidade', 'versao_base' => 0, 'op' => ['op' => 'substituir_tudo', 'conteudo' => []]])) === 400, 'painel não edita identidade');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => 'x']]])) === 400, 'painel não acrescenta');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 1, 'op' => ['op' => 'remover_indice', 'indice' => 0]])) === 409, 'painel com base velha → 409');
+ok(($s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' => 'remover_indice', 'indice' => 0]])['versao'] ?? 0) === 5, 'painel apaga memória');
+$docs = $s->documentos(0);
+ok(count($docs) === 2 && is_array($docs[0]['conteudo']), 'documentos devolve as chaves com conteúdo');
+ok($s->documentos($t) === [], 'documentos desde agora → vazio');
+$m = $s->memoria();
+ok($m['memoria']['versao'] === 5 && $m['regras']['versao'] === 0 && $m['regras']['conteudo'] === [], 'memoria() para o painel');
 
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);
