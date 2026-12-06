@@ -510,6 +510,9 @@ class MetasRepository
                          AND COALESCE(a.ativa, TRUE) AND ABS(a.valor - ABS(pierre_transacoes.valor)) < 0.01)";
         // Contas pagas não são gasto do dia a dia: boleto ("Pagamento de conta …": carro, IPTU, proteção veicular),
         // conta fixa cadastrada (mesmo valor) e parcela de empréstimo cadastrado, mesmo com categoria errada do banco.
+        // Custos do banco (anuidade, tarifa, juros, IOF, seguro) também não são supérfluo; seguem visíveis em Transações.
+        $filtro .= " AND COALESCE(LOWER(categoria), '') !~ '(taxa|tarifa|juros|imposto|seguro)'
+            AND LOWER(descricao) !~ '(anuidade|tarifa|juros|\\miof\\M)'";
         $filtro .= " AND LOWER(descricao) !~ 'pagamento de (conta|boleto|t[ií]tulo)'
             AND NOT EXISTS (SELECT 1 FROM contas_fixas cf WHERE cf.user_id = pierre_transacoes.user_id
                          AND cf.ativo AND ABS(cf.valor - ABS(pierre_transacoes.valor)) < 0.01)
