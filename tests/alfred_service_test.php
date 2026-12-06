@@ -35,7 +35,7 @@ function banco(): PDO
     $pdo->exec("CREATE TABLE alfred_ao_vivo (id INTEGER PRIMARY KEY AUTOINCREMENT, quando REAL NOT NULL, tipo TEXT NOT NULL,
         texto TEXT NOT NULL DEFAULT '', valor REAL)");
     $pdo->exec("CREATE TABLE alfred_documentos (chave TEXT PRIMARY KEY, conteudo TEXT NOT NULL, versao INTEGER NOT NULL,
-        atualizado_em INTEGER NOT NULL, origem TEXT NOT NULL)");
+        atualizado_em INTEGER NOT NULL, origem TEXT NOT NULL, ops TEXT NOT NULL DEFAULT '[]')");
     $pdo->exec("CREATE TABLE alfred_cerebro (caminho TEXT PRIMARY KEY, conteudo TEXT NOT NULL, binario INTEGER NOT NULL,
         hash TEXT NOT NULL, tamanho INTEGER NOT NULL, atualizado_em INTEGER NOT NULL, apagado_em INTEGER)");
     return $pdo;
@@ -240,6 +240,10 @@ ok(($s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' =
 $docs = $s->documentos(0);
 ok(count($docs) === 2 && is_array($docs[0]['conteudo']), 'documentos devolve as chaves com conteúdo');
 ok($s->documentos($t) === [], 'documentos desde agora → vazio');
+$s2 = new AlfredService(banco(), null, $relogio);
+$s2->gravarDocumento('regras', 0, ['op' => 'acrescentar', 'item' => ['regra' => 'r'], 'id' => 'op1'], 'mac');
+$r = $s2->gravarDocumento('regras', 0, ['op' => 'acrescentar', 'item' => ['regra' => 'r'], 'id' => 'op1'], 'mac');
+ok($r['ok'] === true && $r['versao'] === 1 && count($r['conteudo']) === 1, 'reenvio do mesmo id não duplica');
 $m = $s->memoria();
 ok($m['memoria']['versao'] === 5 && $m['regras']['versao'] === 0 && $m['regras']['conteudo'] === [], 'memoria() para o painel');
 
@@ -251,7 +255,7 @@ $arq = fn($c, $txt = 'x') => ['caminho' => $c, 'conteudo' => $txt, 'binario' => 
 $s->cerebroGravar([$arq('a.md'), $arq('../x.md'), $arq('/etc/y.md'), $arq('')], []);
 ok(array_keys($s->cerebroHashes()) === ['a.md'], 'caminho perigoso ignorado');
 $s->cerebroGravar([], ['a.md']);
-ok($s->cerebroHashes() === [] && $s->cerebroBaixar(0)['arquivos'] === [], 'apagado some das listas');
+ok($s->cerebroHashes() === [] && $s->cerebroBaixar('')['arquivos'] === [], 'apagado some das listas');
 ok((int)$pdo->query("SELECT COUNT(*) FROM alfred_cerebro")->fetchColumn() === 1, 'apagado continua guardado');
 $s->cerebroGravar([$arq('a.md', 'novo')], []);
 ok(($s->cerebroHashes()['a.md'] ?? '') === md5('novo'), 'regravar ressuscita');
@@ -260,8 +264,11 @@ $t += 86400 * 31;
 $s->faxina();
 ok((int)$pdo->query("SELECT COUNT(*) FROM alfred_cerebro")->fetchColumn() === 0, 'apagado há 31 dias sai de vez');
 $s->cerebroGravar([$arq('b.md'), $arq('c.md'), $arq('d/e.md')], []);
-$p0 = $s->cerebroBaixar(0, 2); $p1 = $s->cerebroBaixar(1, 2);
-ok(count($p0['arquivos']) === 2 && $p0['mais'] === true && count($p1['arquivos']) === 1 && $p1['mais'] === false, 'baixar paginado');
+$p0 = $s->cerebroBaixar('', 2); $p1 = $s->cerebroBaixar(end($p0['arquivos'])['caminho'], 2);
+ok(count($p0['arquivos']) === 2 && $p0['mais'] === true && count($p1['arquivos']) === 1 && $p1['mais'] === false, 'baixar paginado por tamanho');
+$s->cerebroGravar([$arq('z.bin', str_repeat('x', 10))], []);
+$pz = $s->cerebroBaixar('d/e.md', 3);
+ok(count($pz['arquivos']) === 1 && $pz['arquivos'][0]['caminho'] === 'z.bin', 'arquivo maior que a página vem sozinho');
 ok($p0['arquivos'][0]['caminho'] === 'b.md' && $p0['arquivos'][0]['binario'] === false, 'baixar ordenado com binario');
 $s->gravarAoVivo([['tipo' => 'memoria', 'texto' => 'salva — x'], ['tipo' => 'pedido', 'texto' => 'oi']]);
 $ev = $s->aoVivo(0)['eventos'];

@@ -122,7 +122,8 @@ class AlfredService
               conteudo TEXT NOT NULL,
               versao INT NOT NULL,
               atualizado_em BIGINT NOT NULL,
-              origem VARCHAR(16) NOT NULL
+              origem VARCHAR(16) NOT NULL,
+              ops TEXT NOT NULL DEFAULT '[]'   -- ids das últimas operações (reenvio do Mac não duplica)
             );
             SQL));
         // Backup do cofre do Obsidian (o Mac envia o que mudou; apagados ficam 30 dias).
@@ -565,11 +566,12 @@ class AlfredService
 
     private function documento(string $chave): array
     {
-        $st = $this->pdo->prepare('SELECT versao, conteudo FROM alfred_documentos WHERE chave = ?');
+        $st = $this->pdo->prepare('SELECT versao, conteudo, ops FROM alfred_documentos WHERE chave = ?');
         $st->execute([$chave]);
         $r = $st->fetch();
-        return $r ? ['versao' => (int)$r['versao'], 'conteudo' => json_decode($r['conteudo'], true) ?? []]
-                  : ['versao' => 0, 'conteudo' => []];
+        return $r ? ['versao' => (int)$r['versao'], 'conteudo' => json_decode($r['conteudo'], true) ?? [],
+                     'ops' => json_decode((string)$r['ops'], true) ?: []]
+                  : ['versao' => 0, 'conteudo' => [], 'ops' => []];
     }
 
     public static function aplicarOperacao($conteudo, array $op)
@@ -608,25 +610,30 @@ class AlfredService
     {
         if (!in_array($chave, self::DOCUMENTOS, true)) throw new DomainException('Documento desconhecido.', 400);
         $atual = $this->documento($chave);
+        $id = is_string($op['id'] ?? null) ? substr($op['id'], 0, 64) : '';
+        $ops = $atual['ops']; unset($atual['ops']);
+        if ($id !== '' && in_array($id, $ops, true)) return ['ok' => true] + $atual;   // reenvio: já aplicada
         if ($atual['versao'] !== $versaoBase) return ['ok' => false, 'conflito' => true] + $atual;
         $novo = self::aplicarOperacao($atual['conteudo'], $op);
         $json = json_encode($novo, JSON_UNESCAPED_UNICODE);
+        if ($id !== '') $ops = array_slice([...$ops, $id], -50);
+        $opsJson = json_encode($ops);
         $versao = $versaoBase + 1;
         try {
             if ($versaoBase === 0) {
-                $this->pdo->prepare('INSERT INTO alfred_documentos (chave, conteudo, versao, atualizado_em, origem) VALUES (?, ?, 1, ?, ?)')
-                    ->execute([$chave, $json, $this->agora(), $origem]);
+                $this->pdo->prepare('INSERT INTO alfred_documentos (chave, conteudo, versao, atualizado_em, origem, ops) VALUES (?, ?, 1, ?, ?, ?)')
+                    ->execute([$chave, $json, $this->agora(), $origem, $opsJson]);
                 $gravou = true;
             } else {
-                $st = $this->pdo->prepare('UPDATE alfred_documentos SET conteudo = ?, versao = ?, atualizado_em = ?, origem = ?
+                $st = $this->pdo->prepare('UPDATE alfred_documentos SET conteudo = ?, versao = ?, atualizado_em = ?, origem = ?, ops = ?
                                            WHERE chave = ? AND versao = ?');
-                $st->execute([$json, $versao, $this->agora(), $origem, $chave, $versaoBase]);
+                $st->execute([$json, $versao, $this->agora(), $origem, $opsJson, $chave, $versaoBase]);
                 $gravou = $st->rowCount() === 1;
             }
         } catch (PDOException $e) {
             $gravou = false;   // outro gravou a versão 1 ao mesmo tempo
         }
-        if (!$gravou) return ['ok' => false, 'conflito' => true] + $this->documento($chave);
+        if (!$gravou) { $d = $this->documento($chave); unset($d['ops']); return ['ok' => false, 'conflito' => true] + $d; }
         return ['ok' => true, 'versao' => $versao, 'conteudo' => $novo];
     }
 
@@ -634,7 +641,7 @@ class AlfredService
     public function memoria(): array
     {
         $r = [];
-        foreach (self::DOCUMENTOS as $c) $r[$c] = $this->documento($c);
+        foreach (self::DOCUMENTOS as $c) { $r[$c] = $this->documento($c); unset($r[$c]['ops']); }
         return $r;
     }
 
@@ -686,19 +693,27 @@ class AlfredService
         return $n;
     }
 
-    public function cerebroBaixar(int $pagina, int $porPagina = 50): array
+    /** Restaurar: arquivos depois de `$depois` (ordem de caminho), em páginas de até ~4 MB (sempre ao menos um). */
+    public function cerebroBaixar(string $depois = '', int $limiteBytes = 4_000_000): array
     {
-        $porPagina = max(1, min($porPagina, 200));
-        $st = $this->pdo->prepare('SELECT caminho, conteudo, binario FROM alfred_cerebro WHERE apagado_em IS NULL
-                                   ORDER BY caminho LIMIT ? OFFSET ?');
-        $st->bindValue(1, $porPagina + 1, PDO::PARAM_INT);
-        $st->bindValue(2, max(0, $pagina) * $porPagina, PDO::PARAM_INT);
-        $st->execute();
-        $l = $st->fetchAll();
-        $mais = count($l) > $porPagina;
-        $l = array_slice($l, 0, $porPagina);
-        return ['arquivos' => array_map(fn($r) => ['caminho' => $r['caminho'], 'conteudo' => $r['conteudo'],
-            'binario' => (bool)(int)$r['binario']], $l), 'mais' => $mais];
+        $st = $this->pdo->prepare('SELECT caminho, tamanho FROM alfred_cerebro WHERE apagado_em IS NULL AND caminho > ?
+                                   ORDER BY caminho LIMIT 500');
+        $st->execute([$depois]);
+        $todos = $st->fetchAll();
+        $escolhidos = []; $total = 0;
+        foreach ($todos as $l) {
+            if ($escolhidos && $total + (int)$l['tamanho'] > $limiteBytes) break;
+            $escolhidos[] = $l['caminho']; $total += (int)$l['tamanho'];
+        }
+        $arquivos = [];
+        if ($escolhidos) {
+            $q = $this->pdo->prepare('SELECT caminho, conteudo, binario FROM alfred_cerebro WHERE caminho IN ('
+                . implode(',', array_fill(0, count($escolhidos), '?')) . ') ORDER BY caminho');
+            $q->execute($escolhidos);
+            $arquivos = array_map(fn($r) => ['caminho' => $r['caminho'], 'conteudo' => $r['conteudo'],
+                'binario' => (bool)(int)$r['binario']], $q->fetchAll());
+        }
+        return ['arquivos' => $arquivos, 'mais' => count($escolhidos) < count($todos)];
     }
 
     public function faxina(): void

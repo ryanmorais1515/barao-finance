@@ -12,7 +12,7 @@
  * GET  pedidos         → pedidos feitos pelo celular (cada um entregue uma vez)
  * POST resposta {id, texto, ok}
  * GET  documentos      → memória, regras, rotina… (versão + conteúdo)
- * GET  cerebro_hashes  → {caminho: hash} do backup do Obsidian · GET cerebro_baixar&pagina=N (restaurar)
+ * GET  cerebro_hashes  → {caminho: hash} do backup do Obsidian · GET cerebro_baixar&depois=CAMINHO (restaurar, ~4 MB por vez)
  * POST cerebro {arquivos:[{caminho, conteudo, binario, hash}], apagados:[caminho]}
  * POST documento {chave, versao_base, op} → grava; conflito volta em 200 com conflito:true e o atual
  *
@@ -64,7 +64,7 @@ try {
         case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos()]);
         case 'documentos': sair(['ok' => true, 'documentos' => $alfred->documentos((int)($_GET['desde'] ?? 0))]);
         case 'cerebro_hashes': sair(['ok' => true, 'hashes' => (object)$alfred->cerebroHashes()]);
-        case 'cerebro_baixar': sair(['ok' => true] + $alfred->cerebroBaixar((int)($_GET['pagina'] ?? 0)));
+        case 'cerebro_baixar': sair(['ok' => true] + $alfred->cerebroBaixar((string)($_GET['depois'] ?? '')));
         case 'cerebro':
             sair(['ok' => true, 'gravados' => $alfred->cerebroGravar((array)($b['arquivos'] ?? []), (array)($b['apagados'] ?? []))]);
         case 'documento':
