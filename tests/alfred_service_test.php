@@ -220,19 +220,19 @@ $s = new AlfredService(banco(), null, $relogio);
 $r = $s->gravarDocumento('memoria', 0, ['op' => 'substituir_tudo', 'conteudo' => [['fato' => 'a']]], 'mac');
 ok($r['ok'] === true && $r['versao'] === 1, 'documento novo → versão 1');
 $r = $s->gravarDocumento('memoria', 0, ['op' => 'substituir_tudo', 'conteudo' => [['fato' => 'z']]], 'mac');
-ok(($r['conflito'] ?? false) === true && $r['versao'] === 1 && $r['conteudo'] === [['fato' => 'a']], 'base velha → conflito com o atual');
+ok(($r['conflito'] ?? false) === true && $r['versao'] === 1 && json_encode($r['conteudo']) === json_encode([['fato' => 'a']]), 'base velha → conflito com o atual');
 $r = $s->gravarDocumento('memoria', 1, ['op' => 'acrescentar', 'item' => ['fato' => 'b']], 'mac');
 ok($r['versao'] === 2 && count($r['conteudo']) === 2, 'acrescentar');
 $r = $s->gravarDocumento('memoria', 2, ['op' => 'remover_contendo', 'campo' => 'fato', 'trecho' => 'A'], 'mac');
-ok($r['conteudo'] === [['fato' => 'b']], 'remover_contendo sem diferenciar maiúsculas');
+ok(json_encode($r['conteudo']) === json_encode([['fato' => 'b']]), 'remover_contendo sem diferenciar maiúsculas');
 $r = $s->gravarDocumento('memoria', 3, ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'fato', 'texto' => 'c'], 'painel');
-ok($r['conteudo'] === [['fato' => 'c']], 'editar_indice');
+ok(json_encode($r['conteudo']) === json_encode([['fato' => 'c']]), 'editar_indice');
 ok(codigo(fn() => $s->gravarDocumento('memoria', 4, ['op' => 'remover_indice', 'indice' => 5], 'mac')) === 400, 'índice inválido → 400');
 ok(codigo(fn() => $s->gravarDocumento('senhas', 0, ['op' => 'substituir_tudo', 'conteudo' => []], 'mac')) === 400, 'chave desconhecida → 400');
 ok(codigo(fn() => $s->gravarDocumento('memoria', 4, ['op' => 'inventada'], 'mac')) === 400, 'operação desconhecida → 400');
 $s->gravarDocumento('atalhos', 0, ['op' => 'substituir_tudo', 'conteudo' => [['nome' => 'cinema'], ['nome' => 'foco']]], 'mac');
 $r = $s->gravarDocumento('atalhos', 1, ['op' => 'remover_chave', 'campo' => 'nome', 'valor' => 'cinema'], 'mac');
-ok($r['conteudo'] === [['nome' => 'foco']], 'remover_chave');
+ok(json_encode($r['conteudo']) === json_encode([['nome' => 'foco']]), 'remover_chave');
 ok(codigo(fn() => $s->editarMemoria(['chave' => 'identidade', 'versao_base' => 0, 'op' => ['op' => 'substituir_tudo', 'conteudo' => []]])) === 400, 'painel não edita identidade');
 ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => 'x']]])) === 400, 'painel não acrescenta');
 ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 1, 'op' => ['op' => 'remover_indice', 'indice' => 0]])) === 409, 'painel com base velha → 409');
@@ -273,6 +273,24 @@ ok($p0['arquivos'][0]['caminho'] === 'b.md' && $p0['arquivos'][0]['binario'] ===
 $s->gravarAoVivo([['tipo' => 'memoria', 'texto' => 'salva — x'], ['tipo' => 'pedido', 'texto' => 'oi']]);
 $ev = $s->aoVivo(0)['eventos'];
 ok(count($ev) === 2 && $ev[0]['tipo'] === 'memoria', 'ao vivo aceita tipos novos');
+
+// ── Objetos JSON preservados (chaves numéricas e {} não viram lista) ──
+$t = 1_800_000_000;
+$s = new AlfredService(banco(), null, $relogio);
+$rotina = '{"expediente":{"0":["07:00","18:00"],"4":["07:00","17:06"]},"excecoes":{}}';
+$corpo = json_decode('{"chave":"rotina","versao_base":0,"op":{"op":"substituir_tudo","conteudo":' . $rotina . '}}');
+$s->gravarDocumento($corpo->chave, $corpo->versao_base, (array)$corpo->op, 'mac');
+$doc = $s->documentos(0)[0];
+ok(json_encode($doc['conteudo']) === $rotina, 'rotina volta do banco como objeto');
+$atalho = '[{"nome":"foco","passos":[{"acao":"x","args":{}}]}]';
+$corpo = json_decode('{"op":{"op":"substituir_tudo","conteudo":' . $atalho . '}}');
+$s->gravarDocumento('atalhos', 0, (array)$corpo->op, 'mac');
+$item = json_decode('{"op":{"op":"acrescentar","item":{"nome":"cinema","passos":[{"acao":"y","args":{}}]}}}');
+$r = $s->gravarDocumento('atalhos', 1, (array)$item->op, 'mac');
+ok(json_encode($r['conteudo']) === '[{"nome":"foco","passos":[{"acao":"x","args":{}}]},{"nome":"cinema","passos":[{"acao":"y","args":{}}]}]', 'args {} continua objeto');
+$r = $s->gravarDocumento('atalhos', 2, ['op' => 'remover_chave', 'campo' => 'nome', 'valor' => 'foco'], 'mac');
+ok(json_encode($r['conteudo']) === '[{"nome":"cinema","passos":[{"acao":"y","args":{}}]}]', 'remover_chave com objetos');
+ok(json_encode($s->memoria()['rotina']['conteudo']) === $rotina, 'painel recebe a rotina como objeto');
 
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

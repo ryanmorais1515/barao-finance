@@ -561,7 +561,7 @@ class AlfredService
         $st = $this->pdo->prepare('SELECT chave, versao, conteudo, atualizado_em FROM alfred_documentos WHERE atualizado_em > ? ORDER BY chave');
         $st->execute([$desde]);
         return array_map(fn($r) => ['chave' => $r['chave'], 'versao' => (int)$r['versao'],
-            'conteudo' => json_decode($r['conteudo'], true) ?? [], 'atualizado_em' => (int)$r['atualizado_em']], $st->fetchAll());
+            'conteudo' => json_decode($r['conteudo']) ?? [], 'atualizado_em' => (int)$r['atualizado_em']], $st->fetchAll());
     }
 
     private function documento(string $chave): array
@@ -569,11 +569,19 @@ class AlfredService
         $st = $this->pdo->prepare('SELECT versao, conteudo, ops FROM alfred_documentos WHERE chave = ?');
         $st->execute([$chave]);
         $r = $st->fetch();
-        return $r ? ['versao' => (int)$r['versao'], 'conteudo' => json_decode($r['conteudo'], true) ?? [],
+        // sem `true`: objetos JSON viram stdClass e voltam como objeto ({"0": ...} e {} não viram lista)
+        return $r ? ['versao' => (int)$r['versao'], 'conteudo' => json_decode($r['conteudo']) ?? [],
                      'ops' => json_decode((string)$r['ops'], true) ?: []]
                   : ['versao' => 0, 'conteudo' => [], 'ops' => []];
     }
 
+    private static function campo($item, string $campo): string
+    {
+        $v = is_object($item) ? ($item->$campo ?? '') : (is_array($item) ? ($item[$campo] ?? '') : '');
+        return is_scalar($v) ? (string)$v : '';
+    }
+
+    /** Itens podem ser stdClass (vindos do banco/da API) ou arrays (testes); conteúdo e itens passam intactos. */
     public static function aplicarOperacao($conteudo, array $op)
     {
         $lista = is_array($conteudo) ? array_values($conteudo) : [];
@@ -584,23 +592,24 @@ class AlfredService
                 if (!array_key_exists('conteudo', $op)) throw new DomainException('Falta o conteúdo.', 400);
                 return $op['conteudo'];
             case 'acrescentar':
-                if (!is_array($op['item'] ?? null)) throw new DomainException('Falta o item.', 400);
+                if (!is_array($op['item'] ?? null) && !is_object($op['item'] ?? null)) throw new DomainException('Falta o item.', 400);
                 $lista[] = $op['item'];
                 return $lista;
             case 'remover_contendo':
                 $campo = (string)($op['campo'] ?? ''); $trecho = mb_strtolower((string)($op['trecho'] ?? ''));
                 if ($trecho === '') throw new DomainException('Falta o trecho.', 400);
-                return array_values(array_filter($lista, fn($i) => !str_contains(mb_strtolower((string)($i[$campo] ?? '')), $trecho)));
+                return array_values(array_filter($lista, fn($i) => !str_contains(mb_strtolower(self::campo($i, $campo)), $trecho)));
             case 'remover_chave':
                 $campo = (string)($op['campo'] ?? ''); $valor = (string)($op['valor'] ?? '');
-                return array_values(array_filter($lista, fn($i) => (string)($i[$campo] ?? '') !== $valor));
+                return array_values(array_filter($lista, fn($i) => self::campo($i, $campo) !== $valor));
             case 'remover_indice':
                 array_splice($lista, $indice(), 1);
                 return $lista;
             case 'editar_indice':
                 $i = $indice(); $texto = trim((string)($op['texto'] ?? ''));
                 if ($texto === '' || !is_string($op['campo'] ?? null)) throw new DomainException('Texto vazio.', 400);
-                $lista[$i][$op['campo']] = $texto;
+                if (is_object($lista[$i])) { $lista[$i] = clone $lista[$i]; $lista[$i]->{$op['campo']} = $texto; }
+                else $lista[$i][$op['campo']] = $texto;
                 return $lista;
         }
         throw new DomainException('Operação desconhecida.', 400);

@@ -45,7 +45,8 @@ $soGet = ['buscar', 'decisoes', 'pedidos', 'documentos', 'cerebro_hashes', 'cere
 $soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento', 'cerebro'];
 if (!in_array($acao, [...$soGet, ...$soPost], true)) sair(['erro' => 'ação desconhecida'], 404);
 if ($metodo !== (in_array($acao, $soGet, true) ? 'GET' : 'POST')) sair(['erro' => 'método não permitido'], 405);
-$b = $metodo === 'POST' ? (json_decode((string)file_get_contents('php://input'), true) ?: []) : [];
+$cru = $metodo === 'POST' ? (string)file_get_contents('php://input') : '';
+$b = json_decode($cru, true) ?: [];
 
 try {
     $alfred = AlfredService::doConfig();
@@ -69,8 +70,10 @@ try {
             sair(['ok' => true, 'gravados' => $alfred->cerebroGravar((array)($b['arquivos'] ?? []), (array)($b['apagados'] ?? []))]);
         case 'documento':
             try {
+                // op lida sem `true`: o conteúdo mantém objetos JSON como objetos (rotina, args {} dos atalhos)
+                $op = json_decode($cru)->op ?? null;
                 sair($alfred->gravarDocumento((string)($b['chave'] ?? ''), (int)($b['versao_base'] ?? -1),
-                    is_array($b['op'] ?? null) ? $b['op'] : [], 'mac'));   // conflito vem em 200 com conflito:true
+                    is_object($op) ? (array)$op : [], 'mac'));   // conflito vem em 200 com conflito:true
             } catch (DomainException $e) { sair(['erro' => $e->getMessage()], 400); }
         case 'resposta':
             $alfred->responderPedido((int)($b['id'] ?? 0), (string)($b['texto'] ?? ''), !empty($b['ok']));
