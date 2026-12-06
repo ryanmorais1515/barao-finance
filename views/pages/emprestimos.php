@@ -294,7 +294,7 @@
       }
 
       corpo.appendChild(el('div', 'nota', c.forma === 'folha'
-        ? 'Vem descontado do salário: não aparece no extrato, então as parcelas pagas contam pelo calendário.'
+        ? 'Vem descontado do salário: a parcela do mês conta como paga quando o salário cai na conta.'
         : c.origem_pagas === 'extrato'
         ? `Parcelas pagas contadas pelo seu extrato (o calendário indicaria ${c.pagas_calendario}).`
         : 'Parcelas pagas contadas pelos vencimentos que já passaram' + (c.pagas_extrato ? ` (o extrato mostra ${c.pagas_extrato} pagamento(s) recentes).` : '. Se pagou fora de dia, ajuste a data da 1ª parcela.')));

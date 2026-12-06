@@ -199,6 +199,7 @@ class EmprestimosRepository
     {
         $fuso = new DateTimeZone('America/Sao_Paulo');
         $hoje = new DateTimeImmutable('today', $fuso);
+        $marcas = $this->marcasManuais();
         $out = [];
         foreach ($this->carregarContratos() as $r) {
             $total   = (int)$r['total_parcelas'];
@@ -211,6 +212,15 @@ class EmprestimosRepository
             // a "próxima parcela" para o passado. Pagamentos feitos por contas não conectadas também não aparecem lá.
             $pelaCalendario = 0;
             while ($pelaCalendario < $totalEf && $inicio->modify('+' . $pelaCalendario . ' months') <= $hoje) $pelaCalendario++;
+            // Parcela que ainda vai vencer, mas já foi paga: marcada à mão em Pagamentos, salário caiu (consignado)
+            // ou débito antecipado no extrato. A marcação manual sempre vale.
+            while ($pelaCalendario < $totalEf) {
+                $venc = $inicio->modify('+' . $pelaCalendario . ' months');
+                if ($venc > $hoje->modify('+45 days')) break;
+                $paga = $marcas[$r['id']][$venc->format('Y-m')] ?? ($this->pagoEm($r, $venc->format('Y-m-d'), $parcela) !== null);
+                if (!$paga) break;
+                $pelaCalendario++;
+            }
 
             $peloExtrato = 0;
             if ($r['padrao_busca']) {
@@ -266,6 +276,51 @@ class EmprestimosRepository
             ];
         }
         return $out;
+    }
+
+    /** Parcelas marcadas à mão em Pagamentos: [emprestimo_id][AAAA-MM] => pago? */
+    private function marcasManuais(): array
+    {
+        if (!$this->pdo->query("SELECT to_regclass('pagamentos_marcados') IS NOT NULL")->fetchColumn()) return [];
+        $s = $this->pdo->prepare("SELECT SUBSTRING(chave FROM 5) AS id, mes, pago FROM pagamentos_marcados WHERE user_id = :u AND chave LIKE 'emp:%'");
+        $s->execute([':u' => $this->userId]);
+        $out = [];
+        foreach ($s->fetchAll() as $m) $out[$m['id']][$m['mes']] = (bool)$m['pago'];
+        return $out;
+    }
+
+    /**
+     * Data em que a parcela que vence em $venc foi paga, ou null.
+     * Consignado: o salário caiu no mês (o desconto vem junto). Débito: o credor aparece no extrato perto do
+     * vencimento com o valor da parcela (pagar alguns dias antes dá desconto).
+     */
+    public function pagoEm(array $contrato, string $venc, float $valor): ?string
+    {
+        if (($contrato['forma'] ?? '') === 'folha') {
+            $s = $this->pdo->prepare(
+                "SELECT MIN(data)::text FROM pierre_transacoes
+                 WHERE user_id = :u AND tipo = 'CREDIT' AND valor > 0
+                   AND (LOWER(COALESCE(categoria, '')) ~ 'sal[aá]rio' OR LOWER(descricao) ~ 'liquido de vencimento|sal[aá]rio')
+                   AND data >= DATE_TRUNC('month', CAST(:d AS date)) AND data < DATE_TRUNC('month', CAST(:d2 AS date)) + INTERVAL '1 month'"
+            );
+            $s->execute([':u' => $this->userId, ':d' => $venc, ':d2' => $venc]);
+            return $s->fetchColumn() ?: null;
+        }
+        $padrao = mb_strtolower(trim((string)($contrato['padrao_busca'] ?? '')));
+        if ($padrao === '') return null;
+        $s = $this->pdo->prepare(
+            "SELECT data::text FROM pierre_transacoes
+             WHERE user_id = :u AND tipo = 'DEBIT' AND (LOWER(descricao) LIKE :p OR LOWER(descricao) LIKE :p1)
+               AND data BETWEEN :i AND :f AND ABS(valor) BETWEEN :min AND :max
+             ORDER BY data LIMIT 1"
+        );
+        // O banco escreve o credor de vários jeitos ("SANTANDER SOC. CRED. FINA"): basta a 1ª palavra + o valor da parcela.
+        $s->execute([
+            ':u' => $this->userId, ':p' => '%' . str_replace(' ', '%', $padrao) . '%', ':p1' => '%' . explode(' ', $padrao)[0] . '%',
+            ':i' => date('Y-m-d', strtotime($venc . ' -12 days')), ':f' => date('Y-m-d', strtotime($venc . ' +12 days')),
+            ':min' => $valor * 0.9, ':max' => $valor * 1.05,
+        ]);
+        return $s->fetchColumn() ?: null;
     }
 
     /**

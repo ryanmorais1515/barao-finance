@@ -189,7 +189,7 @@
       meio.firstChild.title = i.titulo;
       const chips = el('div', 'pg-chips');
       if (i.status === 'pago') chips.appendChild(el('span', 'pg-chip ok', i.pago_em ? `pago em ${dm(i.pago_em)}${i.auto ? ' · detectado' : ''}` : 'pago'));
-      else if (i.status === 'folha') chips.appendChild(el('span', 'pg-chip', `desconta em ${dm(i.vencimento)}`));
+      else if (i.status === 'folha') chips.appendChild(el('span', 'pg-chip', i.pago_em ? `salário caiu em ${dm(i.pago_em)} · pago` : `desconta em ${dm(i.vencimento)}`));
       else {
         const quando = i.vencimento < isoHoje ? ['atrasado', `venceu ${dm(i.vencimento)}`] : i.vencimento === isoHoje ? ['hoje', 'vence hoje'] : ['', `vence ${dm(i.vencimento)}`];
         chips.appendChild(el('span', 'pg-chip ' + quando[0], quando[1]));

@@ -79,14 +79,14 @@ class PagamentosRepository
             ];
         }
 
-        // 2) Parcelas de empréstimo (consignado vem descontado do salário: só informativo).
+        // 2) Parcelas de empréstimo (consignado vem descontado do salário: fica fora do "a pagar"; pago quando o salário cai).
         $emp = new EmprestimosRepository($this->userId);
         $contratos = [];
         foreach ($emp->listar() as $ct) $contratos[$ct['id']] = $ct;
         foreach ($emp->parcelasDoMes($mes) as $p) {
             $ct = $contratos[$p['id']] ?? [];
             $folha = ($ct['forma'] ?? '') === 'folha';
-            $pagoEm = $folha ? null : $this->debitoNoExtrato((string)($ct['padrao_busca'] ?? ''), $p['data'], (float)$p['valor']);
+            $pagoEm = $emp->pagoEm($ct, $p['data'], (float)$p['valor']);
             $itens[] = [
                 'chave' => 'emp:' . $p['id'], 'tipo' => 'emprestimo',
                 'titulo' => $p['nome'], 'sub' => 'Parcela ' . $p['parcela'] . '/' . $p['total'] . ($p['credor'] ? ' · ' . $p['credor'] : ''),
@@ -197,27 +197,6 @@ class PagamentosRepository
             if ($soma >= $valor - 1) return $p['data'];
         }
         return null;
-    }
-
-    /** Débito do empréstimo no extrato perto do vencimento (pagar alguns dias antes dá desconto). */
-    private function debitoNoExtrato(string $padrao, string $data, float $valor): ?string
-    {
-        if ($padrao === '') return null;
-        $s = $this->pdo->prepare(
-            "SELECT data::text FROM pierre_transacoes
-             WHERE user_id = :u AND tipo = 'DEBIT' AND (LOWER(descricao) LIKE :p OR LOWER(descricao) LIKE :p1)
-               AND data BETWEEN :i AND :f AND ABS(valor) BETWEEN :min AND :max
-             ORDER BY data LIMIT 1"
-        );
-        // O banco escreve o credor de vários jeitos ("SANTANDER SOC. CRED. FINA"): basta a 1ª palavra + o valor da parcela.
-        $primeira = explode(' ', mb_strtolower(trim($padrao)))[0];
-        $s->execute([
-            ':u' => $this->userId, ':p' => '%' . str_replace(' ', '%', mb_strtolower($padrao)) . '%', ':p1' => '%' . $primeira . '%',
-            ':i' => date('Y-m-d', strtotime($data . ' -12 days')), ':f' => date('Y-m-d', strtotime($data . ' +12 days')),
-            ':min' => $valor * 0.9, ':max' => $valor * 1.05,
-        ]);
-        $d = $s->fetchColumn();
-        return $d ?: null;
     }
 
     private function br(?string $iso): string
