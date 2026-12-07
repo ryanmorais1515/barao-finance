@@ -460,7 +460,8 @@ class MetasRepository
             AND NOT EXISTS (
                     SELECT 1 FROM destinos_ignorados di
                     WHERE di.user_id = pierre_transacoes.user_id
-                      AND LOWER(di.destino) = LOWER(TRIM(REGEXP_REPLACE(pierre_transacoes.descricao, '^.*\\|\\s*', ''))))"
+                      AND LOWER(di.destino) = LOWER(TRIM(REGEXP_REPLACE(pierre_transacoes.descricao, '^.*\\|\\s*', ''))))
+            AND NOT " . sqlEstornado('pierre_transacoes')
             . ($excluirEmprestimos ? " AND COALESCE(LOWER(categoria), '') !~ 'empr[eé]stimo|financiamento'" : '');
     }
 

@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../utils/schema.php';
 require_once __DIR__ . '/PierreRepository.php';
 require_once __DIR__ . '/EmprestimosRepository.php';
+require_once __DIR__ . '/PagamentosRepository.php';
 
 class AgendaRepository
 {
@@ -237,7 +238,7 @@ class AgendaRepository
             }
         }
 
-        $itens = array_merge($itens, $this->vencimentosFinanceiros($inicio, $fim));
+        $itens = array_merge($itens, $this->agendaFinanceira($inicio, $fim));
 
         usort($itens, static function (array $a, array $b): int {
             return [$a['data'], $a['hora'] ?? '99:99'] <=> [$b['data'], $b['hora'] ?? '99:99'];
@@ -411,6 +412,55 @@ class AgendaRepository
         }
 
         return $itens;
+    }
+
+    /**
+     * Agenda Financeira do app: a fonte é Pagamentos do Mês (o mesmo "pago" que a tela de pagamentos mostra,
+     * reconciliado com o extrato ou marcado à mão), mais o que outras pessoas devem (a receber).
+     * Status: pago | a_pagar | atrasado | folha (desconta no salário) | a_receber.
+     * O feed do iPhone (vencimentosEntre) segue com a projeção de meses à frente.
+     */
+    private function agendaFinanceira(string $inicio, string $fim): array
+    {
+        $itens = [];
+        try {
+            $pag = new PagamentosRepository($this->userId);
+            $hoje = date('Y-m-d');
+            $m = new DateTimeImmutable(substr($inicio, 0, 7) . '-01');
+            $limite = new DateTimeImmutable(substr($fim, 0, 7) . '-01');
+            for (; $m <= $limite; $m = $m->modify('+1 month')) {
+                foreach ($pag->doMes($m->format('Y-m')) as $p) {
+                    $data = substr((string)$p['vencimento'], 0, 10);
+                    if ($data < $inicio || $data > $fim) continue;
+                    $status = match ($p['status']) {
+                        'pago'  => 'pago',
+                        'folha' => 'folha',
+                        default => $data < $hoje ? 'atrasado' : 'a_pagar',
+                    };
+                    $item = $this->itemFinanceiro($p['tipo'], (string)$p['chave'] . ':' . $data, self::nomeVencimento($p), $data, (float)$p['valor']);
+                    $item['status'] = $status;
+                    $item['pago_em'] = $p['pago_em'] ?? null;
+                    $itens[] = $item;
+                }
+            }
+            foreach ($this->aReceber(new PierreRepository($this->userId), $inicio, $fim) as $r) {
+                $r['status'] = 'a_receber';
+                $itens[] = $r;
+            }
+        } catch (\Throwable $e) {
+            error_log('[agenda] financeira: ' . $e->getMessage());   // a agenda pessoal segue funcionando
+        }
+        return $itens;
+    }
+
+    /** Nome padrão: Fatura [cartão], Parcela [item] x/y, Empréstimo [nome] x/y, Assinatura [serviço], Conta [nome]. */
+    private static function nomeVencimento(array $p): string
+    {
+        $titulo = trim((string)$p['titulo']);
+        $parcela = preg_match('/Parcela (\d+\/\d+)/', (string)($p['sub'] ?? ''), $x) ? ' ' . $x[1] : '';
+        $prefixo = ['emprestimo' => 'Empréstimo ', 'parcelamento' => 'Parcela ', 'assinatura' => 'Assinatura ', 'fixa' => 'Conta '][$p['tipo']] ?? '';
+        if ($prefixo !== '' && mb_stripos($titulo, trim($prefixo)) === 0) $prefixo = '';
+        return $prefixo . $titulo . ($p['tipo'] === 'fatura' ? '' : $parcela);
     }
 
     /**

@@ -131,6 +131,17 @@
     .lm-h { font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: .7rem 0 .1rem; }
     .lm-nota { font-size: .76rem; color: var(--text-muted); line-height: 1.45; margin: .7rem 0 .2rem; }
     /* Conexões */
+    .ag-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .9rem; margin-bottom: .9rem; }
+    .ag-bloco { padding: .8rem 1rem; margin: 0; }
+    .ag-topo { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+    .ag-ver { font-size: .8rem; font-weight: 700; color: var(--primary); }
+    .ag-linha { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line-soft); font-size: .85rem; }
+    .ag-linha i { width: 8px; height: 8px; border-radius: 50%; background: var(--cor, var(--primary)); }
+    .ag-linha span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-heading); font-weight: 600; }
+    .ag-linha small { display: block; font-weight: 500; color: var(--text-muted); font-size: .74rem; }
+    .ag-linha b { white-space: nowrap; font-size: .85rem; color: var(--text-heading); }
+    .ag-linha.atrasado b { color: var(--danger-text); }
+    .ag-vazio { padding: .5rem 0; font-size: .82rem; color: var(--text-muted); }
     .al-card { padding: .8rem 1rem; margin-bottom: .9rem; border-left: 4px solid var(--warning); }
     .al-linha { display: flex; flex-direction: column; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--line-soft); font-size: .82rem; color: var(--text-body); }
     .al-linha b { color: var(--warning-text); font-size: .9rem; }
@@ -283,6 +294,18 @@
   <!-- Cartões a partir de 80% do limite -->
   <div class="card al-card" id="alerta-limites" role="status" hidden></div>
 
+  <!-- Hoje (agenda pessoal) e A vencer (agenda financeira, status de Pagamentos do Mês) -->
+  <div class="ag-duo">
+    <div class="card ag-bloco">
+      <button type="button" class="ag-topo" onclick="abrirAgenda('pessoal')"><span class="nb-summary-title">Hoje</span><span class="ag-ver">Agenda ›</span></button>
+      <div id="ag-hoje" aria-live="polite"><div class="ag-vazio">Carregando…</div></div>
+    </div>
+    <div class="card ag-bloco">
+      <button type="button" class="ag-topo" onclick="abrirAgenda('financeiro')"><span class="nb-summary-title">A vencer em 7 dias</span><span class="ag-ver" id="ag-total"></span></button>
+      <div id="ag-vencer" aria-live="polite"><div class="ag-vazio">Carregando…</div></div>
+    </div>
+  </div>
+
   <!-- Conexões -->
   <div class="card cx-card">
     <button type="button" class="cx-linha" id="cx-whats" onclick="abrirPagina('pages/whatsapp.php')">
@@ -400,6 +423,46 @@
     }
 
     const abrirPagina = (page) => BFApp.irPara(page);
+    function abrirAgenda(modo) {
+      localStorage.setItem('bf_agenda_modo', modo);
+      abrirPagina('pages/agenda.php');
+    }
+
+    async function carregarAgenda() {
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const hoje = new Date(), fim = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 7);
+      const boxH = document.getElementById('ag-hoje'), boxV = document.getElementById('ag-vencer');
+      try {
+        const res = await fetch(_apiBase() + `/agenda.php?inicio=${iso(hoje)}&fim=${iso(fim)}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (!json.success) throw new Error();
+        const itens = json.data.itens || [];
+        const COR = { compromisso: '#4f85ed', lembrete: '#e0a030', tarefa: '#33b178' };
+        const linha = (cor, titulo, sub, valor, cls) => {
+          const l = elx('div', 'ag-linha' + (cls ? ' ' + cls : ''));
+          const i = elx('i'); i.style.setProperty('--cor', cor);
+          const t = elx('span', null, titulo); t.appendChild(elx('small', null, sub));
+          l.append(i, t, elx('b', null, valor));
+          return l;
+        };
+        const pessoais = itens.filter((i) => i.tipo !== 'vencimento' && i.data === iso(hoje) && !i.concluido);
+        boxH.textContent = '';
+        if (!pessoais.length) boxH.appendChild(elx('div', 'ag-vazio', 'Nada marcado para hoje.'));
+        pessoais.forEach((i) => boxH.appendChild(linha(COR[i.tipo] || COR.compromisso, i.titulo, i.tipo, i.hora || 'dia todo')));
+
+        // Só o que falta pagar (atrasado primeiro): a fonte é Pagamentos do Mês, então o que foi pago não aparece.
+        const venc = itens.filter((i) => i.status === 'a_pagar' || i.status === 'atrasado')
+          .sort((a, b) => (a.status === 'atrasado' ? 0 : 1) - (b.status === 'atrasado' ? 0 : 1) || a.data.localeCompare(b.data));
+        boxV.textContent = '';
+        document.getElementById('ag-total').textContent = venc.length ? formatBRL(venc.reduce((t, i) => t + i.valor, 0)) + ' ›' : 'Agenda ›';
+        if (!venc.length) boxV.appendChild(elx('div', 'ag-vazio', 'Nada a pagar nos próximos 7 dias.'));
+        venc.forEach((i) => boxV.appendChild(linha('var(--danger)', i.titulo,
+          (i.status === 'atrasado' ? 'atrasado · venceu ' : 'vence ') + formatData(i.data).slice(0, 5), formatBRL(i.valor), i.status)));
+      } catch (_) {
+        boxH.replaceChildren(elx('div', 'ag-vazio', 'Não foi possível carregar a agenda.'));
+        boxV.replaceChildren(elx('div', 'ag-vazio', 'Não foi possível carregar os vencimentos.'));
+      }
+    }
 
     // ── Limite da semana ─────────────────────────────────────────
     const elx = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -640,7 +703,7 @@
     }
 
     function recarregarTudo() {
-      return Promise.all([carregarTransacoes(), carregarPainel(), carregarWhats(), carregarAlfred(), carregarIa()]);
+      return Promise.all([carregarTransacoes(), carregarPainel(), carregarAgenda(), carregarWhats(), carregarAlfred(), carregarIa()]);
     }
 
     // Última sincronização com mais de 1 h: atualiza sozinho em segundo plano e redesenha.
