@@ -53,6 +53,10 @@ try {
         case 'resumo':  jsonResponse(true, 'ok', $alfred->resumo());
         case 'ao_vivo': jsonResponse(true, 'ok', $alfred->aoVivo((int)($_GET['desde'] ?? 0)));
         case 'conversa': jsonResponse(true, 'ok', ['online' => $alfred->saude()['online'], 'pedidos' => $alfred->conversa()]);
+        case 'tela':    jsonResponse(true, 'ok', $alfred->tela((int)($_GET['desde'] ?? 0)));
+        case 'mensagem':
+            try { jsonResponse(true, 'ok', $alfred->mensagem((int)($_GET['id'] ?? 0))); }
+            catch (DomainException $e) { jsonResponse(false, $e->getMessage(), [], $e->getCode() ?: 400); }
     }
     jsonResponse(false, 'Ação desconhecida.', [], 404);
 } catch (\Throwable $e) {
