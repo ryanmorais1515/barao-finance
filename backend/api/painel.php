@@ -30,13 +30,13 @@ try {
 
     // Cartões a partir de 80% do limite (mesma conta dos alertas: |saldo| / limite).
     $s = getConnection()->prepare(
-        "SELECT COALESCE(nome_marketing, nome, banco) AS nome, ABS(saldo) AS usado, limite FROM pierre_contas
+        "SELECT banco, COALESCE(nome_marketing, nome, '') AS nome, ABS(saldo) AS usado, limite FROM pierre_contas
          WHERE user_id = :u AND ativo = TRUE AND tipo = 'CREDIT' AND limite > 0 AND ABS(saldo) >= limite * 0.8
          ORDER BY ABS(saldo) / limite DESC"
     );
     $s->execute([':u' => $userId]);
     $limites = array_map(static fn($c) => [
-        'nome' => $c['nome'], 'usado' => (float)$c['usado'], 'limite' => (float)$c['limite'],
+        'nome' => AlertasService::nomeCartao((string)$c['banco'], (string)$c['nome']), 'usado' => (float)$c['usado'], 'limite' => (float)$c['limite'],
         'faixa' => AlertasService::faixaLimite((float)$c['usado'], (float)$c['limite']),
     ], $s->fetchAll());
 

@@ -63,6 +63,15 @@ class AlertasService
         return 0;
     }
 
+    /** "Inter GOLD", "Santander Elite Visa": banco + nome, sem repetir o banco nem espaços sobrando. */
+    public static function nomeCartao(string $banco, string $nome): string
+    {
+        $banco = trim($banco);
+        $nome = trim((string)preg_replace('/\s+/', ' ', $nome));
+        if ($nome === '' || mb_stripos($nome, $banco) === 0) return $nome ?: ($banco ?: 'Cartão');
+        return trim("$banco $nome");
+    }
+
     /** Roda depois de cada sincronização. Nunca lança: alerta não pode derrubar o sync. */
     public function depoisDoSync(array $erros): void
     {
@@ -87,7 +96,7 @@ class AlertasService
             $this->salvarFaixa($chave, (string)$faixa);
             if ($faixa < $antes) continue;   // caiu de faixa: só atualiza
 
-            $nome = trim((string)$c['nome']) ?: 'Cartão';
+            $nome = self::nomeCartao((string)$c['banco'], (string)$c['nome']);
             $resta = max(0, $limite - $usado);
             $pct = (int)floor($usado / $limite * 100);
             $this->registrar('limite', $chave,

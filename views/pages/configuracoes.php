@@ -96,7 +96,7 @@
     .cfg-msg { flex-basis: 100%; font-size: .8rem; color: var(--text-muted); min-height: 1em; }
     .cfg-check { display: flex; align-items: center; gap: .75rem; min-height: 44px; cursor: pointer; }
     .cfg-check input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
-    .btn-config { min-height: 44px; }
+    .btn-config { min-height: 44px; text-decoration: none; }
     .config-section .sync-bancos { padding: 0; margin: 0; box-shadow: none; border: 0; }
   </style>
 </head>
@@ -216,7 +216,7 @@
     });
 
     /* Bancos */
-    PierreSync.statusBancos($('cfg-bancos'), null);
+    PierreSync.statusBancos($('cfg-bancos'), null, { botao: true });
 
     /* WhatsApp */
     (async () => {

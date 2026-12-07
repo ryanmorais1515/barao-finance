@@ -99,7 +99,7 @@ const PierreSync = (() => {
    * Bloco "Bancos": última leitura e status de cada banco, com Tentar de novo.
    * Lê /pierre/status.php; recarregarFn roda depois da nova tentativa.
    */
-  async function statusBancos(box, recarregarFn) {
+  async function statusBancos(box, recarregarFn, opcoes = {}) {
     if (!box) return;
     let bancos = [];
     try {
@@ -119,12 +119,15 @@ const PierreSync = (() => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn-sync secondary sb-retry';
-    btn.textContent = bancos.some((b) => b.status !== 'ok') ? 'Tentar de novo' : '↻ Atualizar';
+    const ruim = bancos.some((b) => b.status !== 'ok');
+    btn.textContent = ruim ? 'Tentar de novo' : '↻ Atualizar';
     btn.addEventListener('click', async () => {
       await atualizar(recarregarFn, btn);
-      statusBancos(box, recarregarFn);
+      statusBancos(box, recarregarFn, opcoes);
     });
-    topo.append(tit, btn);
+    topo.appendChild(tit);
+    // A página já tem "Atualizar" no topo: aqui o botão só aparece quando algum banco precisa de nova tentativa.
+    if (ruim || opcoes.botao) topo.appendChild(btn);
     box.appendChild(topo);
     bancos.forEach((b) => {
       const li = document.createElement('div');
