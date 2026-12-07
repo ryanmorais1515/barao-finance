@@ -52,6 +52,7 @@
         <option value="todos">Tudo</option>
         <option value="whatsapp">Solicitações via WhatsApp</option>
         <option value="bancos">Atualizações dos bancos</option>
+        <option value="alertas">Alertas (limite e bancos)</option>
       </select>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
     </span>
@@ -62,7 +63,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-    const ICONE = { whatsapp: 'conversa', bancos: 'banco' };
+    const ICONE = { whatsapp: 'conversa', bancos: 'banco', alertas: 'alerta' };
     const FUSO = 'America/Sao_Paulo';
 
     function apiBase() {
@@ -112,7 +113,7 @@
         try { ic.appendChild(Icone.el(ICONE[i.tipo] || 'arquivo')); } catch (_) { /* ícone ausente não pode esconder a lista */ }
         const main = el('div');
         const titulo = el('div', 'au-titulo', i.titulo);
-        if (!i.ok) titulo.appendChild(el('span', 'au-falha', i.tipo === 'bancos' ? 'atenção' : 'falhou'));
+        if (!i.ok) titulo.appendChild(el('span', 'au-falha', i.tipo === 'bancos' ? 'atenção' : i.tipo === 'alertas' ? 'não enviado' : 'falhou'));
         main.appendChild(titulo);
         if (i.detalhe) {
           const det = el('div', 'au-det', i.detalhe);

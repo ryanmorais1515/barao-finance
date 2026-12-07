@@ -11,6 +11,7 @@ require_once __DIR__ . '/../config/cors.php';
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/auth.php';
 require_once __DIR__ . '/../repositories/MetasRepository.php';
+require_once __DIR__ . '/../utils/bancos_status.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -27,20 +28,23 @@ try {
         jsonResponse(true, 'Limite salvo.', ['semana' => $metas->gastoDaSemana()]);
     }
 
-    // Banco "ok" = o Meu Pluggy atualizou nos últimos 2 dias e a conexão não pede login de novo.
-    $pdo = getConnection();
-    $s = $pdo->prepare(
-        "SELECT banco, MAX(dados_raw->>'itemLastUpdatedAt') AS atualizado, MAX(dados_raw->>'itemStatus') AS status
-         FROM pierre_contas WHERE user_id = :u AND ativo = TRUE AND banco IS NOT NULL GROUP BY banco ORDER BY banco"
+    // Cartões a partir de 80% do limite (mesma conta dos alertas: |saldo| / limite).
+    $s = getConnection()->prepare(
+        "SELECT COALESCE(nome_marketing, nome, banco) AS nome, ABS(saldo) AS usado, limite FROM pierre_contas
+         WHERE user_id = :u AND ativo = TRUE AND tipo = 'CREDIT' AND limite > 0 AND ABS(saldo) >= limite * 0.8
+         ORDER BY ABS(saldo) / limite DESC"
     );
     $s->execute([':u' => $userId]);
-    $bancos = array_map(static function ($b) {
-        $quando = $b['atualizado'] ? strtotime($b['atualizado']) : null;
-        $ok = $quando !== null && (time() - $quando) < 2 * 86400 && !in_array($b['status'], ['LOGIN_ERROR', 'OUTDATED'], true);
-        return ['banco' => $b['banco'], 'ok' => $ok, 'atualizado' => $quando ? date('c', $quando) : null];
-    }, $s->fetchAll());
+    $limites = array_map(static fn($c) => [
+        'nome' => $c['nome'], 'usado' => (float)$c['usado'], 'limite' => (float)$c['limite'],
+        'faixa' => AlertasService::faixaLimite((float)$c['usado'], (float)$c['limite']),
+    ], $s->fetchAll());
 
-    jsonResponse(true, 'Painel.', ['semana' => $metas->gastoDaSemana(), 'bancos' => $bancos]);
+    jsonResponse(true, 'Painel.', [
+        'semana' => $metas->gastoDaSemana(),
+        'bancos' => statusPorBanco($userId),
+        'limites' => $limites,
+    ]);
 } catch (\Throwable $e) {
     error_log('[painel] ' . $e->getMessage());
     jsonResponse(false, 'Erro ao montar o painel.', [], 500);

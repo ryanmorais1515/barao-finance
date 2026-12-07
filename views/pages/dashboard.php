@@ -131,6 +131,10 @@
     .lm-h { font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: .7rem 0 .1rem; }
     .lm-nota { font-size: .76rem; color: var(--text-muted); line-height: 1.45; margin: .7rem 0 .2rem; }
     /* Conexões */
+    .al-card { padding: .8rem 1rem; margin-bottom: .9rem; border-left: 4px solid var(--warning); }
+    .al-linha { display: flex; flex-direction: column; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--line-soft); font-size: .82rem; color: var(--text-body); }
+    .al-linha b { color: var(--warning-text); font-size: .9rem; }
+    .al-linha.critico b { color: var(--danger-text); }
     .cx-card { padding: .3rem 1rem; margin-bottom: .9rem; }
     .cx-linha { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 50px; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 0; font: inherit; cursor: pointer; text-align: left; }
     .cx-linha:last-child { border-bottom: 0; }
@@ -275,6 +279,9 @@
       <p class="lm-nota">Conta de segunda a domingo. Fica fora: pagamento de fatura, contas pagas (boletos e contas fixas), custos do banco (anuidade, tarifas, juros, IOF, seguros), transferência entre suas contas, parcelas de empréstimo, assinaturas e compras parceladas de outra pessoa. Combustível é dividido em 4 semanas.</p>
     </details>
   </div>
+
+  <!-- Cartões a partir de 80% do limite -->
+  <div class="card al-card" id="alerta-limites" role="status" hidden></div>
 
   <!-- Conexões -->
   <div class="card cx-card">
@@ -444,13 +451,31 @@
     }
 
     function desenharBancos(bancos) {
-      const ruins = bancos.filter((b) => !b.ok);
+      const ruins = bancos.filter((b) => b.status !== 'ok');
+      const falhou = bancos.some((b) => b.status === 'falhou');
       const st = document.getElementById('cx-bancos-st');
       document.getElementById('cx-bancos-dot').className = 'cx-dot ' + (bancos.length && !ruins.length ? 'ok' : 'erro');
       st.className = 'cx-st' + (ruins.length ? ' erro' : '');
+      // Leitura mais antiga entre os bancos: é ela que diz até quando os números estão certos.
+      const leituras = bancos.map((b) => b.lido_em).filter(Boolean).sort();
       st.textContent = !bancos.length ? 'nenhum conectado'
-        : ruins.length ? `${ruins.map((b) => b.banco).join(', ')} sem atualizar`
-        : `${bancos.length} conectados`;
+        : ruins.length ? ruins.map((b) => `${b.banco} ${b.status}`).join(', ')
+        : `${bancos.length} ok · lido ${PierreSync.dataHora(leituras[0])}`;
+    }
+
+    function desenharLimites(limites) {
+      const box = document.getElementById('alerta-limites');
+      box.textContent = '';
+      box.hidden = !limites.length;
+      if (!limites.length) return;
+      box.appendChild(elx('div', 'nb-summary-title', 'Cartões perto do limite'));
+      limites.forEach((c) => {
+        const pct = Math.floor(c.usado / c.limite * 100);
+        const li = elx('div', 'al-linha' + (c.faixa >= 95 ? ' critico' : ''));
+        li.append(elx('b', null, `${c.nome} · ${pct}%`),
+          elx('span', null, `Usado ${formatBRL(c.usado)} de ${formatBRL(c.limite)} · resta ${formatBRL(Math.max(0, c.limite - c.usado))}`));
+        box.appendChild(li);
+      });
     }
 
     async function carregarPainel() {
@@ -460,6 +485,7 @@
         if (!json.success) throw new Error(json.message);
         desenharLimite(json.data.semana);
         desenharBancos(json.data.bancos);
+        desenharLimites(json.data.limites || []);
       } catch (e) {
         document.getElementById('lm-msg').textContent = 'Não foi possível calcular a semana.';
       }

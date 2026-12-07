@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../utils/auth.php';
 require_once __DIR__ . '/../../utils/pierre_guard.php';
 require_once __DIR__ . '/../../repositories/PierreRepository.php';
+require_once __DIR__ . '/../../utils/bancos_status.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -43,6 +44,7 @@ try {
     }
 
     jsonResponse(true, 'Status da sincronização.', [
+        'bancos'             => statusPorBanco($userId),
         'ultima_sync'        => $ultima['sincronizado_em'],
         'total_contas'       => (int) $ultima['total_contas'],
         'total_transacoes'   => (int) $ultima['total_transacoes'],
@@ -60,3 +62,4 @@ try {
         'api_configurada'  => true,
     ]);
 }
+

@@ -87,6 +87,8 @@
     .lim-barra { height: 8px; border-radius: 99px; background: var(--bg-input); overflow: hidden; }
     .lim-barra i { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
     .lim-barra.alto i { background: var(--danger); }
+    .lim-alerta { display: inline-block; margin-bottom: .35rem; font-size: .72rem; font-weight: 800; padding: .15rem .55rem; border-radius: 999px; background: var(--warning-light); color: var(--warning-text); }
+    .lim-alerta.critico { background: var(--danger-light); color: var(--danger-text); }
     .lim-txt { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem; }
     .lim-txt b { color: var(--text-heading); }
     .cx2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; }
@@ -300,6 +302,7 @@
           const limite   = cd.creditLimit         ?? 0;
           const fatura   = Math.abs(c.accountBalance ?? 0);
           const disponivel = cd.availableCreditLimit ?? (limite - fatura);
+          const pctUso = limite > 0 ? Math.floor(fatura / limite * 100) : 0;   // mesma conta dos alertas (80% e 95%)
           const vencimento = formatData(cd.balanceDueDate);
           const fechamento = formatData(cd.balanceCloseDate);
           const provider = c.providerCode || c.accountName || '';
@@ -330,7 +333,8 @@
             </div>
             <div class="cartao-info">
               <div>
-                <div class="lim-barra${limite > 0 && fatura / limite > 0.85 ? ' alto' : ''}" role="img" aria-label="Limite usado"><i style="width:${limite > 0 ? Math.min(100, Math.round(fatura / limite * 100)) : 0}%"></i></div>
+                ${pctUso >= 80 ? `<div class="lim-alerta${pctUso >= 95 ? ' critico' : ''}" role="status">${pctUso}% do limite usado</div>` : ''}
+                <div class="lim-barra${pctUso >= 80 ? ' alto' : ''}" role="img" aria-label="Limite usado: ${pctUso}%"><i style="width:${Math.min(100, pctUso)}%"></i></div>
                 <div class="lim-txt"><span>Usado <b>${formatBRL(fatura)}</b> de ${formatBRL(limite)}</span><span>Livre <b>${formatBRL(disponivel)}</b></span></div>
               </div>
               <div class="cx2">
