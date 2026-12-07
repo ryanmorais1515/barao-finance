@@ -324,5 +324,29 @@ $s->gravarDocumento('regras', 0, ['op' => 'acrescentar', 'item' => ['regra' => '
 ok($s->tela(0)['memoria_versao']['regras'] === 1 && $s->tela(0)['memoria_versao']['memoria'] === 0, 'versões da memória na tela');
 ok(isset($s->tela(0)['pedidos']) && isset($s->tela(0)['eventos']), 'tela traz pedidos e eventos');
 
+// texto completo só para o que aparece na tela (voce/rascunho); mover para ignorar apaga
+$t = 1_800_000_000;
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$s->publicarItens([['chave' => 'g1', 'remetente' => 'Grupo', 'resumo' => 'promo', 'pilha' => 'ignorar', 'texto' => 'oferta'],
+                   ['chave' => 'g2', 'remetente' => 'Ana', 'resumo' => 'oi', 'pilha' => 'voce', 'texto' => 'oi tudo bem']]);
+$g1 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='g1'")->fetchColumn();
+$g2 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='g2'")->fetchColumn();
+ok($s->mensagem($g1)['texto'] === null, 'ignorar não guarda texto completo');
+$s->decidir($g2, 'mover', ['pilha' => 'ignorar']);
+ok($s->mensagem($g2)['texto'] === null, 'mover para ignorar apaga o texto');
+foreach (['enviar' => ['texto' => 'ok'], 'descartar' => []] as $dec => $extra) {
+    $s->publicarItens([['chave' => "d-$dec", 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo']]);
+    $id = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='d-$dec'")->fetchColumn();
+    $s->decidir($id, $dec, $extra);
+    ok($s->mensagem($id)['texto'] === null, "$dec apaga o texto");
+}
+$s->publicarItens([['chave' => 'r1', 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo']]);
+$s->resultado('r1', true, '');
+ok($pdo->query("SELECT texto FROM alfred_itens WHERE chave='r1'")->fetchColumn() === null, 'resultado apaga o texto');
+$s->publicarItens([['chave' => 'v1', 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo']]);
+$s->publicarItens([['chave' => 'v1', 'resolvido' => true]]);
+ok($pdo->query("SELECT texto FROM alfred_itens WHERE chave='v1'")->fetchColumn() === null, 'resolvido pelo Mac apaga o texto');
+
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

@@ -283,9 +283,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     return origin + pathname.replace(/\/views\/[^/]*$/, '') + '/backend/api/alfred_painel.php';
   })();
   async function api(acao, corpo, extra = '') {
+    // rede do celular pode pendurar a requisição: corta em 10 s para o ciclo seguir
+    const sinal = AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined;
     const res = await fetch(API + '?acao=' + acao + extra, corpo
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), cache: 'no-store' }
-      : { cache: 'no-store' });
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), cache: 'no-store', signal: sinal }
+      : { cache: 'no-store', signal: sinal });
     if (res.status === 401 || res.status === 403) { location.href = '../index.html'; throw new Error('sem acesso'); }
     const json = await res.json().catch(() => ({ success: false, message: 'Resposta inválida do servidor.' }));
     if (!json.success) { const e = new Error(json.message || 'Erro ao falar com o servidor.'); e.status = res.status; throw e; }
@@ -309,7 +311,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   const eventos = [];            // últimos 300 do ao vivo, em ordem
   let pedidos = [];
   let mensagens = [];
-  let maiorMsgVista = 0;
+  const msgVistas = new Map();   // id → recebido_em já visto (mensagem nova na mesma conversa sobe o recebido_em)
+  let ultimoOk = Date.now(), semRede = false;
   const meusPedidos = new Set(); // ids pedidos nesta aba (para ler a resposta em voz alta)
   const lidosEmVoz = new Set();
 
@@ -354,9 +357,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const est = online ? (estadoVoz?.estado || mac?.estado || 'aguardando') : 'offline';
     const nuc = $('nucleo');
     nuc.className = 'nucleo a-nuc est-' + (NOME_ESTADO[est] ? est : online ? 'aguardando' : 'offline');
-    $('estado-nome').textContent = online ? (NOME_ESTADO[est] || est.toUpperCase()) : 'MAC OFFLINE';
+    $('estado-nome').textContent = online ? (NOME_ESTADO[est] || est.toUpperCase()) : semRede ? 'SEM CONEXÃO' : 'MAC OFFLINE';
     const sub = [];
-    if (!online) sub.push(mac?.visto_ha_s != null ? 'visto há ' + haQuanto(mac.visto_ha_s) : 'sem sinal do Mac');
+    if (semRede) sub.push('tentando falar com o Barão…');
+    else if (!online) sub.push(mac?.visto_ha_s != null ? 'visto há ' + haQuanto(mac.visto_ha_s) : 'sem sinal do Mac');
     else {
       if (t && !t.fim) { sub.push(t.origem); if (t.passos.length) sub.push('passo ' + t.passos.length); }
       const voz = [...eventos].reverse().find((e) => e.tipo === 'voz');
@@ -396,7 +400,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       gauge('RAM', tel?.ram, pct(tel?.ram)),
       gauge(tel?.na_tomada ? 'BATERIA ⚡' : 'BATERIA', tel?.bateria, pct(tel?.bateria)),
       gauge('REDE', tel?.latencia_ms == null ? null : Math.min(100, tel.latencia_ms / 10), tel?.latencia_ms == null ? '—' : Math.round(tel.latencia_ms) + ' ms'));
-    $('mac-sub').textContent = !mac ? '' : !mac.online ? 'offline' : !tel ? 'aguardando medidores…' : ('alfred-mac ' + (mac.versao || '')).trim();
+    $('mac-sub').textContent = semRede ? 'sem conexão' : !mac ? '' : !mac.online ? 'offline' : !tel ? 'aguardando medidores…' : ('alfred-mac ' + (mac.versao || '')).trim();
   }
 
   // ── Ao vivo ──
@@ -616,18 +620,23 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       pedidos = d.pedidos || [];
       // mensagem nova: id acima do maior visto depois da primeira carga
       const msgs = d.mensagens || [];
-      const maior = msgs.reduce((m, x) => Math.max(m, x.id), 0);
-      if (!primeira) { const nova = msgs.filter((x) => x.id > maiorMsgVista).sort((a, b) => b.id - a.id)[0]; if (nova) avisar(nova); }
-      maiorMsgVista = Math.max(maiorMsgVista, maior);
+      if (!primeira) {
+        const nova = msgs.filter((x) => !msgVistas.has(x.id) || x.recebido_em > msgVistas.get(x.id))
+          .sort((a, b) => b.recebido_em - a.recebido_em)[0];
+        if (nova) avisar(nova);
+      }
+      msgs.forEach((x) => msgVistas.set(x.id, Math.max(x.recebido_em, msgVistas.get(x.id) || 0)));
       mensagens = msgs;
       const v = JSON.stringify(['memoria', 'regras', 'atalhos'].map((c) => d.memoria_versao?.[c]));
       if (v !== versoesMem) { versoesMem = v; carregarMemoria(); }
       const t = trabalhoAtual();
       desenharNucleo(t); desenharMac(); desenharVivo(novos); desenharTrabalho(t); desenharHistorico(); desenharMensagens();
       lerRespostas();
-      primeira = false;
+      primeira = false; semRede = false; ultimoOk = Date.now();
     } catch (e) {
       if (e.message === 'sem acesso') return;
+      // sem resposta há 8 s ou mais: o que está na tela já não vale como atual
+      if (Date.now() - ultimoOk >= 8000) { semRede = true; mac = null; desenharNucleo(null); desenharMac(); }
       $('tit-sub').textContent = 'SEM CONEXÃO COM O BARÃO · tentando de novo…'; $('tit-sub').classList.add('off');
       espera = 4000;
     }

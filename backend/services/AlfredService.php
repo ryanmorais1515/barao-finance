@@ -295,7 +295,9 @@ class AlfredService
                 !empty($i['prioridade']) ? 1 : 0,
                 (int)($i['recebido_em'] ?? $t),
                 $t,
-                isset($i['texto']) && $i['texto'] !== '' ? self::limpar($i['texto'], 4000) : null,
+                // texto completo só para o que a tela mostra (voce/rascunho): o resto não precisa ficar guardado
+                isset($i['texto']) && $i['texto'] !== '' && in_array($i['pilha'] ?? '', ['voce', 'rascunho'], true)
+                    ? self::limpar($i['texto'], 4000) : null,
             ];
             $sel->execute([$chave]);
             $ex = $sel->fetch();
@@ -535,7 +537,8 @@ class AlfredService
         if ($decisao === 'mover') {
             $pilha = (string)($b['pilha'] ?? '');
             if (!in_array($pilha, self::PILHAS, true)) throw new DomainException('Pilha inválida.', 400);
-            $this->pdo->prepare('UPDATE alfred_itens SET pilha = ?, atualizado_em = ? WHERE id = ?')->execute([$pilha, $t, $id]);
+            $this->pdo->prepare('UPDATE alfred_itens SET pilha = ?, atualizado_em = ?' . ($pilha === 'ignorar' || $pilha === 'feitos' ? ', texto = NULL' : '') . ' WHERE id = ?')
+                ->execute([$pilha, $t, $id]);
             return ['estado' => $item['estado'], 'pilha' => $pilha];
         }
         if ($decisao === 'reabrir') {
