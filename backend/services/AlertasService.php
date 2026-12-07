@@ -17,6 +17,7 @@ require_once __DIR__ . '/../utils/schema.php';
 class AlertasService
 {
     public const FAIXAS_LIMITE = [95, 80];
+    public const TIPOS = ['limite', 'sync'];
 
     private PDO $pdo;
     private string $userId;
@@ -43,6 +44,12 @@ class AlertasService
                 faixa         TEXT NOT NULL,
                 atualizado_em TIMESTAMPTZ DEFAULT NOW(),
                 PRIMARY KEY (user_id, chave)
+            );
+            CREATE TABLE IF NOT EXISTS alertas_prefs (
+                user_id UUID NOT NULL,
+                tipo    VARCHAR(20) NOT NULL,
+                ligado  BOOLEAN NOT NULL,
+                PRIMARY KEY (user_id, tipo)
             )'
         ));
     }
@@ -135,15 +142,37 @@ class AlertasService
         )->execute([':u' => $this->userId, ':c' => $chave, ':f' => $faixa]);
     }
 
+    /** WhatsApp ligado por tipo de alerta (Configurações → Notificações). Padrão: ligado. */
+    public function prefs(): array
+    {
+        $out = array_fill_keys(self::TIPOS, true);
+        $s = $this->pdo->prepare('SELECT tipo, ligado FROM alertas_prefs WHERE user_id = :u');
+        $s->execute([':u' => $this->userId]);
+        foreach ($s->fetchAll() as $r) if (isset($out[$r['tipo']])) $out[$r['tipo']] = (bool)$r['ligado'];
+        return $out;
+    }
+
+    public function salvarPref(string $tipo, bool $ligado): void
+    {
+        if (!in_array($tipo, self::TIPOS, true)) throw new InvalidArgumentException('Tipo de alerta desconhecido.');
+        $this->pdo->prepare(
+            'INSERT INTO alertas_prefs (user_id, tipo, ligado) VALUES (:u, :t, :l)
+             ON CONFLICT (user_id, tipo) DO UPDATE SET ligado = EXCLUDED.ligado'
+        )->execute([':u' => $this->userId, ':t' => $tipo, ':l' => $ligado ? 'true' : 'false']);
+    }
+
+    /** Fica registrado sempre (Auditoria/Dashboard); vai ao WhatsApp se o tipo estiver ligado. */
     private function registrar(string $tipo, string $chave, string $titulo, string $detalhe): void
     {
         $enviado = false;
-        try {
-            require_once __DIR__ . '/WhatsappService.php';
-            (new WhatsappService())->avisarDono("$titulo\n$detalhe");
-            $enviado = true;
-        } catch (\Throwable $e) {
-            error_log('[alertas] WhatsApp: ' . $e->getMessage());
+        if ($this->prefs()[$tipo] ?? true) {
+            try {
+                require_once __DIR__ . '/WhatsappService.php';
+                (new WhatsappService())->avisarDono("$titulo\n$detalhe");
+                $enviado = true;
+            } catch (\Throwable $e) {
+                error_log('[alertas] WhatsApp: ' . $e->getMessage());
+            }
         }
         $this->pdo->prepare(
             'INSERT INTO alertas (user_id, tipo, chave, titulo, detalhe, enviado) VALUES (:u, :t, :c, :ti, :d, :e)'

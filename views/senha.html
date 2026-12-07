@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Redefinir senha — Barão Finance</title>
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('bf_tema'); } catch (_) {}
+      if (t !== 'claro' && t !== 'escuro') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+      document.documentElement.setAttribute('data-tema', t);
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/icon.svg?v=5" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-form-header">
+      <h1 id="titulo">Esqueci a senha</h1>
+      <p id="subtitulo">Informe o e-mail da conta e enviaremos um link para criar uma nova senha.</p>
+    </div>
+
+    <div id="aviso" class="alert" role="alert"><span class="alert-message"></span></div>
+
+    <!-- Pedir o link -->
+    <form id="f-esqueci" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="email">E-mail</label>
+        <input id="email" type="email" class="form-input" placeholder="seu@email.com" autocomplete="email" required />
+      </div>
+      <button type="submit" class="btn btn-primary"><span class="btn-text">Enviar link</span></button>
+    </form>
+
+    <!-- Criar a nova senha (link do e-mail) -->
+    <form id="f-redefinir" novalidate hidden>
+      <div class="form-group">
+        <label class="form-label" for="nova">Nova senha</label>
+        <input id="nova" type="password" class="form-input" minlength="6" autocomplete="new-password" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="nova2">Repita a nova senha</label>
+        <input id="nova2" type="password" class="form-input" minlength="6" autocomplete="new-password" required />
+      </div>
+      <button type="submit" class="btn btn-primary"><span class="btn-text">Salvar nova senha</span></button>
+    </form>
+
+    <p class="auth-redirect"><a href="../index.html">Voltar para o login</a></p>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const token = new URLSearchParams(location.search).get('t') || '';
+  // Tira o token da barra de endereço (histórico e prints) assim que a página o leu.
+  if (token) history.replaceState(null, '', location.pathname);
+
+  function aviso(texto, ok) {
+    $('aviso').className = 'alert visible ' + (ok ? 'alert-success' : 'alert-error');
+    $('aviso').querySelector('.alert-message').textContent = texto;
+  }
+  async function enviar(corpo, botao) {
+    botao.disabled = true;
+    try {
+      const res = await fetch('../backend/api/senha.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), cache: 'no-store' });
+      const json = await res.json();
+      aviso(json.message || 'Erro ao falar com o servidor.', json.success);
+      return json.success;
+    } catch (_) {
+      aviso('Sem conexão. Tente de novo.', false);
+      return false;
+    } finally { botao.disabled = false; }
+  }
+
+  if (token) {
+    $('titulo').textContent = 'Nova senha';
+    $('subtitulo').textContent = 'Crie a nova senha de acesso (mínimo 6 caracteres).';
+    $('f-esqueci').hidden = true;
+    $('f-redefinir').hidden = false;
+  }
+
+  $('f-esqueci').addEventListener('submit', (e) => {
+    e.preventDefault();
+    enviar({ acao: 'esqueci', email: $('email').value.trim() }, e.submitter || $('f-esqueci').querySelector('button'));
+  });
+  $('f-redefinir').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if ($('nova').value.length < 6) return aviso('A senha deve ter ao menos 6 caracteres.', false);
+    if ($('nova').value !== $('nova2').value) return aviso('As duas senhas não são iguais.', false);
+    if (await enviar({ acao: 'redefinir', token, senha: $('nova').value }, e.submitter || $('f-redefinir').querySelector('button'))) {
+      $('f-redefinir').hidden = true;
+    }
+  });
+</script>
+</body>
+</html>
