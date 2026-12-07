@@ -130,7 +130,7 @@
         WhatsApp
       </a>
 
-      <a class="sidebar-nav-item" data-page="pages/alfred.php" href="#">
+      <a class="sidebar-nav-item" href="alfred.php">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9.5" stroke-dasharray="4.5 1.5"/><path d="M8 16.5L12 7l4 9.5"/><circle cx="12" cy="14" r="1" fill="currentColor"/>
         </svg>
@@ -299,6 +299,12 @@
       </svg>
       WhatsApp
     </a>
+    <a class="mobile-more-item" href="alfred.php">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9.5" stroke-dasharray="4.5 1.5"/><path d="M8 16.5L12 7l4 9.5"/><circle cx="12" cy="14" r="1" fill="currentColor"/>
+      </svg>
+      Alfred
+    </a>
     <a class="mobile-more-item" data-page="pages/metas.php" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>
@@ -451,7 +457,9 @@
 
   // Em modo app instalado, sempre abre no dashboard.
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  const lastPage = isStandalone ? 'pages/dashboard.php' : (localStorage.getItem('bf_page') || 'pages/dashboard.php');
+  const salva = localStorage.getItem('bf_page');
+  // pages/alfred.php virou a tela cheia views/alfred.php (fora do iframe)
+  const lastPage = isStandalone || !salva || salva === 'pages/alfred.php' ? 'pages/dashboard.php' : salva;
   navigate(lastPage);
 
   navItems.forEach(item => {
