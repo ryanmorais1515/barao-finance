@@ -130,9 +130,11 @@
       <p>Suas contas bancárias conectadas</p>
     </div>
     <div class="page-header-actions">
-      <button class="btn-sync secondary" id="btn-sync" onclick="PierreSync.atualizar(carregarContas, this, { escopo: 'contas' })">↻ Atualizar</button>
+      <button class="btn-sync secondary" id="btn-sync" onclick="PierreSync.atualizar(carregarContas, this, { escopo: 'contas' }).then(statusBancos)">↻ Atualizar</button>
     </div>
   </div>
+
+  <div class="card sync-bancos" id="sync-bancos" aria-live="polite" hidden></div>
 
   <div id="loading" class="card loading-state">
     <div class="spinner"></div>
@@ -435,7 +437,9 @@
     mv('mv-overlay').addEventListener('click', (e) => { if (e.target === mv('mv-overlay')) mvFechar(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mv('mv-overlay').classList.contains('open')) mvFechar(); });
 
-    carregarContas().then(() => PierreSync.seVelho(carregarContas));
+    const statusBancos = () => PierreSync.statusBancos(document.getElementById('sync-bancos'), carregarContas);
+    statusBancos();
+    carregarContas().then(() => PierreSync.seVelho(carregarContas)).then(statusBancos);
   </script>
 
 </body>

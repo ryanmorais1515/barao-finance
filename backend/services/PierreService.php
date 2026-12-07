@@ -10,6 +10,7 @@
 if (is_file(__DIR__ . '/../config/pierre.php')) require_once __DIR__ . '/../config/pierre.php';
 require_once __DIR__ . '/../repositories/PierreRepository.php';
 require_once __DIR__ . '/PluggyClient.php';
+require_once __DIR__ . '/AlertasService.php';
 
 class PierreService
 {
@@ -173,6 +174,7 @@ class PierreService
             'total_assinaturas' => $totalAssinaturas,
             'detalhes'          => empty($erros) ? null : implode('; ', $erros),
         ]);
+        $this->alertar($repo, $erros);
 
         return [
             'success'            => $status !== 'erro',
@@ -216,10 +218,21 @@ class PierreService
             'tipo' => 'contas', 'status' => $status, 'total_contas' => $totalContas, 'total_transacoes' => 0,
             'total_assinaturas' => 0, 'detalhes' => empty($erros) ? null : implode('; ', $erros),
         ]);
+        $this->alertar($repo, $erros);
         return [
             'success' => $status !== 'erro', 'status' => $status,
             'total_contas' => $totalContas, 'total_transacoes' => 0, 'total_assinaturas' => 0, 'erros' => $erros,
         ];
+    }
+
+    /** Limite de cartão (80%/95%) e falha de banco viram alerta no WhatsApp; nunca derruba o sync. */
+    private function alertar(PierreRepository $repo, array $erros): void
+    {
+        try {
+            (new AlertasService($repo->userId()))->depoisDoSync($erros);
+        } catch (\Throwable $e) {
+            error_log('[alertas] ' . $e->getMessage());
+        }
     }
 
     /**

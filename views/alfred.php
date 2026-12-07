@@ -126,6 +126,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
            background: rgba(2, 14, 28, .92); box-shadow: 0 0 14px #1f8fe055; color: #6fa6cf; position: relative; }
     .cmd input[type=text] { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #e4f6ff; padding: .4em 0; }
     .cmd input::placeholder { color: #4e86b3; }
+    .offline-alt { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5em .7em; color: #ffd2d8; font-size: .85em; }
+    .offline-alt[hidden] { display: none; }
+    .offline-alt #offline-txt { flex: 1 1 14em; }
+    .offline-alt .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+    .offline-alt .alt-pri { border-color: #25D366; color: #eafff2; background: #25d36622; }
+    .cmd.off > :not(.offline-alt) { display: none; }
     .ler { display: flex; align-items: center; gap: .3em; font-size: .8em; color: #4e86b3; white-space: nowrap; cursor: pointer; }
     .mic, .enviar { width: 2.4em; height: 2.4em; border-radius: 50%; border: 1px solid #3fb4ff; background: none; display: grid; place-items: center;
                     color: #bfe8ff; box-shadow: 0 0 10px #3fb4ff88; flex: none; padding: 0; }
@@ -233,6 +239,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   </section>
 
   <form class="cmd a-cmd" id="cmd" autocomplete="off">
+    <div class="offline-alt" id="offline-alt" role="status" hidden>
+      <span id="offline-txt">Mac offline.</span>
+      <a class="btn alt-pri" id="alt-whats" href="#" target="_blank" rel="noopener" hidden>CONTINUAR PELO WHATSAPP</a>
+      <a class="btn" href="home.php">ABRIR O BARÃO NA WEB</a>
+    </div>
     <span aria-hidden="true">›</span>
     <label class="sr" for="cmd-txt">Pedido para o Alfred</label>
     <input type="text" id="cmd-txt" maxlength="2000" placeholder="Fale ou digite um pedido…" enterkeyhint="send" />
@@ -373,7 +384,30 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     tit.textContent = 'SISTEMA PESSOAL · ' + (online ? 'MAC ONLINE' : 'MAC OFFLINE');
     tit.classList.toggle('off', !online);
     $('cmd-txt').disabled = $('enviar').disabled = $('mic').disabled = !online;
+    desenharAlternativa(online);
     $('cmd-txt').placeholder = online ? 'Fale ou digite um pedido…' : 'Mac offline — ligue o Alfred no Mac';
+  }
+  // Mac offline: em vez de só desabilitar, diz desde quando e mostra o caminho que funciona (WhatsApp ou web).
+  let numeroRobo;   // undefined = ainda não buscou; null = sem robô para esta conta
+  function desenharAlternativa(online) {
+    $('cmd').classList.toggle('off', !online && !semRede);
+    $('offline-alt').hidden = online || semRede;
+    if (online || semRede) return;
+    const s = mac?.visto_ha_s;
+    const desde = s != null ? new Date(Date.now() - s * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
+    $('offline-txt').textContent = desde
+      ? `Mac offline desde ${desde} (há ${haQuanto(s)}). Os pedidos continuam pelo WhatsApp ou pela web.`
+      : 'Sem sinal do Mac. Os pedidos continuam pelo WhatsApp ou pela web.';
+    if (numeroRobo === undefined) {
+      numeroRobo = null;
+      fetch(API.replace('alfred_painel.php', 'whatsapp.php') + '?leve=1', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          numeroRobo = j?.success && j.data?.estado === 'open' ? String(j.data.numero || '').replace(/\D/g, '') || null : null;
+          if (numeroRobo) { $('alt-whats').href = 'https://wa.me/' + numeroRobo; $('alt-whats').hidden = false; }
+        })
+        .catch(() => {});
+    }
   }
   const haQuanto = (s) => s < 60 ? 'menos de 1 min' : s < 3600 ? Math.floor(s / 60) + ' min' : s < 86400 ? Math.floor(s / 3600) + ' h' : Math.floor(s / 86400) + ' dias';
 

@@ -29,6 +29,11 @@ class PierreRepository
     /** Quantas transações NOVAS a última chamada de upsertTransacoes inseriu. */
     public int $ultimoInseridos = 0;
 
+    public function userId(): string
+    {
+        return $this->userId;
+    }
+
     public function __construct(string $userId)
     {
         $this->userId = trim($userId);

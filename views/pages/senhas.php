@@ -355,6 +355,29 @@
       await decifrarTodos();
       ultimoUso = Date.now(); tentativas = 0;
       mostrar('v-aberto'); $('busca').value = ''; desenharLista();
+      receberDaAnotacao();
+    }
+
+    /* ── vindo de Anotações: segredo em texto comum vira item cifrado e a nota fica só com a referência ── */
+    let daAnotacao = null;
+    function receberDaAnotacao() {
+      try { daAnotacao = JSON.parse(sessionStorage.getItem('bf_para_cofre') || 'null'); } catch (_) { daAnotacao = null; }
+      if (!daAnotacao || !Array.isArray(daAnotacao.segredos) || !daAnotacao.segredos.length) { daAnotacao = null; return; }
+      abrirEdicao(null);
+      $('ed-titulo').textContent = 'Mover da anotação para o cofre';
+      $('e-titulo').value = daAnotacao.nome || 'Anotação';
+      $('e-senha').value = daAnotacao.segredos[0].valor;
+      $('e-notas').value = daAnotacao.segredos.map(x => x.rotulo + ': ' + x.valor).join('\n');
+      medidor($('e-forca'), $('e-forca-txt'), $('e-senha').value);
+    }
+    async function limparAnotacao(titulo) {
+      const base = apiBase() + '/snippets.php';
+      const item = (await (await fetch(base + '?id=' + encodeURIComponent(daAnotacao.nota_id), { cache: 'no-store' })).json()).data.item;
+      let conteudo = item.conteudo;
+      daAnotacao.segredos.forEach(x => { conteudo = conteudo.split(x.valor).join('[no cofre: ' + titulo + ']'); });
+      const res = await (await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ acao: 'editar', id: item.id, nome: item.nome, linguagem: item.linguagem, tags: item.tags, conteudo, favorito: item.favorito }) })).json();
+      if (!res.success) throw new Error(res.message || 'Não foi possível limpar a anotação.');
     }
 
     $('f-abrir').addEventListener('submit', async (ev) => {
@@ -480,7 +503,7 @@
     $('fab').addEventListener('click', () => abrirEdicao(null));
     $('e-senha').addEventListener('input', () => medidor($('e-forca'), $('e-forca-txt'), $('e-senha').value));
     $('e-olho').addEventListener('click', () => { const ver = $('e-senha').type === 'password'; $('e-senha').type = ver ? 'text' : 'password'; $('e-olho').replaceChildren(Icone.el(ver ? 'olho-off' : 'olho')); });
-    $('e-cancelar').addEventListener('click', () => fecharSheet('ov-ed'));
+    $('e-cancelar').addEventListener('click', () => { fecharSheet('ov-ed'); if (daAnotacao) { daAnotacao = null; sessionStorage.removeItem('bf_para_cofre'); } });
     $('e-salvar').addEventListener('click', async () => {
       const msg = $('e-msg');
       const obj = { titulo: $('e-titulo').value.trim(), url: $('e-url').value.trim(), usuario: $('e-user').value.trim(), senha: $('e-senha').value,
@@ -496,6 +519,11 @@
           const pos = itens.findIndex(x => x.id === id);
           if (pos >= 0) itens[pos] = novo; else itens.push(novo);
           fecharSheet('ov-ed'); desenharLista(); aviso('Salvo no cofre.');
+          if (daAnotacao && !editandoId) {
+            try { await limparAnotacao(obj.titulo); aviso('Movido para o cofre. A anotação ficou só com a referência.'); }
+            catch (e) { aviso('Salvo no cofre, mas a anotação não foi limpa: ' + e.message, true); }
+            finally { daAnotacao = null; sessionStorage.removeItem('bf_para_cofre'); }
+          }
         } catch (e) { msg.textContent = e.message; }
       });
     });

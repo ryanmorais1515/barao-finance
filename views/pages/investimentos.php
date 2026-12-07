@@ -129,7 +129,15 @@
       const topo = $('topo'); topo.textContent = '';
       const t = el('div', 'panel total');
       t.append(el('small', null, 'Total investido'), el('div', 'big', brl(dados.total)));
-      t.appendChild(el('div', 'aviso', 'CDBs, caixinhas e fundos de cada banco, lidos pelo Pluggy. O saldo da conta corrente não entra. Se algum investimento não aparecer, toque em "Informar valor" no banco.'));
+      if (dados.total > 0) {
+        t.appendChild(el('div', 'aviso', 'CDBs, caixinhas e fundos de cada banco, lidos pelo Pluggy. O saldo da conta corrente não entra. Se algum investimento não aparecer, toque em "Informar valor" no banco.'));
+      } else {
+        // R$ 0,00 sozinho não diz se não há investimento ou se o banco não mandou os dados.
+        t.appendChild(el('div', 'aviso', 'Nenhum investimento foi importado. Ou você não tem aplicações, ou o banco não as enviou pelo Pluggy (alguns, como o Santander, às vezes não mandam). Se você tem dinheiro aplicado, toque em "Informar valor" no banco dele, ou confira a leitura dos bancos em Contas.'));
+        const b = el('button', 'link', 'Ver leitura dos bancos'); b.type = 'button';
+        b.addEventListener('click', () => BFApp.irPara('pages/contas.php'));
+        t.appendChild(b);
+      }
       topo.appendChild(t);
 
       const box = $('contas'); box.textContent = '';

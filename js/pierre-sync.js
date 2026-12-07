@@ -88,5 +88,70 @@ const PierreSync = (() => {
     }
   }
 
-  return { atualizar, seVelho };
+  const ROTULO = { ok: 'ok', atrasado: 'atrasado', falhou: 'falhou' };
+
+  function _dataHora(iso) {
+    if (!iso) return 'nunca';
+    return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  /**
+   * Bloco "Bancos": última leitura e status de cada banco, com Tentar de novo.
+   * Lê /pierre/status.php; recarregarFn roda depois da nova tentativa.
+   */
+  async function statusBancos(box, recarregarFn, opcoes = {}) {
+    if (!box) return;
+    let bancos = [];
+    try {
+      const st = await (await fetch(_apiBase() + '/pierre/status.php', { cache: 'no-store' })).json();
+      bancos = st?.data?.bancos || [];
+    } catch (_) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = !bancos.length;
+    box.textContent = '';
+    const topo = document.createElement('div');
+    topo.className = 'sb-topo';
+    const tit = document.createElement('span');
+    tit.className = 'sb-titulo';
+    tit.textContent = 'Leitura dos bancos';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-sync secondary sb-retry';
+    const ruim = bancos.some((b) => b.status !== 'ok');
+    btn.textContent = ruim ? 'Tentar de novo' : '↻ Atualizar';
+    btn.addEventListener('click', async () => {
+      await atualizar(recarregarFn, btn);
+      statusBancos(box, recarregarFn, opcoes);
+    });
+    topo.appendChild(tit);
+    // A página já tem "Atualizar" no topo: aqui o botão só aparece quando algum banco precisa de nova tentativa.
+    if (ruim || opcoes.botao) topo.appendChild(btn);
+    box.appendChild(topo);
+    bancos.forEach((b) => {
+      const li = document.createElement('div');
+      li.className = 'sb-linha';
+      const nome = document.createElement('span');
+      nome.className = 'sb-nome';
+      nome.textContent = b.banco;
+      const quando = document.createElement('span');
+      quando.className = 'sb-quando';
+      quando.textContent = 'lido ' + _dataHora(b.lido_em);
+      const pill = document.createElement('span');
+      pill.className = 'sb-pill ' + b.status;
+      pill.textContent = ROTULO[b.status] || b.status;
+      li.append(nome, quando, pill);
+      if (b.motivo) {
+        li.title = b.motivo;
+        const m = document.createElement('span');
+        m.className = 'sb-motivo';
+        m.textContent = b.motivo;
+        li.appendChild(m);
+      }
+      box.appendChild(li);
+    });
+  }
+
+  return { atualizar, seVelho, statusBancos, dataHora: _dataHora };
 })();
