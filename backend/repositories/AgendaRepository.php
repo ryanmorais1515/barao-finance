@@ -399,6 +399,8 @@ class AgendaRepository
                 }
             }
 
+            foreach ($this->aReceber($pierre, $inicio, $fim) as $r) $itens[] = $r;
+
             foreach ($pierre->getAssinaturas(true) as $a) {
                 $data = substr((string)($a['proxima_cobranca'] ?? ''), 0, 10);
                 if ($data === '' || $data < $inicio || $data > $fim) continue;
@@ -409,6 +411,47 @@ class AgendaRepository
         }
 
         return $itens;
+    }
+
+    /**
+     * Parcelas que outra pessoa usou no seu cartão (Parcelamentos → "A cobrar de X"): uma cobrança por pessoa
+     * no dia do vencimento do cartão, até a última parcela. Parcela marcada como recebida sai da agenda.
+     */
+    private function aReceber(PierreRepository $pierre, string $inicio, string $fim): array
+    {
+        $dias = [];
+        $s = $this->pdo->prepare(
+            "SELECT TRIM(COALESCE(banco, '') || ' ' || COALESCE(nome_marketing, nome, '')) AS cartao, EXTRACT(DAY FROM vencimento)::int AS dia
+             FROM pierre_contas WHERE user_id = :u AND tipo = 'CREDIT' AND vencimento IS NOT NULL"
+        );
+        $s->execute([':u' => $this->userId]);
+        foreach ($s->fetchAll() as $c) $dias[$c['cartao']] = (int)$c['dia'];
+
+        $grupos = [];
+        foreach ($pierre->getParcelamentos() as $p) {
+            if (empty($p['responsavel']) || $p['cancelada_desde'] !== null) continue;
+            $base = (new DateTimeImmutable($p['termina_em'] . '-01'))->modify('-' . (int)$p['parcelas_restantes'] . ' month');
+            for ($k = 0; $k <= (int)$p['parcelas_restantes']; $k++) {
+                $n = (int)$p['parcela_atual'] + $k;
+                if ($n < 1 || $n > (int)$p['total_parcelas'] || in_array($n, $p['recebidas'], true)) continue;
+                $mes = $base->modify("+$k month");
+                $data = $mes->format('Y-m-') . sprintf('%02d', min($dias[$p['cartao']] ?? 10, (int)$mes->format('t')));
+                if ($data < $inicio || $data > $fim) continue;
+                $g = &$grupos[$p['responsavel'] . '|' . $data];
+                $g ??= ['quem' => $p['responsavel'], 'data' => $data, 'valor' => 0.0, 'qtd' => 0];
+                $g['valor'] += (float)$p['valor_parcela'];
+                $g['qtd']++;
+                unset($g);
+            }
+        }
+        $out = [];
+        foreach ($grupos as $g) {
+            $out[] = $this->itemFinanceiro(
+                'a_receber', 'rec:' . md5($g['quem']) . ':' . $g['data'],
+                'A receber de ' . $g['quem'] . ($g['qtd'] > 1 ? ' (' . $g['qtd'] . ' parcelas)' : ''), $g['data'], round($g['valor'], 2)
+            );
+        }
+        return $out;
     }
 
     private function itemFinanceiro(string $origem, string $id, string $titulo, string $data, float $valor): array

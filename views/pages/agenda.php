@@ -474,7 +474,7 @@
 
   <script>
     const COR = { compromisso: 'var(--c-compromisso)', lembrete: 'var(--c-lembrete)', tarefa: 'var(--c-tarefa)', vencimento: 'var(--c-vencimento)' };
-    const ORIGEM_LABEL = { fatura: 'Fatura do cartão', despesa_prevista: 'Despesa prevista', assinatura: 'Assinatura', emprestimo: 'Parcela de empréstimo', icloud: 'Calendário do iPhone' };
+    const ORIGEM_LABEL = { fatura: 'Fatura do cartão', despesa_prevista: 'Despesa prevista', assinatura: 'Assinatura', emprestimo: 'Parcela de empréstimo', a_receber: 'A receber (parcela de outra pessoa)', icloud: 'Calendário do iPhone' };
     const REC_LABEL = { semanal: 'toda semana', mensal: 'todo mês', anual: 'todo ano' };
 
     const $ = (id) => document.getElementById(id);
