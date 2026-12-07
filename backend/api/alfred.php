@@ -10,6 +10,7 @@
  * POST status          → sinal de vida (a cada 60 s)
  * POST atividade, ao_vivo
  * GET  pedidos         → pedidos feitos pelo celular (cada um entregue uma vez)
+ * GET  vigia           → vigia do Mac (launchd, 1x/min): sinal de que o Mac está acordado; ativar=true abre o Alfred
  * POST resposta {id, texto, ok}
  * GET  documentos      → memória, regras, rotina… (versão + conteúdo)
  * GET  cerebro_hashes  → {caminho: hash} do backup do Obsidian · GET cerebro_baixar&depois=CAMINHO (restaurar, ~4 MB por vez)
@@ -41,7 +42,7 @@ function sair(array $dados, int $codigo = 200): void
 
 $acao = (string)($_GET['acao'] ?? '');
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$soGet = ['buscar', 'decisoes', 'pedidos', 'documentos', 'cerebro_hashes', 'cerebro_baixar'];
+$soGet = ['buscar', 'decisoes', 'pedidos', 'documentos', 'cerebro_hashes', 'cerebro_baixar', 'vigia'];
 $soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento', 'cerebro', 'telemetria'];
 if (!in_array($acao, [...$soGet, ...$soPost], true)) sair(['erro' => 'ação desconhecida'], 404);
 if ($metodo !== (in_array($acao, $soGet, true) ? 'GET' : 'POST')) sair(['erro' => 'método não permitido'], 405);
@@ -63,6 +64,7 @@ try {
         case 'atividade': $alfred->atividade((array)($b['linhas'] ?? [])); sair(['ok' => true]);
         case 'ao_vivo':   $alfred->gravarAoVivo((array)($b['eventos'] ?? [])); sair(['ok' => true]);
         case 'telemetria': $alfred->telemetria($b); sair(['ok' => true]);
+        case 'vigia':     sair(['ok' => true, 'ativar' => $alfred->vigia()]);
         case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos(), 'tela_aberta' => $alfred->telaAberta()]);
         case 'documentos': sair(['ok' => true, 'documentos' => $alfred->documentos((int)($_GET['desde'] ?? 0))]);
         case 'cerebro_hashes': sair(['ok' => true, 'hashes' => (object)$alfred->cerebroHashes()]);

@@ -6,7 +6,8 @@
  * GET  resumo             → estado do Mac, itens das pilhas e atividade
  * GET  ao_vivo&desde=ID   → o que o Alfred ouve, entende e fala
  * POST decidir {id, decisao: enviar|mover|lido|descartar|reabrir, texto?, pilha?}
- * POST pedir {texto}    → pedido ao Alfred (o Mac responde)
+ * POST pedir {texto}    → pedido ao Alfred (o Mac responde; com o Mac offline fica na fila até 12 h)
+ * POST ativar           → pede ao vigia do Mac para abrir o Alfred
  * GET  conversa         → últimos 30 pedidos e se o Mac está online
  * GET  memoria          → memória, regras, atalhos, identidade, rotina, sugestões (com versão)
  * POST memoria_editar {chave, versao_base, op} → apaga/edita memória ou regra, apaga atalho
@@ -34,13 +35,14 @@ $acao = (string)($_GET['acao'] ?? '');
 try {
     $alfred = AlfredService::doConfig();
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        if (!in_array($acao, ['decidir', 'pedir', 'memoria_editar'], true)) jsonResponse(false, 'Ação desconhecida.', [], 404);
+        if (!in_array($acao, ['decidir', 'pedir', 'memoria_editar', 'ativar'], true)) jsonResponse(false, 'Ação desconhecida.', [], 404);
         if (stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) {
             jsonResponse(false, 'Envie JSON.', [], 415);
         }
         $b = json_decode((string)file_get_contents('php://input'), true) ?: [];
         try {
-            if ($acao === 'pedir') jsonResponse(true, 'ok', ['id' => $alfred->pedir((string)($b['texto'] ?? ''))]);
+            if ($acao === 'pedir') jsonResponse(true, 'ok', ['id' => $alfred->pedir((string)($b['texto'] ?? '')), 'na_fila' => !$alfred->saude()['online']]);
+            if ($acao === 'ativar') { $alfred->pedirAtivacao(); jsonResponse(true, 'ok', $alfred->saude()); }
             if ($acao === 'memoria_editar') jsonResponse(true, 'ok', $alfred->editarMemoria($b));
             jsonResponse(true, 'ok', $alfred->decidir((int)($b['id'] ?? 0), (string)($b['decisao'] ?? ''), $b));
         } catch (DomainException $e) {
