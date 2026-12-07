@@ -422,7 +422,7 @@ class AgendaRepository
         $dias = [];
         $s = $this->pdo->prepare(
             "SELECT TRIM(COALESCE(banco, '') || ' ' || COALESCE(nome_marketing, nome, '')) AS cartao, EXTRACT(DAY FROM vencimento)::int AS dia
-             FROM pierre_contas WHERE user_id = :u AND tipo = 'CREDIT' AND vencimento IS NOT NULL"
+             FROM pierre_contas WHERE user_id = :u AND ativo = TRUE AND tipo = 'CREDIT' AND vencimento IS NOT NULL"
         );
         $s->execute([':u' => $this->userId]);
         foreach ($s->fetchAll() as $c) $dias[$c['cartao']] = (int)$c['dia'];
