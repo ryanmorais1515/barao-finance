@@ -138,6 +138,8 @@ class AlfredService
               apagado_em BIGINT
             );
             SQL));
+        // Texto completo da mensagem (só enquanto está aberta; some ao resolver ou em 7 dias).
+        schemaOnce($pdo, 'alfred_v5', fn() => $pdo->exec('ALTER TABLE alfred_itens ADD COLUMN texto TEXT'));
     }
 
     private function agora(): int
@@ -275,10 +277,10 @@ class AlfredService
         $t = $this->agora();
         $sel = $this->pdo->prepare('SELECT id, estado FROM alfred_itens WHERE chave = ?');
         $upd = $this->pdo->prepare('UPDATE alfred_itens SET remetente=?, assunto=?, resumo=?, rascunho=?, pilha=?, prioridade=?,
-                                    recebido_em=?, atualizado_em=? WHERE id=? AND estado = \'aberto\'');
+                                    recebido_em=?, atualizado_em=?, texto=? WHERE id=? AND estado = \'aberto\'');
         $ins = $this->pdo->prepare("INSERT INTO alfred_itens (chave, canal, conversa, remetente, assunto, resumo, rascunho, pilha,
-                                    prioridade, estado, recebido_em, atualizado_em, entregue_mac)
-                                    VALUES (?,?,?,?,?,?,?,?,?,'aberto',?,?,1)");
+                                    prioridade, estado, recebido_em, atualizado_em, texto, entregue_mac)
+                                    VALUES (?,?,?,?,?,?,?,?,?,'aberto',?,?,?,1)");
         $n = 0;
         foreach (array_slice($itens, 0, 500) as $i) {
             if (!is_array($i)) continue;
@@ -293,6 +295,9 @@ class AlfredService
                 !empty($i['prioridade']) ? 1 : 0,
                 (int)($i['recebido_em'] ?? $t),
                 $t,
+                // texto completo só para o que a tela mostra (voce/rascunho): o resto não precisa ficar guardado
+                isset($i['texto']) && $i['texto'] !== '' && in_array($i['pilha'] ?? '', ['voce', 'rascunho'], true)
+                    ? self::limpar($i['texto'], 4000) : null,
             ];
             $sel->execute([$chave]);
             $ex = $sel->fetch();
@@ -300,7 +305,7 @@ class AlfredService
             if (!empty($i['resolvido'])) {
                 if ($ex && $ex['estado'] === 'aberto') {
                     // AND estado = 'aberto': o Ryan pode ter decidido entre a leitura acima e esta gravação
-                    $res = $this->pdo->prepare("UPDATE alfred_itens SET estado = 'lido', decidido_em = ?, atualizado_em = ?
+                    $res = $this->pdo->prepare("UPDATE alfred_itens SET estado = 'lido', decidido_em = ?, atualizado_em = ?, texto = NULL
                                                 WHERE id = ? AND estado = 'aberto'");
                     $res->execute([$t, $t, $ex['id']]);
                     $n += $res->rowCount();
@@ -339,7 +344,7 @@ class AlfredService
 
     public function resultado(string $chave, bool $ok, string $erro): void
     {
-        $this->pdo->prepare('UPDATE alfred_itens SET estado = ?, erro = ?, atualizado_em = ? WHERE chave = ?')
+        $this->pdo->prepare('UPDATE alfred_itens SET estado = ?, erro = ?, atualizado_em = ?, texto = NULL WHERE chave = ?')
             ->execute([$ok ? 'enviado' : 'erro', $ok ? null : (self::limpar($erro, 255) ?: 'falhou'), $this->agora(), self::limpar($chave, 160)]);
     }
 
@@ -459,6 +464,67 @@ class AlfredService
         ];
     }
 
+    // ───────────── Tela (HUD) ─────────────
+    /** Item com o texto completo. @throws DomainException 404 */
+    public function mensagem(int $id): array
+    {
+        $st = $this->pdo->prepare('SELECT id, canal, remetente, assunto, resumo, rascunho, pilha, prioridade, estado, recebido_em, texto
+                                   FROM alfred_itens WHERE id = ?');
+        $st->execute([$id]);
+        $i = $st->fetch();
+        if (!$i) throw new DomainException('Mensagem não encontrada.', 404);
+        $i['id'] = (int)$i['id'];
+        $i['prioridade'] = (int)$i['prioridade'];
+        $i['recebido_em'] = (int)$i['recebido_em'];
+        return $i;
+    }
+
+    /** Medidores do Mac (só enquanto a tela está aberta). */
+    public function telemetria(array $b): void
+    {
+        $num = static fn($v, float $max) => is_numeric($v) ? max(0.0, min($max, (float)$v)) : null;
+        $this->estadoSalvar('telemetria', [
+            'cpu' => $num($b['cpu'] ?? null, 100), 'ram' => $num($b['ram'] ?? null, 100),
+            'bateria' => $num($b['bateria'] ?? null, 100),
+            'na_tomada' => isset($b['na_tomada']) ? (bool)$b['na_tomada'] : null,
+            'latencia_ms' => $num($b['latencia_ms'] ?? null, 600000),
+        ]);
+    }
+
+    public function telaAberta(): bool
+    {
+        $q = $this->estadoLer('tela')['quando'] ?? null;
+        return $q !== null && $this->agora() - $q <= 15;
+    }
+
+    /** Tudo o que a tela precisa numa chamada; anota que a tela está aberta. */
+    public function tela(int $desde): array
+    {
+        $this->estadoSalvar('tela', []);
+        $tel = $this->estadoLer('telemetria');
+        $telemetria = $tel && $this->agora() - $tel['quando'] <= 30 ? $tel['valor'] + ['quando' => $tel['quando']] : null;
+        $msgs = array_map(static function ($i) {
+            $i['id'] = (int)$i['id'];
+            $i['prioridade'] = (int)$i['prioridade'];
+            $i['recebido_em'] = (int)$i['recebido_em'];
+            return $i;
+        }, $this->pdo->query("SELECT id, canal, remetente, assunto, resumo, rascunho, pilha, prioridade, recebido_em
+                               FROM alfred_itens WHERE estado = 'aberto' AND pilha IN ('voce','rascunho')
+                               ORDER BY prioridade DESC, recebido_em DESC LIMIT 50")->fetchAll());
+        $versoes = [];
+        foreach (self::DOCUMENTOS as $c) $versoes[$c] = $this->documento($c)['versao'];
+        $vivo = $this->aoVivo($desde);
+        return [
+            'agora'          => $this->agora(),
+            'mac'            => $this->saude() + ['telemetria' => $telemetria],
+            'estado'         => $vivo['estado'],
+            'eventos'        => $vivo['eventos'],
+            'pedidos'        => $this->conversa(),
+            'mensagens'      => $msgs,
+            'memoria_versao' => $versoes,
+        ];
+    }
+
     /** @throws DomainException código = status HTTP (400, 404, 409) */
     public function decidir(int $id, string $decisao, array $b): array
     {
@@ -471,7 +537,8 @@ class AlfredService
         if ($decisao === 'mover') {
             $pilha = (string)($b['pilha'] ?? '');
             if (!in_array($pilha, self::PILHAS, true)) throw new DomainException('Pilha inválida.', 400);
-            $this->pdo->prepare('UPDATE alfred_itens SET pilha = ?, atualizado_em = ? WHERE id = ?')->execute([$pilha, $t, $id]);
+            $this->pdo->prepare('UPDATE alfred_itens SET pilha = ?, atualizado_em = ?' . ($pilha === 'ignorar' || $pilha === 'feitos' ? ', texto = NULL' : '') . ' WHERE id = ?')
+                ->execute([$pilha, $t, $id]);
             return ['estado' => $item['estado'], 'pilha' => $pilha];
         }
         if ($decisao === 'reabrir') {
@@ -488,12 +555,12 @@ class AlfredService
             if ($texto === '') throw new DomainException('Escreva a resposta antes de enviar.', 400);
             // Quem envia é o Mac, no próximo ciclo (o robô do Barão sempre põe o prefixo dele).
             $this->pdo->prepare("UPDATE alfred_itens SET estado = 'aprovado', texto_final = ?, erro = NULL, decidido_em = ?,
-                                 atualizado_em = ?, entregue_mac = 0 WHERE id = ?")->execute([$texto, $t, $t, $id]);
+                                 atualizado_em = ?, entregue_mac = 0, texto = NULL WHERE id = ?")->execute([$texto, $t, $t, $id]);
             $this->atividade(['Resposta aprovada para ' . $item['remetente'] . ' (o Mac envia)'], 'painel');
             return ['estado' => 'aprovado'];
         }
         $novo = $decisao === 'lido' ? 'lido' : 'descartado';
-        $this->pdo->prepare('UPDATE alfred_itens SET estado = ?, decidido_em = ?, atualizado_em = ?, entregue_mac = 0 WHERE id = ?')
+        $this->pdo->prepare('UPDATE alfred_itens SET estado = ?, decidido_em = ?, atualizado_em = ?, entregue_mac = 0, texto = NULL WHERE id = ?')
             ->execute([$novo, $t, $t, $id]);
         return ['estado' => $novo];
     }
@@ -731,6 +798,7 @@ class AlfredService
         $this->pdo->prepare('DELETE FROM alfred_entrada WHERE expira_em < ?')->execute([$t]);
         $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado <> 'aberto' AND entregue_mac = 1 AND atualizado_em < ?")->execute([$t - 86400 * 7]);
         $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado = 'aberto' AND atualizado_em < ?")->execute([$t - 86400 * 30]);
+        $this->pdo->prepare('UPDATE alfred_itens SET texto = NULL WHERE texto IS NOT NULL AND recebido_em < ?')->execute([$t - 86400 * 7]);
         $this->pdo->prepare('DELETE FROM alfred_atividade WHERE quando < ?')->execute([$t - 86400 * 14]);
         $this->pdo->prepare('DELETE FROM alfred_ao_vivo WHERE quando < ?')->execute([$t - 86400]);
         $this->expirarPedidos();

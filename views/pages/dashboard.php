@@ -284,7 +284,7 @@
     <button type="button" class="cx-linha" id="cx-bancos" onclick="abrirPagina('pages/contas.php')">
       <span class="cx-dot" id="cx-bancos-dot"></span><span class="cx-nome">Bancos</span><span class="cx-st" id="cx-bancos-st">verificando…</span>
     </button>
-    <button type="button" class="cx-linha" id="cx-alfred" onclick="abrirPagina('pages/alfred.php')">
+    <button type="button" class="cx-linha" id="cx-alfred" onclick="window.top.location.href = new URL('../alfred.php', location.href).href">
       <span class="cx-dot" id="cx-alfred-dot"></span><span class="cx-nome">Alfred</span><span class="cx-st" id="cx-alfred-st">verificando…</span>
     </button>
     <div id="cx-ia"></div>

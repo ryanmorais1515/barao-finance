@@ -26,7 +26,7 @@ function banco(): PDO
         conversa TEXT NOT NULL, remetente TEXT NOT NULL, assunto TEXT NOT NULL DEFAULT '', resumo TEXT NOT NULL, rascunho TEXT,
         pilha TEXT NOT NULL, prioridade INTEGER NOT NULL DEFAULT 0, estado TEXT NOT NULL DEFAULT 'aberto', texto_final TEXT,
         erro TEXT, recebido_em INTEGER NOT NULL, atualizado_em INTEGER NOT NULL, decidido_em INTEGER,
-        entregue_mac INTEGER NOT NULL DEFAULT 1)");
+        entregue_mac INTEGER NOT NULL DEFAULT 1, texto TEXT)");
     $pdo->exec("CREATE TABLE alfred_atividade (id INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL,
         origem TEXT NOT NULL, nivel TEXT NOT NULL DEFAULT 'info', texto TEXT NOT NULL)");
     $pdo->exec("CREATE TABLE alfred_estado (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, quando INTEGER NOT NULL)");
@@ -291,6 +291,62 @@ ok(json_encode($r['conteudo']) === '[{"nome":"foco","passos":[{"acao":"x","args"
 $r = $s->gravarDocumento('atalhos', 2, ['op' => 'remover_chave', 'campo' => 'nome', 'valor' => 'foco'], 'mac');
 ok(json_encode($r['conteudo']) === '[{"nome":"cinema","passos":[{"acao":"y","args":{}}]}]', 'remover_chave com objetos');
 ok(json_encode($s->memoria()['rotina']['conteudo']) === $rotina, 'painel recebe a rotina como objeto');
+
+// ── Tela (HUD): texto completo, telemetria, tela aberta ──
+$t = 1_800_000_000;
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$s->publicarItens([['chave' => 'm1', 'remetente' => 'Mãe', 'resumo' => 'almoço', 'pilha' => 'voce', 'texto' => "12:00 Vem almoçar domingo?"],
+                   ['chave' => 'm2', 'remetente' => 'Loja', 'resumo' => 'promo', 'pilha' => 'ignorar', 'texto' => 'x'],
+                   ['chave' => 'm3', 'remetente' => 'Banco', 'resumo' => 'fatura', 'pilha' => 'rascunho', 'texto' => 'Sua fatura', 'recebido_em' => $t]]);
+$id1 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='m1'")->fetchColumn();
+$id3 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='m3'")->fetchColumn();
+ok($s->mensagem($id1)['texto'] === "12:00 Vem almoçar domingo?", 'mensagem completa');
+ok(codigo(fn() => $s->mensagem(99999)) === 404, 'mensagem inexistente → 404');
+$tela = $s->tela(0);
+ok(count($tela['mensagens']) === 2 && !array_key_exists('texto', $tela['mensagens'][0]), 'tela: só voce/rascunho abertos, sem texto');
+$s->decidir($id1, 'lido', []);
+ok($s->mensagem($id1)['texto'] === null, 'resolvida → texto apagado');
+$t += 86400 * 8;
+$s->faxina();
+ok($s->mensagem($id3)['texto'] === null && $s->mensagem($id3)['estado'] === 'aberto', '7 dias → texto apagado, item continua');
+$s->telemetria(['cpu' => 22.5, 'ram' => 61, 'bateria' => 84, 'na_tomada' => false, 'latencia_ms' => 120]);
+ok(($s->tela(0)['mac']['telemetria']['cpu'] ?? null) === 22.5, 'telemetria aparece na tela');
+$t += 31;
+ok($s->tela(0)['mac']['telemetria'] === null, 'telemetria velha some');
+$t += 100;
+ok($s->telaAberta() === false, 'tela fechada sem consulta');
+$s->tela(0);
+ok($s->telaAberta() === true, 'tela aberta logo depois de consultada');
+$t += 16;
+ok($s->telaAberta() === false, 'tela fechada depois de 15 s');
+$s->gravarDocumento('regras', 0, ['op' => 'acrescentar', 'item' => ['regra' => 'r']], 'mac');
+ok($s->tela(0)['memoria_versao']['regras'] === 1 && $s->tela(0)['memoria_versao']['memoria'] === 0, 'versões da memória na tela');
+ok(isset($s->tela(0)['pedidos']) && isset($s->tela(0)['eventos']), 'tela traz pedidos e eventos');
+
+// texto completo só para o que aparece na tela (voce/rascunho); mover para ignorar apaga
+$t = 1_800_000_000;
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$s->publicarItens([['chave' => 'g1', 'remetente' => 'Grupo', 'resumo' => 'promo', 'pilha' => 'ignorar', 'texto' => 'oferta'],
+                   ['chave' => 'g2', 'remetente' => 'Ana', 'resumo' => 'oi', 'pilha' => 'voce', 'texto' => 'oi tudo bem']]);
+$g1 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='g1'")->fetchColumn();
+$g2 = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='g2'")->fetchColumn();
+ok($s->mensagem($g1)['texto'] === null, 'ignorar não guarda texto completo');
+$s->decidir($g2, 'mover', ['pilha' => 'ignorar']);
+ok($s->mensagem($g2)['texto'] === null, 'mover para ignorar apaga o texto');
+foreach (['enviar' => ['texto' => 'ok'], 'descartar' => []] as $dec => $extra) {
+    $s->publicarItens([['chave' => "d-$dec", 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo']]);
+    $id = (int)$pdo->query("SELECT id FROM alfred_itens WHERE chave='d-$dec'")->fetchColumn();
+    $s->decidir($id, $dec, $extra);
+    ok($s->mensagem($id)['texto'] === null, "$dec apaga o texto");
+}
+$s->publicarItens([['chave' => 'r1', 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo']]);
+$s->resultado('r1', true, '');
+ok($pdo->query("SELECT texto FROM alfred_itens WHERE chave='r1'")->fetchColumn() === null, 'resultado apaga o texto');
+$s->publicarItens([['chave' => 'v1', 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo']]);
+$s->publicarItens([['chave' => 'v1', 'resolvido' => true]]);
+ok($pdo->query("SELECT texto FROM alfred_itens WHERE chave='v1'")->fetchColumn() === null, 'resolvido pelo Mac apaga o texto');
 
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

@@ -42,7 +42,7 @@ function sair(array $dados, int $codigo = 200): void
 $acao = (string)($_GET['acao'] ?? '');
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $soGet = ['buscar', 'decisoes', 'pedidos', 'documentos', 'cerebro_hashes', 'cerebro_baixar'];
-$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento', 'cerebro'];
+$soPost = ['confirmar', 'itens', 'resultado', 'status', 'atividade', 'ao_vivo', 'resposta', 'documento', 'cerebro', 'telemetria'];
 if (!in_array($acao, [...$soGet, ...$soPost], true)) sair(['erro' => 'ação desconhecida'], 404);
 if ($metodo !== (in_array($acao, $soGet, true) ? 'GET' : 'POST')) sair(['erro' => 'método não permitido'], 405);
 $cru = $metodo === 'POST' ? (string)file_get_contents('php://input') : '';
@@ -50,7 +50,7 @@ $b = json_decode($cru, true) ?: [];
 
 try {
     $alfred = AlfredService::doConfig();
-    if ($acao !== 'pedidos') $alfred->faxina();   // pedidos roda a cada 2 s; a faxina vem nas outras chamadas
+    if (!in_array($acao, ['pedidos', 'telemetria'], true)) $alfred->faxina();   // pedidos (2 s) e telemetria (5 s) são frequentes; a faxina vem nas outras chamadas
     switch ($acao) {
         case 'buscar':    sair(['ok' => true, 'mensagens' => $alfred->buscar((int)($_GET['limite'] ?? 200))]);
         case 'confirmar': sair(['ok' => true, 'apagadas' => $alfred->confirmar((array)($b['ids'] ?? []))]);
@@ -62,7 +62,8 @@ try {
         case 'status':    $alfred->status($b); sair(['ok' => true]);
         case 'atividade': $alfred->atividade((array)($b['linhas'] ?? [])); sair(['ok' => true]);
         case 'ao_vivo':   $alfred->gravarAoVivo((array)($b['eventos'] ?? [])); sair(['ok' => true]);
-        case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos()]);
+        case 'telemetria': $alfred->telemetria($b); sair(['ok' => true]);
+        case 'pedidos':   sair(['ok' => true, 'pedidos' => $alfred->pedidosNovos(), 'tela_aberta' => $alfred->telaAberta()]);
         case 'documentos': sair(['ok' => true, 'documentos' => $alfred->documentos((int)($_GET['desde'] ?? 0))]);
         case 'cerebro_hashes': sair(['ok' => true, 'hashes' => (object)$alfred->cerebroHashes()]);
         case 'cerebro_baixar': sair(['ok' => true] + $alfred->cerebroBaixar((string)($_GET['depois'] ?? '')));
