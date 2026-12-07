@@ -82,6 +82,19 @@
       cursor: pointer;
     }
     .seg button.on { background: var(--primary); color: #fff; }
+    .seg.modo button.on#modo-fin { background: var(--c-vencimento); }
+    .legend[hidden], .btn-add[hidden] { display: none; }
+    .item.fin .item-title { white-space: normal; overflow-wrap: anywhere; }
+    .item-status { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.12rem 0.45rem; border-radius: 999px; white-space: nowrap; }
+    .item-status.pago, .item-status.folha { background: var(--success-light); color: var(--success-text); }
+    .item-status.a_pagar { background: var(--warning-light); color: var(--warning-text); }
+    .item-status.atrasado { background: var(--danger-light); color: var(--danger-text); }
+    .item-status.a_receber { background: var(--primary-light); color: var(--primary); }
+    .item.pago .item-title, .item.folha .item-title { color: var(--text-muted); }
+    .item.pago .item-valor, .item.folha .item-valor { color: var(--text-muted); }
+    .fin-resumo { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0 0 0.8rem; font-size: 0.8rem; color: var(--text-muted); }
+    .fin-resumo b { color: var(--text-heading); }
+    .fin-resumo[hidden] { display: none; }
 
     /* ── Grade do calendário ── */
     .cal-card {
@@ -333,19 +346,28 @@
   <div class="page-header">
     <div class="page-header-left">
       <h1>Agenda</h1>
-      <p>Compromissos, lembretes, tarefas e vencimentos em um só lugar</p>
+      <p id="ag-sub">Compromissos, lembretes e tarefas</p>
     </div>
     <div class="page-header-actions">
       <button class="btn-add" id="fab" type="button">+ Novo item</button>
+      <button class="btn-add" id="btn-pagamentos" type="button" hidden>Pagamentos do mês</button>
       <button class="btn outline" id="btn-iphone" type="button">Sincronizar com iPhone</button>
       <button class="icon-btn" id="btn-iphone-cfg" type="button" aria-label="Ajustes da sincronização com o iPhone" style="display:none"><i data-icone="engrenagem"></i></button>
     </div>
+  </div>
+
+  <!-- Duas agendas: Pessoal (sem valor em reais) e Financeira (só vencimentos, com status de Pagamentos do Mês) -->
+  <div class="seg modo" role="group" aria-label="Qual agenda">
+    <button type="button" id="modo-pessoal" aria-pressed="true" class="on">Pessoal</button>
+    <button type="button" id="modo-fin" aria-pressed="false">Financeiro</button>
   </div>
 
   <div class="seg" role="tablist">
     <button type="button" id="tab-mes" class="on" role="tab">Calendário</button>
     <button type="button" id="tab-prox" role="tab">Próximos 30 dias</button>
   </div>
+
+  <div class="fin-resumo" id="fin-resumo" hidden></div>
 
   <div id="view-mes" class="layout">
     <div>
@@ -358,11 +380,13 @@
         <div class="cal-week"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
         <div class="cal-grid" id="grid"></div>
       </div>
-      <div class="legend">
+      <div class="legend" id="legenda-pessoal">
         <span><i style="background:var(--c-compromisso)"></i>Compromisso</span>
         <span><i style="background:var(--c-lembrete)"></i>Lembrete</span>
         <span><i style="background:var(--c-tarefa)"></i>Tarefa</span>
-        <span><i style="background:var(--c-vencimento)"></i>Vencimento</span>
+      </div>
+      <div class="legend" id="legenda-fin" hidden>
+        <span><i style="background:var(--c-vencimento)"></i>Vencimento: fatura, parcela, empréstimo, assinatura, conta</span>
       </div>
     </div>
     <div>
@@ -474,7 +498,7 @@
 
   <script>
     const COR = { compromisso: 'var(--c-compromisso)', lembrete: 'var(--c-lembrete)', tarefa: 'var(--c-tarefa)', vencimento: 'var(--c-vencimento)' };
-    const ORIGEM_LABEL = { fatura: 'Fatura do cartão', despesa_prevista: 'Despesa prevista', assinatura: 'Assinatura', emprestimo: 'Parcela de empréstimo', a_receber: 'A receber (parcela de outra pessoa)', icloud: 'Calendário do iPhone' };
+    const ORIGEM_LABEL = { fatura: 'Fatura do cartão', despesa_prevista: 'Despesa prevista', assinatura: 'Assinatura', emprestimo: 'Parcela de empréstimo', parcelamento: 'Parcelamento', fixa: 'Conta fixa', a_receber: 'A receber (parcela de outra pessoa)', icloud: 'Calendário do iPhone' };
     const REC_LABEL = { semanal: 'toda semana', mensal: 'todo mês', anual: 'todo ano' };
 
     const $ = (id) => document.getElementById(id);
@@ -515,7 +539,43 @@
     let editando = null;
     let tipoSel = 'compromisso';
 
-    function itensDoDia(d) { return itensMes.filter((i) => i.data === d); }
+    let modo = localStorage.getItem('bf_agenda_modo') === 'financeiro' ? 'financeiro' : 'pessoal';
+    // Vencimento nunca entra na agenda pessoal, e compromisso nunca entra na financeira.
+    const visivel = (i) => (modo === 'financeiro') === (i.tipo === 'vencimento');
+    const STATUS_LABEL = { pago: 'pago', folha: 'na folha', a_pagar: 'a pagar', atrasado: 'atrasado', a_receber: 'a receber' };
+
+    function itensDoDia(d) { return itensMes.filter((i) => i.data === d && visivel(i)); }
+
+    function aplicarModo() {
+      const fin = modo === 'financeiro';
+      $('modo-pessoal').classList.toggle('on', !fin);
+      $('modo-fin').classList.toggle('on', fin);
+      $('modo-pessoal').setAttribute('aria-pressed', String(!fin));
+      $('modo-fin').setAttribute('aria-pressed', String(fin));
+      $('legenda-pessoal').hidden = fin;
+      $('legenda-fin').hidden = !fin;
+      $('fab').hidden = fin;
+      $('btn-pagamentos').hidden = !fin;
+      $('ag-sub').textContent = fin ? 'Faturas, parcelas, empréstimos, assinaturas e contas, com o status de Pagamentos do Mês' : 'Compromissos, lembretes e tarefas';
+      $('tab-prox').textContent = fin ? 'A vencer em 30 dias' : 'Próximos 30 dias';
+    }
+
+    /** Resumo do mês exibido (só na financeira): o que falta, o que atrasou e o que já foi pago. */
+    function desenharResumoFin() {
+      const box = $('fin-resumo');
+      box.hidden = modo !== 'financeiro' || $('view-mes').style.display === 'none';
+      if (box.hidden) return;
+      const mes = `${mesAtual.getFullYear()}-${pad(mesAtual.getMonth() + 1)}`;
+      const soma = (st) => itensMes.filter((i) => i.tipo === 'vencimento' && i.data.startsWith(mes) && st.includes(i.status)).reduce((t, i) => t + (i.valor || 0), 0);
+      box.textContent = '';
+      [['A pagar', soma(['a_pagar'])], ['Atrasado', soma(['atrasado'])], ['Pago', soma(['pago', 'folha'])], ['A receber', soma(['a_receber'])]].forEach(([r, v]) => {
+        if (!v && r !== 'A pagar') return;
+        const s = document.createElement('span');
+        s.append(r + ' ');
+        const b = document.createElement('b'); b.textContent = brl(v); s.appendChild(b);
+        box.appendChild(s);
+      });
+    }
 
     /* ── Calendário ── */
     async function carregarMes() {
@@ -535,6 +595,7 @@
       }
       desenharGrade();
       desenharDia();
+      desenharResumoFin();
     }
 
     function desenharGrade() {
@@ -552,7 +613,7 @@
         btn.type = 'button';
         btn.className = 'day' + (d.getMonth() !== mes ? ' out' : '') + (key === iso(hoje) ? ' today' : '') + (key === selecionado ? ' sel' : '');
         btn.textContent = d.getDate();
-        const tipos = [...new Set(itensDoDia(key).map((x) => x.tipo))].slice(0, 3);
+        const tipos = [...new Set(itensDoDia(key).filter((x) => x.status !== 'pago' && x.status !== 'folha').map((x) => x.tipo))].slice(0, 3);
         const dots = document.createElement('span');
         dots.className = 'dots';
         tipos.forEach((t) => { const s = document.createElement('span'); s.className = 'dot ' + t; dots.appendChild(s); });
@@ -571,7 +632,7 @@
       const ro = i.origem !== 'agenda';
       const el = document.createElement(ro ? 'div' : 'button');
       if (!ro) el.type = 'button';
-      el.className = 'item' + (ro ? ' readonly' : '') + (i.concluido ? ' done' : '');
+      el.className = 'item' + (ro ? ' readonly' : '') + (i.concluido ? ' done' : '') + (i.status ? ' fin ' + i.status : '');
       el.style.setProperty('--cor', COR[i.tipo] || COR.compromisso);
 
       if (i.tipo === 'tarefa' && !ro && i.recorrencia === 'nenhuma') {
@@ -586,7 +647,7 @@
           catch (e) { BFApp.modalAlert(e.message, 'Agenda'); }
         });
         el.appendChild(c);
-      } else {
+      } else if (!i.status) {   // vencimento não tem hora: sem a coluna, o nome cabe inteiro
         const t = document.createElement('span');
         t.className = 'item-time';
         t.textContent = i.hora || ((ro && i.origem !== 'icloud') ? '' : 'Dia todo');
@@ -613,6 +674,13 @@
       }
       el.appendChild(main);
 
+      if (i.status) {
+        const st = document.createElement('span');
+        st.className = 'item-status ' + i.status;
+        st.textContent = STATUS_LABEL[i.status] || i.status;
+        if (i.status === 'pago' && i.pago_em) st.title = 'Pago em ' + parseIso(i.pago_em.slice(0, 10)).toLocaleDateString('pt-BR');
+        el.appendChild(st);
+      }
       if (ro && i.valor) {
         const v = document.createElement('span');
         v.className = 'item-valor';
@@ -631,7 +699,7 @@
       if (!lista.length) {
         const e = document.createElement('div');
         e.className = 'empty';
-        e.textContent = 'Nada marcado para este dia. Toque em + para adicionar.';
+        e.textContent = modo === 'financeiro' ? 'Nenhum vencimento neste dia.' : 'Nada marcado para este dia. Toque em + para adicionar.';
         box.appendChild(e);
         return;
       }
@@ -645,11 +713,12 @@
       try {
         const fim = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 30);
         const data = await api('GET', null, { inicio: iso(hoje), fim: iso(fim) });
-        const itens = data.itens || [];
+        // Na financeira, "a vencer" é o que ainda falta: o que já foi pago sai da lista.
+        const itens = (data.itens || []).filter((i) => visivel(i) && (modo === 'pessoal' || (i.status !== 'pago' && i.status !== 'folha')));
         if (!itens.length) {
           const e = document.createElement('div');
           e.className = 'empty';
-          e.textContent = 'Nenhum compromisso ou vencimento nos próximos 30 dias.';
+          e.textContent = modo === 'financeiro' ? 'Nada a pagar nos próximos 30 dias.' : 'Nenhum compromisso nos próximos 30 dias.';
           box.appendChild(e);
           return;
         }
@@ -684,6 +753,7 @@
       $('view-prox').style.display = mes ? 'none' : '';
       $('tab-mes').classList.toggle('on', mes);
       $('tab-prox').classList.toggle('on', !mes);
+      desenharResumoFin();
       recarregar();
     }
 
@@ -767,6 +837,17 @@
       selecionado = iso(hoje);
       carregarMes();
     });
+    function trocarModo(m) {
+      modo = m;
+      localStorage.setItem('bf_agenda_modo', m);
+      aplicarModo();
+      if ($('view-mes').style.display === 'none') carregarProximos();
+      else { desenharGrade(); desenharDia(); desenharResumoFin(); }
+    }
+    $('modo-pessoal').addEventListener('click', () => trocarModo('pessoal'));
+    $('modo-fin').addEventListener('click', () => trocarModo('financeiro'));
+    $('btn-pagamentos').addEventListener('click', () => BFApp.irPara('pages/pagamentos.php'));
+    aplicarModo();
     $('tab-mes').addEventListener('click', () => mostrar('mes'));
     $('tab-prox').addEventListener('click', () => mostrar('prox'));
     $('fab').addEventListener('click', () => abrirForm(null));

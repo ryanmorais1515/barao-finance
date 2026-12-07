@@ -303,6 +303,7 @@ class AssistenteRepository
                 "SELECT data::text AS data, descricao, ABS(valor)::float8 AS valor, categoria, conta_nome
                  FROM pierre_transacoes
                  WHERE user_id = :u AND tipo = 'DEBIT' AND data >= CURRENT_DATE - 14
+                   AND NOT " . sqlEstornado('pierre_transacoes') . "
                  ORDER BY data DESC, criado_em DESC LIMIT 40"
             );
             $stmt->execute([':u' => $this->userId]);

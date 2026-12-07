@@ -130,8 +130,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .offline-alt[hidden] { display: none; }
     .offline-alt #offline-txt { flex: 1 1 14em; }
     .offline-alt .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-    .offline-alt .alt-pri { border-color: #25D366; color: #eafff2; background: #25d36622; }
-    .cmd.off > :not(.offline-alt) { display: none; }
+    .offline-alt .alt-pri { border-color: #3fb4ff; color: #e4f6ff; background: #3fb4ff22; }
+    .offline-alt .alt-pri:disabled { opacity: .6; }
+    /* Offline: o aviso ocupa a linha de cima e a barra de pedido continua usável (o pedido vai para a fila). */
+    .cmd.off { flex-wrap: wrap; }
+    .cmd.off .offline-alt { flex-basis: 100%; padding-bottom: .5em; border-bottom: 1px dashed #3fb4ff55; }
     .ler { display: flex; align-items: center; gap: .3em; font-size: .8em; color: #4e86b3; white-space: nowrap; cursor: pointer; }
     .mic, .enviar { width: 2.4em; height: 2.4em; border-radius: 50%; border: 1px solid #3fb4ff; background: none; display: grid; place-items: center;
                     color: #bfe8ff; box-shadow: 0 0 10px #3fb4ff88; flex: none; padding: 0; }
@@ -241,8 +244,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   <form class="cmd a-cmd" id="cmd" autocomplete="off">
     <div class="offline-alt" id="offline-alt" role="status" hidden>
       <span id="offline-txt">Mac offline.</span>
-      <a class="btn alt-pri" id="alt-whats" href="#" target="_blank" rel="noopener" hidden>CONTINUAR PELO WHATSAPP</a>
-      <a class="btn" href="home.php">ABRIR O BARÃO NA WEB</a>
+      <button type="button" class="btn alt-pri" id="alt-ligar">LIGAR O ALFRED</button>
+      <a class="btn" id="alt-whats" href="#" target="_blank" rel="noopener" hidden>WHATSAPP</a>
+      <a class="btn" href="home.php">BARÃO NA WEB</a>
     </div>
     <span aria-hidden="true">›</span>
     <label class="sr" for="cmd-txt">Pedido para o Alfred</label>
@@ -383,9 +387,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const tit = $('tit-sub');
     tit.textContent = 'SISTEMA PESSOAL · ' + (online ? 'MAC ONLINE' : 'MAC OFFLINE');
     tit.classList.toggle('off', !online);
-    $('cmd-txt').disabled = $('enviar').disabled = $('mic').disabled = !online;
+    // Offline continua aceitando pedido (texto ou voz): fica na fila e o Mac executa quando o Alfred voltar.
+    $('cmd-txt').disabled = $('enviar').disabled = $('mic').disabled = semRede;
     desenharAlternativa(online);
-    $('cmd-txt').placeholder = online ? 'Fale ou digite um pedido…' : 'Mac offline — ligue o Alfred no Mac';
+    $('cmd-txt').placeholder = online ? 'Fale ou digite um pedido…' : 'Mac offline: o pedido fica na fila e roda quando ele voltar';
   }
   // Mac offline: em vez de só desabilitar, diz desde quando e mostra o caminho que funciona (WhatsApp ou web).
   let numeroRobo;   // undefined = ainda não buscou; null = sem robô para esta conta
@@ -394,10 +399,18 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     $('offline-alt').hidden = online || semRede;
     if (online || semRede) return;
     const s = mac?.visto_ha_s;
-    const desde = s != null ? new Date(Date.now() - s * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
-    $('offline-txt').textContent = desde
-      ? `Mac offline desde ${desde} (há ${haQuanto(s)}). Os pedidos continuam pelo WhatsApp ou pela web.`
-      : 'Sem sinal do Mac. Os pedidos continuam pelo WhatsApp ou pela web.';
+    const hora = (seg) => new Date(Date.now() - seg * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    // O vigia (launchd no Mac) chama a cada minuto: com sinal dele o Mac está acordado e só o Alfred está fechado.
+    const acordado = mac?.vigia_ha_s != null && mac.vigia_ha_s < 180;
+    const partes = [s != null ? `Alfred offline desde ${hora(s)} (há ${haQuanto(s)}).` : 'Sem sinal do Alfred.'];
+    partes.push(acordado ? 'O Mac está acordado: toque em Ligar o Alfred.'
+      : mac?.vigia_ha_s != null ? `O Mac está dormindo ou desligado (último sinal há ${haQuanto(mac.vigia_ha_s)}): o pedido de ligar roda quando ele acordar.`
+      : 'O vigia ainda não está instalado no Mac: o botão só funciona depois de instalar.');
+    if (mac?.ativar_pedido_em) partes.push('Pedido de ligar enviado às ' + new Date(mac.ativar_pedido_em * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.');
+    if (mac?.fila) partes.push(mac.fila === 1 ? '1 pedido na fila.' : mac.fila + ' pedidos na fila.');
+    $('offline-txt').textContent = partes.join(' ');
+    $('alt-ligar').disabled = !!mac?.ativar_pedido_em;
+    $('alt-ligar').textContent = mac?.ativar_pedido_em ? 'LIGANDO…' : 'LIGAR O ALFRED';
     if (numeroRobo === undefined) {
       numeroRobo = null;
       fetch(API.replace('alfred_painel.php', 'whatsapp.php') + '?leve=1', { cache: 'no-store' })
@@ -697,9 +710,17 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     if (!txt) return;
     if (lerOn()) speechSynthesis.speak(new SpeechSynthesisUtterance(''));   // destrava a voz no iPhone (precisa de toque)
     $('enviar').disabled = true;
-    try { const r = await api('pedir', { texto: txt }); meusPedidos.add(r.id); $('cmd-txt').value = ''; }
+    try {
+      const r = await api('pedir', { texto: txt }); meusPedidos.add(r.id); $('cmd-txt').value = '';
+      if (r.na_fila) toast('Mac offline: o pedido ficou na fila e roda quando o Alfred voltar (até 12 h).');
+    }
     catch (err) { toast(err.message); }
-    $('enviar').disabled = !mac?.online;
+    $('enviar').disabled = semRede;
+  });
+  $('alt-ligar').addEventListener('click', async () => {
+    $('alt-ligar').disabled = true;
+    try { mac = Object.assign({}, mac, await api('ativar', {})); desenharNucleo(null); toast('Pedido enviado: o vigia do Mac abre o Alfred em até 1 min.'); }
+    catch (err) { $('alt-ligar').disabled = false; toast(err.message); }
   });
   const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (Reconhecer) {

@@ -409,7 +409,7 @@
         const main = mvEl('div', 'mv-item-main');
         const desc = String(t.description || '—').replace('|', ' · ');
         const hora = BFFinance.formatarDataHora(t.date).slice(11);
-        main.append(mvEl('div', 'mv-item-desc', desc), mvEl('div', 'mv-item-cat', [t.category || 'Sem categoria', hora].filter(Boolean).join(' · ')));
+        main.append(mvEl('div', 'mv-item-desc', desc), mvEl('div', 'mv-item-cat', [t._estorno ? 'devolvido: não conta como gasto' : (t.category || 'Sem categoria'), hora].filter(Boolean).join(' · ')));
         main.firstChild.title = desc;
         item.append(main, mvEl('div', 'mv-item-val' + (entrada ? ' entrada' : ''), (entrada ? '+ ' : '− ') + formatBRL(Math.abs(Number(t.amount) || 0))));
         box.appendChild(item);

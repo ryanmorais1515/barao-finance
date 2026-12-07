@@ -511,6 +511,10 @@ TXT;
                         $extra = ($it['origem'] ?? '') === 'agenda'
                             ? ' {id:' . $it['id'] . ($it['recorrencia'] !== 'nenhuma' ? ', recorrente ' . $it['recorrencia'] : '') . '}'
                             : (($it['origem'] ?? '') === 'icloud' ? ' {veio do celular: não pode ser excluído por aqui}' : '');
+                        if ($tipo === 'vencimento' && isset($it['status'])) {
+                            $tipo .= ', ' . (['pago' => 'pago', 'a_pagar' => 'a pagar', 'atrasado' => 'ATRASADO', 'folha' => 'desconta na folha', 'a_receber' => 'a receber'][$it['status']] ?? $it['status'])
+                                . ', R$ ' . number_format((float)($it['valor'] ?? 0), 2, ',', '.');
+                        }
                         $linhas[] = date('d/m', strtotime($it['data'])) . " ($dia) " . ($it['hora'] ?? 'dia todo') . ' — ' . $it['titulo'] . " [$tipo]"
                             . (!empty($it['concluido']) ? ' (concluído)' : '') . $extra;
                     }

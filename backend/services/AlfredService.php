@@ -12,7 +12,10 @@
 class AlfredService
 {
     public const ONLINE_SEGUNDOS = 180;   // o Mac manda sinal a cada 60 s
-    public const PEDIDO_EXPIRA = 120;     // pedido do celular sem resposta vira erro
+    public const PEDIDO_EXPIRA = 120;     // pedido do celular sem resposta vira erro (conta de quando o Mac pegou)
+    public const FILA_EXPIRA = 12 * 3600; // pedido feito com o Mac offline espera até 12 h; depois não roda mais
+    public const VIGIA_SEGUNDOS = 180;    // o vigia do Mac (launchd) chama a cada 60 s enquanto o Mac está acordado
+    private const SEM_MAC = 'O Mac não voltou em 12 h: o pedido não foi executado.';
     private const SEM_RESPOSTA = 'O Alfred não respondeu a tempo.';
     private const TTL_ENTRADA = 72 * 3600;
     private const PILHAS = ['voce', 'rascunho', 'ignorar'];
@@ -140,6 +143,8 @@ class AlfredService
             SQL));
         // Texto completo da mensagem (só enquanto está aberta; some ao resolver ou em 7 dias).
         schemaOnce($pdo, 'alfred_v5', fn() => $pdo->exec('ALTER TABLE alfred_itens ADD COLUMN texto TEXT'));
+        // Pedido feito com o Mac offline espera na fila: o prazo de resposta conta de quando o Mac pegou.
+        schemaOnce($pdo, 'alfred_v6', fn() => $pdo->exec('ALTER TABLE alfred_pedidos ADD COLUMN pegou_em BIGINT'));
     }
 
     private function agora(): int
@@ -365,6 +370,7 @@ class AlfredService
         ];
         $novo = array_intersect_key($campos, $b);
         $this->estadoSalvar('mac', $novo + (array)($this->estadoLer('mac')['valor'] ?? []));
+        $this->limparAtivacao();   // o Alfred está vivo: pedido de ligar cumprido
     }
 
     public function gravarAoVivo(array $eventos): void
@@ -411,6 +417,10 @@ class AlfredService
             'estado'     => (string)($mac['estado'] ?? ''),
             'ciclo'      => (bool)($mac['ciclo_ligado'] ?? false),
             'ao_vivo'    => (bool)($mac['ao_vivo_ligado'] ?? false),
+            // Vigia (launchd no Mac): visto há pouco = Mac acordado com o Alfred fechado; sem sinal = Mac dormindo/desligado.
+            'vigia_ha_s' => ($v = $this->estadoLer('vigia')['quando'] ?? null) !== null ? $this->agora() - $v : null,
+            'ativar_pedido_em' => (int)($this->estadoLer('ativar')['valor']['pedido_em'] ?? 0) ?: null,
+            'fila'       => (int)$this->pdo->query("SELECT COUNT(*) FROM alfred_pedidos WHERE estado = 'novo'")->fetchColumn(),
         ];
     }
 
@@ -583,9 +593,9 @@ class AlfredService
         $this->expirarPedidos();
         $rows = $this->pdo->query("SELECT id, texto FROM alfred_pedidos WHERE estado = 'novo' ORDER BY id LIMIT 1")->fetchAll();
         $entregues = [];
-        $marcar = $this->pdo->prepare("UPDATE alfred_pedidos SET estado = 'pegou' WHERE id = ? AND estado = 'novo'");
+        $marcar = $this->pdo->prepare("UPDATE alfred_pedidos SET estado = 'pegou', pegou_em = ? WHERE id = ? AND estado = 'novo'");
         foreach ($rows as $r) {
-            $marcar->execute([$r['id']]);
+            $marcar->execute([$this->agora(), $r['id']]);
             if ($marcar->rowCount()) $entregues[] = ['id' => (int)$r['id'], 'texto' => $r['texto']];
         }
         return $entregues;
@@ -612,9 +622,35 @@ class AlfredService
 
     private function expirarPedidos(): void
     {
+        $t = $this->agora();
         $this->pdo->prepare("UPDATE alfred_pedidos SET estado = 'erro', resposta = ?, respondido_em = ?
-                             WHERE estado IN ('novo', 'pegou') AND criado_em < ?")
-            ->execute([self::SEM_RESPOSTA, $this->agora(), $this->agora() - self::PEDIDO_EXPIRA]);
+                             WHERE estado = 'pegou' AND (pegou_em < ? OR (pegou_em IS NULL AND criado_em < ?))")
+            ->execute([self::SEM_RESPOSTA, $t, $t - self::PEDIDO_EXPIRA, $t - self::PEDIDO_EXPIRA]);
+        $this->pdo->prepare("UPDATE alfred_pedidos SET estado = 'erro', resposta = ?, respondido_em = ?
+                             WHERE estado = 'novo' AND criado_em < ?")
+            ->execute([self::SEM_MAC, $t, $t - self::FILA_EXPIRA]);
+    }
+
+    // ───────────── Ligar o Alfred pelo celular ─────────────
+    /** O celular pede para ligar o Alfred; o vigia do Mac vê o pedido e abre o app (vale por 12 h). */
+    public function pedirAtivacao(): void
+    {
+        $this->estadoSalvar('ativar', ['pedido_em' => $this->agora()]);
+    }
+
+    /** Chamado pelo vigia do Mac a cada minuto: registra que o Mac está acordado e diz se é para abrir o Alfred. */
+    public function vigia(): bool
+    {
+        $this->estadoSalvar('vigia', ['visto' => $this->agora()]);
+        $pedido = (int)($this->estadoLer('ativar')['valor']['pedido_em'] ?? 0);
+        if (!$pedido || $pedido < $this->agora() - self::FILA_EXPIRA) return false;
+        if ($this->saude()['online']) { $this->limparAtivacao(); return false; }   // já ligou
+        return true;
+    }
+
+    private function limparAtivacao(): void
+    {
+        $this->pdo->prepare('DELETE FROM alfred_estado WHERE chave = ?')->execute(['ativar']);
     }
 
     // ───────────── Apoio ─────────────

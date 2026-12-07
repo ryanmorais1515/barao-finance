@@ -48,3 +48,19 @@ function classeTransacao(array $tx, array $faturas = [], array $destinosIgnorado
 
     return $tipo === 'CREDIT' ? 'receita' : 'despesa';
 }
+
+/**
+ * Condição SQL: a linha $t de pierre_transacoes faz parte de um par "saída + devolução".
+ * Ex.: Pix para a Uber que não achou motorista e voltou como "PIX DEVOLVIDO"/"Reembolso recebido".
+ * Par = mesma conta, mesmo valor, sentidos opostos, a devolução com nome de devolução/reembolso/estorno
+ * e até 15 dias depois da saída. Os dois lados saem dos totais (nem gasto, nem receita).
+ */
+function sqlEstornado(string $t): string
+{
+    $re = "'(devolvid|devolu[cç][aã]o|reembols|estorno)'";
+    return "EXISTS (SELECT 1 FROM pierre_transacoes e
+        WHERE e.user_id = $t.user_id AND e.pierre_conta_id = $t.pierre_conta_id AND e.id <> $t.id
+          AND e.tipo <> $t.tipo AND ABS(ABS(e.valor) - ABS($t.valor)) < 0.01
+          AND (($t.tipo = 'DEBIT' AND LOWER(e.descricao) ~ $re AND e.data BETWEEN $t.data AND $t.data + 15)
+            OR ($t.tipo = 'CREDIT' AND LOWER($t.descricao) ~ $re AND e.data BETWEEN $t.data - 15 AND $t.data)))";
+}

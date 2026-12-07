@@ -580,7 +580,17 @@ class PierreRepository
             // tabela criada na primeira vez que a tela de Metas é aberta
         }
 
-        return array_map(function ($row) use ($faturas, $ignorados) {
+        // Saída que voltou (Pix devolvido, reembolso, estorno): os dois lados ficam fora dos totais.
+        $estornados = [];
+        try {
+            $es = $this->pdo->prepare('SELECT t.id FROM pierre_transacoes t WHERE t.user_id = :u AND ' . sqlEstornado('t'));
+            $es->execute([':u' => $this->userId]);
+            $estornados = array_flip($es->fetchAll(PDO::FETCH_COLUMN));
+        } catch (\Throwable $e) {
+            error_log('[transacoes] estornos: ' . $e->getMessage());
+        }
+
+        return array_map(function ($row) use ($faturas, $ignorados, $estornados) {
             $raw = json_decode($row['dados_raw'] ?? '{}', true) ?? [];
 
             $raw['id']           = $raw['id'] ?? $row['pierre_id'];
@@ -596,7 +606,8 @@ class PierreRepository
 
             $raw['_db_id']           = $row['id'];
             $raw['_sincronizado_em'] = $row['sincronizado_em'];
-            $raw['_classe']          = classeTransacao($raw, $faturas, $ignorados);   // receita | despesa | interno
+            $raw['_classe']          = isset($estornados[$row['id']]) ? 'interno' : classeTransacao($raw, $faturas, $ignorados);   // receita | despesa | interno
+            if (isset($estornados[$row['id']])) $raw['_estorno'] = true;
             return $raw;
         }, $rows);
     }

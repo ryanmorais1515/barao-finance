@@ -31,7 +31,7 @@ function banco(): PDO
         origem TEXT NOT NULL, nivel TEXT NOT NULL DEFAULT 'info', texto TEXT NOT NULL)");
     $pdo->exec("CREATE TABLE alfred_estado (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, quando INTEGER NOT NULL)");
     $pdo->exec("CREATE TABLE alfred_pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL,
-        estado TEXT NOT NULL DEFAULT 'novo', resposta TEXT, criado_em INTEGER NOT NULL, respondido_em INTEGER)");
+        estado TEXT NOT NULL DEFAULT 'novo', resposta TEXT, criado_em INTEGER NOT NULL, respondido_em INTEGER, pegou_em INTEGER)");
     $pdo->exec("CREATE TABLE alfred_ao_vivo (id INTEGER PRIMARY KEY AUTOINCREMENT, quando REAL NOT NULL, tipo TEXT NOT NULL,
         texto TEXT NOT NULL DEFAULT '', valor REAL)");
     $pdo->exec("CREATE TABLE alfred_documentos (chave TEXT PRIMARY KEY, conteudo TEXT NOT NULL, versao INTEGER NOT NULL,
@@ -202,17 +202,44 @@ ok($s->conversa()[0]['resposta'] === 'São 10h', 'resposta repetida não sobresc
 $p2 = $s->pedir('oi');
 $t += 121;
 $s->faxina();
+$c = $s->conversa(); $ult = end($c);
+ok($ult['id'] === $p2 && $ult['estado'] === 'novo', 'Mac offline: pedido espera na fila (não expira em 120 s)');
+ok($s->pedidosNovos()[0]['id'] === $p2, 'Mac volta e pega o pedido da fila');
+$t += 60;
+$s->faxina();
+$c = $s->conversa(); $ult = end($c);
+ok($ult['estado'] === 'pegou', 'prazo de resposta conta de quando o Mac pegou');
+$t += 61;
+$s->faxina();
 $c = $s->conversa();
 $ult = end($c);
-ok($ult['id'] === $p2 && $ult['estado'] === 'erro' && $ult['resposta'] === 'O Alfred não respondeu a tempo.', 'sem resposta em 120 s → erro');
+ok($ult['id'] === $p2 && $ult['estado'] === 'erro' && $ult['resposta'] === 'O Alfred não respondeu a tempo.', 'pegou e não respondeu em 120 s → erro');
 $s->responderPedido($p2, 'tarde demais', true);
 $c = $s->conversa(); $ult = end($c);
 ok($ult['estado'] === 'erro', 'resposta atrasada não ressuscita o pedido');
+$pf = $s->pedir('fila velha');
+$t += AlfredService::FILA_EXPIRA + 1;
+$s->faxina();
+$c = $s->conversa(); $ult = end($c);
+ok($ult['id'] === $pf && $ult['estado'] === 'erro', 'pedido na fila por mais de 12 h não roda mais');
 $s->pedir('a'); $s->pedir('b');
 ok(count($s->pedidosNovos()) === 1, 'Mac pega um pedido por vez');
 for ($i = 0; $i < 35; $i++) $s->pedir("p$i");
 $c = $s->conversa();
 ok(count($c) === 30 && $c[0]['id'] < $c[29]['id'], 'conversa: últimos 30 em ordem');
+
+// ── Ligar o Alfred pelo celular (vigia do Mac) ──
+$t = 1_800_000_000;
+$s = new AlfredService(banco(), null, $relogio);
+ok($s->vigia() === false, 'vigia sem pedido de ligar → não abre');
+ok($s->saude()['vigia_ha_s'] === 0, 'saúde mostra o vigia visto agora (Mac acordado)');
+$s->pedirAtivacao();
+ok($s->vigia() === true, 'pedido de ligar → vigia abre o Alfred');
+$s->status(['versao' => '1']);
+ok($s->vigia() === false && $s->saude()['ativar_pedido_em'] === null, 'Alfred mandou sinal de vida → pedido de ligar some');
+$s->pedirAtivacao();
+$t += AlfredService::FILA_EXPIRA + 1;
+ok($s->vigia() === false, 'pedido de ligar com mais de 12 h é ignorado');
 
 // ── Documentos versionados (memória, regras, rotina…) ──
 $t = 1_800_000_000;
