@@ -399,25 +399,7 @@
       return origin + root + '/backend/api';
     }
 
-    function abrirPagina(page) {
-      try {
-        if (window.parent && window.parent !== window) {
-          const frame = window.parent.document.getElementById('page-frame');
-          if (frame) {
-            frame.src = page;
-            window.parent.localStorage.setItem('bf_page', page);
-          }
-
-          const navItems = window.parent.document.querySelectorAll('[data-page]');
-          navItems.forEach((item) => {
-            item.classList.toggle('active', item.dataset.page === page);
-          });
-          return;
-        }
-      } catch (_) {}
-
-      window.location.href = page;
-    }
+    const abrirPagina = (page) => BFApp.irPara(page);
 
     // ── Limite da semana ─────────────────────────────────────────
     const elx = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };

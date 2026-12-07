@@ -25,6 +25,10 @@
     .editor { min-height: 38vh; }
     .linha-btns { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
     .linha-btns .btn { flex: 1 1 calc(50% - 0.5rem); }
+    .alerta-segredo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 0.7rem; padding: 0.7rem 0.85rem; border-radius: 12px; background: var(--warning-light); color: var(--warning-text); font-size: 0.86rem; font-weight: 600; }
+    .alerta-segredo[hidden] { display: none; }
+    .alerta-segredo span { flex: 1 1 220px; }
+    .c-segredo { padding: 0.12rem 0.5rem; border-radius: 99px; background: var(--warning-light); color: var(--warning-text); font-weight: 700; }
     @media (min-width: 900px) { .linha-btns .btn { flex: 0 1 auto; } .editor { min-height: 50vh; } }
   </style>
 </head>
@@ -47,6 +51,7 @@
     <div class="chips" id="filtros" style="margin-top:0.55rem"></div>
   </div>
 
+  <div class="alerta-segredo" id="aviso-segredos" role="status" hidden></div>
   <div class="lista" id="lista"></div>
   <div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>
 
@@ -61,6 +66,10 @@
       <div class="field"><label class="label" for="e-cont">Conteúdo</label>
         <textarea class="input mono editor" id="e-cont" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
       <label class="linha" style="min-height:40px; gap:0.6rem; font-size:0.86rem; color:var(--text-body); cursor:pointer"><input type="checkbox" id="e-fav" style="width:22px;height:22px;accent-color:var(--primary)" /> Favorito</label>
+      <div class="alerta-segredo" id="e-segredo" role="status" hidden>
+        <span id="e-segredo-txt"></span>
+        <button class="btn" id="e-para-cofre" type="button"><i data-icone="cadeado"></i> Mover para o cofre</button>
+      </div>
       <div class="sheet-msg" id="e-msg"></div>
       <div class="linha-btns">
         <button class="btn" id="e-salvar" type="button"><i data-icone="check"></i> Salvar</button>
@@ -130,6 +139,11 @@
       [...new Set(itens.map(i => i.linguagem))].forEach(l => f.appendChild(chip(LING[l] ? LING[l][0] : l, filtroLing === l, () => { filtroLing = filtroLing === l ? '' : l; desenhar(); })));
       tags.slice(0, 12).forEach(t => f.appendChild(chip('#' + t.tag, filtroTag === t.tag, () => { filtroTag = filtroTag === t.tag ? '' : t.tag; desenhar(); })));
 
+      const comSegredo = itens.filter(i => i.segredo).length;
+      $('aviso-segredos').hidden = !comSegredo;
+      $('aviso-segredos').textContent = comSegredo === 1
+        ? '1 anotação tem senha, token ou chave em texto comum. Abra e toque em "Mover para o cofre".'
+        : comSegredo + ' anotações têm senha, token ou chave em texto comum. Abra cada uma e toque em "Mover para o cofre".';
       const box = $('lista'); box.textContent = '';
       const lista = filtrados();
       if (!lista.length) {
@@ -153,6 +167,7 @@
       const meta = el('div', 'c-meta');
       meta.appendChild(el('span', 'badge', LING[i.linguagem] ? LING[i.linguagem][0] : i.linguagem));
       (i.tags ? i.tags.split(',') : []).forEach(t => meta.appendChild(el('span', 'c-tag', '#' + t)));
+      if (i.segredo) meta.appendChild(el('span', 'c-segredo', 'segredo em texto'));
       meta.appendChild(el('span', null, quando(i.atualizado_em)));
       c.appendChild(meta);
 
@@ -189,6 +204,7 @@
       $('e-excluir').style.display = editando ? '' : 'none';
       $('e-msg').textContent = '';
       atualizarConverter();
+      atualizarSegredo();
       $('ov').classList.add('open');
       setTimeout(() => $(editando ? 'e-cont' : 'e-nome').focus(), 60);
     }
@@ -225,19 +241,41 @@
     /** Leva o texto para o conversor (SQL → VB para SQL; VB → SQL para código VB). */
     function converter() {
       try { localStorage.setItem('bf_consulta_prefill', JSON.stringify({ modo: $('e-ling').value === 'sql' ? 'sql' : 'vb', texto: $('e-cont').value })); } catch (_) { /* sem armazenamento */ }
-      const pagina = 'pages/consulta.php';
-      try {
-        if (window.parent && window.parent !== window) {
-          const frame = window.parent.document.getElementById('page-frame');
-          if (frame) {
-            frame.src = pagina; window.parent.localStorage.setItem('bf_page', pagina);
-            window.parent.document.querySelectorAll('[data-page]').forEach(i => i.classList.toggle('active', i.dataset.page === pagina));
-            return;
-          }
-        }
-      } catch (_) { /* cai no link direto */ }
-      window.location.href = 'consulta.php';
+      BFApp.irPara('pages/consulta.php');
     }
+
+    /* ── segredos em texto comum → cofre de senhas ── */
+    // Mesma regra de SnippetsRepository::RE_SEGREDO. Referência ao cofre ("[no cofre: X]") não conta.
+    const RE_ROTULO = /\b(senha|password|passwd|pwd|token|api[_ -]?key|apikey|secret|segredo|chave(?! *pix)|bearer)[^:=\n]{0,20}[:=][ \t]*([^ \t\n\[][^\n]{3,})/gi;
+    const RE_FORMATO = /\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)?)/g;
+    function segredosDe(texto) {
+      const achados = [];
+      for (const m of texto.matchAll(RE_ROTULO)) {
+        const valor = m[2].trim();
+        if (/^ver cofre/i.test(valor)) continue;
+        achados.push({ rotulo: m[1], valor });
+      }
+      for (const m of texto.matchAll(RE_FORMATO)) {
+        if (!achados.some(a => a.valor.includes(m[1]))) achados.push({ rotulo: 'chave', valor: m[1] });
+      }
+      return achados;
+    }
+    function atualizarSegredo() {
+      const n = segredosDe($('e-cont').value).length;
+      $('e-segredo').hidden = !n || !editando;
+      $('e-segredo-txt').textContent = n === 1 ? 'Há 1 segredo em texto comum nesta anotação.' : 'Há ' + n + ' segredos em texto comum nesta anotação.';
+    }
+    $('e-cont').addEventListener('input', atualizarSegredo);
+    $('e-para-cofre').addEventListener('click', () => {
+      if (!editando) return;
+      if ($('e-cont').value !== editando.conteudo) { $('e-msg').textContent = 'Salve a anotação antes de mover os segredos.'; return; }
+      const segredos = segredosDe(editando.conteudo);
+      // sessionStorage: fica só nesta aba e some ao fechá-la; o cofre cifra e depois apaga.
+      try { sessionStorage.setItem('bf_para_cofre', JSON.stringify({ nota_id: editando.id, nome: editando.nome, segredos })); }
+      catch (_) { $('e-msg').textContent = 'O navegador não deixou passar os dados para o cofre.'; return; }
+      fechar();
+      BFApp.irPara('pages/senhas.php');
+    });
 
     $('fab').addEventListener('click', () => abrirEditor(null));
     $('e-salvar').addEventListener('click', salvar);

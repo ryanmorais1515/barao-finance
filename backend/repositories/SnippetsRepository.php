@@ -73,6 +73,14 @@ class SnippetsRepository
     }
 
     /** Lista sem o conteúdo inteiro (só um trecho), com busca por nome, tag e conteúdo. */
+    /**
+     * Segredo em texto comum: "senha: xyz", "token = abc…", "api_key: …" ou formato conhecido de chave
+     * (sk-…, ghp_…, AKIA…, JWT). A mesma regra está em views/pages/codigos.php (segredosDe).
+     * Referência ao cofre ("[no cofre: X]", "ver cofre") não conta.
+     */
+    private const RE_SEGREDO = '(senha|password|passwd|pwd|token|api[_ -]?key|apikey|secret|segredo|chave(?! *pix)|bearer)[^:=\n]{0,20}[:=][ \t]*[^ \t\n\[]{4,}'
+        . '|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}';
+
     public function listar(?string $q = null, ?string $linguagem = null, bool $somenteFavoritos = false, ?string $tag = null): array
     {
         $where = ['user_id = :u'];
@@ -94,13 +102,14 @@ class SnippetsRepository
 
         $stmt = $this->pdo->prepare(
             "SELECT id, nome, linguagem, tags, CASE WHEN favorito THEN 1 ELSE 0 END AS favorito,
-                    LEFT(conteudo, 160) AS previa, LENGTH(conteudo) AS tamanho, atualizado_em::text AS atualizado_em
+                    LEFT(conteudo, 160) AS previa, LENGTH(conteudo) AS tamanho, atualizado_em::text AS atualizado_em,
+                    CASE WHEN conteudo ~* :segredo THEN 1 ELSE 0 END AS segredo
              FROM snippets WHERE " . implode(' AND ', $where) . "
              ORDER BY favorito DESC, atualizado_em DESC LIMIT 500"
         );
-        $stmt->execute($params);
+        $stmt->execute($params + [':segredo' => self::RE_SEGREDO]);
         $rows = $stmt->fetchAll();
-        foreach ($rows as &$r) { $r['favorito'] = (int)$r['favorito'] === 1; $r['tamanho'] = (int)$r['tamanho']; }
+        foreach ($rows as &$r) { $r['favorito'] = (int)$r['favorito'] === 1; $r['tamanho'] = (int)$r['tamanho']; $r['segredo'] = (int)$r['segredo'] === 1; }
         unset($r);
         return $rows;
     }

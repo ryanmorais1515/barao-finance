@@ -262,7 +262,19 @@
     return response;
   };
 
+  /** Abre uma página do app (ex.: 'pages/senhas.php') pelo menu principal, para a URL acompanhar. */
+  function irPara(pagina) {
+    try {
+      if (window.parent !== window && typeof window.parent.BFNavegar === 'function') {
+        window.parent.BFNavegar(pagina);
+        return;
+      }
+    } catch (_) { /* outra origem: cai no link direto */ }
+    window.location.href = new URL(pagina.replace(/^pages\//, ''), window.location.href).href;
+  }
+
   window.BFApp = {
+    irPara,
     modalAlert,
     modalConfirm,
     logoutAndRedirect,

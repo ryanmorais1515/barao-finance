@@ -443,27 +443,55 @@
     if (mobileMoreSheet) mobileMoreSheet.setAttribute('aria-hidden', abrir ? 'false' : 'true');
   }
 
-  function navigate(page) {
-    frame.src = page;
+  // ── Rotas: cada módulo tem URL própria (home.php?p=cartoes) ──
+  // Atualizar, voltar no navegador e abrir um link direto mantêm a tela. O iframe segue igual.
+  const paginaDe = (slug) => (/^[a-z0-9-]+$/.test(slug || '') ? 'pages/' + slug + '.php' : null);
+  const slugDe = (page) => (String(page).match(/^pages\/([a-z0-9-]+)\.php$/) || [])[1] || null;
+  function marcarAtivo(page) {
+    navItems.forEach(item => item.classList.toggle('active', item.dataset.page === page));
+  }
+  function urlDe(page) {
+    const u = new URL(location.href);
+    u.searchParams.set('p', slugDe(page) || 'dashboard');
+    u.hash = '';
+    return u.pathname + u.search;
+  }
+
+  function navigate(page, modo = 'push') {
+    if (!slugDe(page)) page = 'pages/dashboard.php';
+    // replace: trocar o src do iframe criaria uma entrada extra no histórico (voltar precisaria de 2 toques).
+    if (frame.getAttribute('src') !== page) {
+      frame.setAttribute('src', page);
+      try { frame.contentWindow.location.replace(new URL(page, location.href).href); } catch (_) { frame.src = page; }
+    }
     localStorage.setItem('bf_page', page);
-    navItems.forEach(item => {
-      item.classList.toggle('active', item.dataset.page === page);
-    });
+    marcarAtivo(page);
+    if (modo === 'push' && urlDe(page) !== location.pathname + location.search) history.pushState({ page }, '', urlDe(page));
+    else if (modo === 'replace') history.replaceState({ page }, '', urlDe(page));
 
     if (isMobileViewport()) {
       fecharMaisMobile();
     }
   }
+  // As páginas internas navegam por aqui (BFApp.irPara), para a URL acompanhar.
+  window.BFNavegar = (page) => navigate(page);
 
-  // Em modo app instalado, sempre abre no dashboard.
+  window.addEventListener('popstate', (e) => {
+    navigate(e.state?.page || paginaDe(new URLSearchParams(location.search).get('p')) || 'pages/dashboard.php', 'none');
+  });
+
+  // Link direto (?p=) vence; sem ele, o app instalado abre no dashboard e o navegador volta à última tela.
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const salva = localStorage.getItem('bf_page');
   // pages/alfred.php virou a tela cheia views/alfred.php (fora do iframe)
-  const lastPage = isStandalone || !salva || salva === 'pages/alfred.php' ? 'pages/dashboard.php' : salva;
-  navigate(lastPage);
+  const lastPage = paginaDe(new URLSearchParams(location.search).get('p'))
+    || (isStandalone || !salva || salva === 'pages/alfred.php' ? 'pages/dashboard.php' : salva);
+  navigate(lastPage, 'replace');
 
   navItems.forEach(item => {
+    item.setAttribute('href', urlDe(item.dataset.page));   // abrir em nova aba / copiar link funciona
     item.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;   // deixa abrir em nova aba
       e.preventDefault();
       navigate(item.dataset.page);
     });
@@ -474,6 +502,11 @@
     mobileMoreBackdrop.addEventListener('click', fecharMaisMobile);
   }
   frame.addEventListener('load', () => {
+    // Link dentro da página (ex.: Contas → Transações) troca o iframe sem passar pelo menu: a URL acompanha.
+    try {
+      const atual = 'pages/' + frame.contentWindow.location.pathname.split('/').pop();
+      if (slugDe(atual) && atual !== localStorage.getItem('bf_page')) { frame.setAttribute('src', atual); navigate(atual, 'replace'); }
+    } catch (_) { /* outra origem */ }
     if (isMobileViewport()) {
       fecharMaisMobile();
     }
