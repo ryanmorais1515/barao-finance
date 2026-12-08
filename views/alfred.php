@@ -92,6 +92,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .estado small { display: block; letter-spacing: .12em; color: #8c8c8c; font-size: .75em; margin-top: .3em; }
     .est-offline .estado { color: #ff8a98; text-shadow: none; }
     .so-cel { display: none; }
+    .so-cel-bloco { display: none; }
     .so-mon { display: inline; }
 
     /* Mac */
@@ -219,6 +220,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .estado { position: static; text-align: left; font-size: .95em; letter-spacing: .25em; }
       .estado small { letter-spacing: .05em; }
       .so-cel { display: inline; }
+      .so-cel-bloco { display: block; }
       .so-mon { display: none; }
       .a-msg { order: 2; flex: none; max-height: 34vh; }
       .a-his { order: 3; flex: 1; }
@@ -426,8 +428,36 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     if (!t.fim && (!mac?.online || Date.now() / 1000 - (t.passos.at(-1)?.quando ?? t.quando) > 180)) t.fim = { tipo: 'velho' };
     return t;
   }
+  // Tarefa longa (iFood, barbearia…): o Mac publica objetivo, plano, feitos e o que aguarda; vale se for mais nova que o último pedido.
+  function tarefaAtual(t) {
+    const e = [...eventos].reverse().find((x) => x.tipo === 'tarefa');
+    if (!e || (t && e.quando < t.quando)) return null;
+    return lerTarefa(e.texto);
+  }
+  function desenharTarefa(box, tf) {
+    const plano = (tf.plano || []).map(String), feitos = Math.max(0, Number(tf.feitos) || 0);
+    const ag = tf.aguardando && typeof tf.aguardando === 'object' ? tf.aguardando : null;
+    $('trb-sub').textContent = tf.fim ? 'tarefa · ' + tf.fim : ag ? 'aguardando você'
+      : 'tarefa · passo ' + Math.min(feitos + 1, Math.max(plano.length, 1)) + (plano.length ? '/' + plano.length : '');
+    const obj = el('div', null, String(tf.objetivo || 'Tarefa'));
+    obj.style.cssText = 'color:#ffffff;margin-bottom:.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    box.appendChild(obj);
+    if (plano.length) {
+      const linha = el('div');
+      plano.forEach((passo, i) => {
+        if (i) linha.append(' · ');
+        const feito = tf.fim || i < feitos;
+        linha.appendChild(el('span', feito ? 'ok' : i === feitos ? 'run' : 'wait', (feito ? '✓ ' : i === feitos ? '◉ ' : '○ ') + passo));
+      });
+      box.appendChild(linha);
+    }
+    if (tf.agora && !tf.fim) box.appendChild(el('div', 'wait', String(tf.agora)));
+    if (ag) box.appendChild(el('div', 'run', 'aguardando você — ' + String(ag.resumo || '')));
+  }
   function desenharTrabalho(t) {
     const box = $('trab'); box.replaceChildren();
+    const tf = tarefaAtual(t);
+    if (tf) { desenharTarefa(box, tf); return; }
     if (!t) { $('trb-sub').textContent = ''; box.appendChild(el('div', 'vazio', 'Nada em andamento.')); return; }
     $('trb-sub').textContent = t.fim ? 'último pedido' : `${t.origem} · passo ${Math.max(1, t.passos.length)}`;
     const linha = el('div');
@@ -531,15 +561,24 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   const TAG = { pedido: ['PEDIDO', 't-ped'], acao: ['AÇÃO', 't-aca'], cerebro: ['CÉREBRO', 't-cer'], memoria: ['MEMÓRIA', 't-mem'],
                 regra: ['REGRA', 't-mem'], voce: ['VOCÊ', 't-voz'], chamado: ['VOCÊ', 't-voz'], alfred: ['ALFRED', 't-ped'],
                 erro: ['ERRO', 't-err'], info: ['INFO', 't-dim'], ignorado: ['IGNOROU', 't-dim'] };
+  function lerTarefa(texto) {
+    try { const j = JSON.parse(texto); return j && typeof j === 'object' && Array.isArray(j.plano ?? []) ? j : null; } catch { return null; }
+  }
+  function resumoTarefa(tf) {
+    const n = (tf.plano || []).length, f = Math.max(0, Number(tf.feitos) || 0);
+    return String(tf.objetivo || 'tarefa') + ' · ' + (tf.fim ? String(tf.fim) : tf.aguardando ? 'aguardando você'
+      : 'passo ' + Math.min(f + 1, Math.max(n, 1)) + (n ? '/' + n : ''));
+  }
   function linhaEvento(e) {
     const [nome, cls] = TAG[e.tipo] || [e.tipo.toUpperCase(), 't-dim'];
     const l = el('div', 'linha'); const s = el('span');
-    s.append(el('span', 'hora', hora(e.quando, true)), el('span', 'tag ' + cls, nome), document.createTextNode(e.texto));
+    const texto = e.tipo === 'tarefa' ? resumoTarefa(lerTarefa(e.texto)) : e.texto;
+    s.append(el('span', 'hora', hora(e.quando, true)), el('span', 'tag ' + cls, nome), document.createTextNode(texto));
     l.appendChild(s); return l;
   }
   function desenharVivo(novos) {
     const box = $('vivo'), fim = pertoDoFim(box);
-    const visiveis = novos.filter((e) => e.tipo !== 'estado' && e.tipo !== 'voz');
+    const visiveis = novos.filter((e) => e.tipo !== 'estado' && e.tipo !== 'voz' && (e.tipo !== 'tarefa' || lerTarefa(e.texto)));
     if (!visiveis.length && box.childElementCount) return;
     box.querySelector('.vazio')?.remove();
     visiveis.forEach((e) => box.appendChild(linhaEvento(e)));
@@ -578,6 +617,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
         box.appendChild(el('div', 'bolha esp', 'pensando…' + passos));
       }
     }
+    const tf = tarefaAtual(t);   // no celular não há "Trabalhando": o que aguarda aparece aqui
+    if (tf && tf.aguardando && !tf.fim) box.appendChild(el('div', 'bolha esp so-cel-bloco', 'aguardando você — ' + String(tf.aguardando.resumo || '')));
     if (fim || primeira) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
   }
 
