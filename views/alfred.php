@@ -161,6 +161,45 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
              color: #e4f6ff; padding: .6em 1em; max-width: 90vw; }
     .toast[hidden] { display: none; }
 
+    /* mapa do cérebro (gráfico do Obsidian) */
+    .abre-mapa { position: absolute; top: .4em; right: .4em; z-index: 2; letter-spacing: .15em; }
+    .mapa { position: fixed; z-index: 25; inset: 1.2vh 1%; border-color: #3fb4ff; box-shadow: 0 0 40px #000c;
+            background: radial-gradient(ellipse at 50% 45%, #0a2340 0%, #030a15 60%, #01050b 100%); }
+    .mapa[hidden] { display: none; }
+    .mapa h2 small { margin-right: auto; }
+    .mapa-barra { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; flex: none; margin-bottom: .6em; }
+    .mapa-busca { position: relative; flex: 0 1 18em; }
+    .mapa-busca input { width: 100%; min-height: 40px; background: #02101f; border: 1px solid #1d5f93; color: #e4f6ff; padding: .45em .6em; }
+    .mapa-busca input:focus { border-color: #3fb4ff; outline: 0; box-shadow: 0 0 10px #3fb4ff55; }
+    .mapa-achados { position: absolute; z-index: 4; left: 0; right: 0; top: 100%; background: #04182c; border: 1px solid #3fb4ff; box-shadow: 0 10px 20px #000a; }
+    .mapa-achados[hidden] { display: none; }
+    .mapa-achados button, .mlink { width: 100%; background: none; border: 0; border-bottom: 1px solid #0f3a60; color: #8fd6ff; text-align: left;
+                                   padding: .45em .6em; display: flex; gap: .55em; align-items: center; min-height: 40px; }
+    .mapa-achados button:hover, .mlink:hover, .mapa-achados button:focus-visible { color: #e4f6ff; background: #3fb4ff18; }
+    .mapa-pastas { display: flex; flex-wrap: wrap; gap: .35em; flex: 1; min-width: 0; }
+    .chip { background: none; border: 1px solid #1d5f93; color: #bfe8ff; padding: .2em .55em; font-size: .82em; display: inline-flex;
+            gap: .4em; align-items: center; min-height: 32px; white-space: nowrap; }
+    .chip span { color: #4e86b3; }
+    .chip[aria-pressed=false] { opacity: .4; }
+    .chip[aria-pressed=false] i { background: transparent !important; box-shadow: inset 0 0 0 1px #4e86b3; }
+    .chip i, .mlink i, .mapa-achados i { width: .62em; height: .62em; border-radius: 50%; flex: none; }
+    .mapa-area { position: relative; flex: 1; min-height: 0; border: 1px solid #0f3a60; overflow: hidden;
+                 background-image: linear-gradient(#0e2a4a33 1px, transparent 1px), linear-gradient(90deg, #0e2a4a33 1px, transparent 1px);
+                 background-size: 40px 40px; }
+    .mapa-area canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    .mapa-area canvas.pega { cursor: pointer; }
+    .mapa-zoom { position: absolute; left: .5em; bottom: .5em; display: flex; gap: .3em; }
+    .mapa-zoom button { min-width: 40px; min-height: 40px; background: rgba(2, 14, 28, .9); border: 1px solid #1d5f93; color: #bfe8ff; letter-spacing: .1em; }
+    .mapa-zoom button:hover { border-color: #3fb4ff; }
+    .mapa-nota { position: absolute; top: .5em; right: .5em; width: min(36%, 400px); max-height: calc(100% - 1em); display: flex; flex-direction: column;
+                 background: linear-gradient(180deg, rgba(10, 47, 88, .96), rgba(4, 18, 31, .96)); border: 1px solid #3fb4ff; padding: .8em; box-shadow: 0 10px 30px #000a; }
+    .mapa-nota[hidden] { display: none; }
+    .mapa-nota::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: #3fb4ff; box-shadow: 0 0 8px #3fb4ff; }
+    .mn-cab { display: flex; justify-content: space-between; gap: .5em; align-items: flex-start; flex: none; }
+    .mn-cab .quem { overflow-wrap: anywhere; }
+    .mapa-nota .texto { margin: .5em 0 .3em; }
+    .mn-cam { color: #3f6b8f; font-size: .78em; overflow-wrap: anywhere; }
+
     @media (prefers-reduced-motion: reduce) {
       .gira, .gira2, .gira3, .pulsa, .onda { animation: none !important; }
     }
@@ -186,6 +225,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .painel { inset: 0; width: auto; top: 0; bottom: 0; right: 0; clip-path: none; padding: max(14px, env(safe-area-inset-top)) 14px 14px; }
       .aviso { width: calc(100% - 20px); max-height: 60vh; }
       .ler span { display: none; }
+      .nucleo .abre-mapa { position: static; margin-left: auto; min-height: 44px; }
+      .mapa { inset: 0; clip-path: none; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+      .mapa-busca { flex: 1 1 100%; }
+      .mapa-pastas { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .mapa-zoom { top: .5em; bottom: auto; }
+      .mapa-nota { top: auto; left: .5em; right: .5em; bottom: .5em; width: auto; max-height: 50%; }
     }
   </style>
 </head>
@@ -219,6 +264,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       <text id="relogio" x="200" y="218" text-anchor="middle" fill="#bfe8ff" font-size="9" letter-spacing="2" font-family="Menlo"></text>
     </svg>
     <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small></div>
+    <button type="button" class="btn s abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa">MAPA</button>
   </div>
 
   <section class="p a-mac" aria-labelledby="h-mac">
@@ -281,6 +327,36 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   <div class="texto" id="av-texto"></div>
   <div class="acoes" id="av-acoes"></div>
 </div>
+
+<section class="p mapa" id="mapa" role="dialog" aria-modal="true" aria-labelledby="h-mapa" hidden>
+  <h2 id="h-mapa">MAPA DO CÉREBRO <small id="mapa-sub"></small> <button type="button" class="fechar" id="mapa-fechar" aria-label="Fechar mapa">×</button></h2>
+  <div class="mapa-barra">
+    <div class="mapa-busca">
+      <label class="sr" for="mapa-q">Buscar nota</label>
+      <input type="search" id="mapa-q" placeholder="Buscar nota…" autocomplete="off" enterkeyhint="search" />
+      <div class="mapa-achados" id="mapa-achados" hidden></div>
+    </div>
+    <div class="mapa-pastas" id="mapa-pastas" role="group" aria-label="Pastas mostradas no mapa"></div>
+  </div>
+  <div class="mapa-area">
+    <canvas id="mapa-tela" role="img" aria-label="Notas do cofre e as ligações entre elas. Use a busca para abrir uma nota."></canvas>
+    <div class="mapa-zoom">
+      <button type="button" id="mz-mais" aria-label="Aproximar">+</button>
+      <button type="button" id="mz-menos" aria-label="Afastar">−</button>
+      <button type="button" id="mz-ajustar">AJUSTAR</button>
+    </div>
+    <div class="mapa-nota" id="mapa-nota" role="region" aria-labelledby="mn-nome" hidden>
+      <div class="mn-cab"><p class="quem" id="mn-nome"></p><button type="button" class="fechar" id="mn-fechar" aria-label="Fechar nota">×</button></div>
+      <div class="rola">
+        <span class="tag" id="mn-pasta"></span>
+        <div class="texto" id="mn-resumo"></div>
+        <div class="mn-cam" id="mn-cam"></div>
+        <div class="rotulo">LIGAÇÕES <span id="mn-qtd"></span></div>
+        <div id="mn-ligs"></div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
@@ -587,7 +663,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!$('painel').hidden) fecharPainel(); else if (!$('aviso').hidden) fecharAviso();
+    if (!$('mapa').hidden) mapa.esc();
+    else if (!$('painel').hidden) fecharPainel(); else if (!$('aviso').hidden) fecharAviso();
   });
 
   // ── Memória ──
@@ -740,6 +817,266 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       mic.setAttribute('aria-pressed', 'true'); rec.start();
     };
   }
+
+  // ── Mapa do cérebro: notas do cofre do Obsidian e ligações [[...]] (física simples em canvas) ──
+  const mapa = (() => {
+    const CORES = ['#3fb4ff', '#ffd36b', '#c79bff', '#6bffb8', '#ffa86b', '#7ee8fa', '#9fb8ff', '#f5a3ff', '#b8f27c', '#e4f6ff'];
+    const tela = $('mapa-tela'), ctx = tela.getContext('2d');
+    const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let nos = [], ligs = [], viz = [], cor = {}, sel = null, sobre = null, busca = '';
+    let cam = { x: 0, y: 0, z: 1 }, calor = 0, quadro = 0, carregadoEm = 0, larg = 0, alt = 0;
+    const ocultas = new Set(), toques = new Map();
+    let gesto = null;
+    const visivel = (n) => !ocultas.has(n.pasta);
+    const raio = (n) => 3 + Math.sqrt(n.grau) * 1.9;
+    const sx = (n) => (n.x - cam.x) * cam.z + larg / 2, sy = (n) => (n.y - cam.y) * cam.z + alt / 2;
+    const mundo = (px, py) => ({ x: (px - larg / 2) / cam.z + cam.x, y: (py - alt / 2) / cam.z + cam.y });
+    const celular = () => larg < 700;
+
+    async function abrir() {
+      $('mapa').hidden = false;
+      medir();
+      if (Date.now() - carregadoEm > 300000) {
+        $('mapa-sub').textContent = 'carregando…';
+        try { montar(await api('mapa')); carregadoEm = Date.now(); }
+        catch (e) { $('mapa-sub').textContent = e.message; }
+      }
+      desenhar();
+      $('mapa-q').focus({ preventScroll: true });
+    }
+    function fechar() { $('mapa').hidden = true; cancelAnimationFrame(quadro); quadro = 0; $('abre-mapa').focus(); }
+
+    function montar(d) {
+      const antes = new Map(nos.map((n) => [n.caminho, n]));
+      const pastas = [...new Set(d.notas.map((n) => n.pasta))];
+      cor = Object.fromEntries(pastas.map((p, i) => [p, CORES[i % CORES.length]]));
+      nos = d.notas.map((n) => {
+        const a = antes.get(n.caminho), ang = pastas.indexOf(n.pasta) / pastas.length * Math.PI * 2, r = 160 + Math.random() * 120;
+        return Object.assign(n, { x: a ? a.x : Math.cos(ang) * r, y: a ? a.y : Math.sin(ang) * r, vx: 0, vy: 0, grau: 0 });
+      });
+      ligs = d.ligacoes.map(([a, b]) => [nos[a], nos[b]]);
+      viz = nos.map(() => []);
+      for (const [a, b] of ligs) { a.grau++; b.grau++; viz[a.id].push(b); viz[b.id].push(a); }
+      $('mapa-sub').textContent = `${nos.length} notas · ${ligs.length} ligações`;
+      const box = $('mapa-pastas'); box.replaceChildren();
+      for (const p of pastas) {
+        const b = botao('', 'chip', () => {
+          ocultas.has(p) ? ocultas.delete(p) : ocultas.add(p);
+          b.setAttribute('aria-pressed', String(!ocultas.has(p)));
+          if (sel && !visivel(sel)) selecionar(null);
+          aquecer(.5);
+        });
+        const bola = el('i'); bola.style.background = cor[p];
+        b.append(bola, p, el('span', '', String(nos.filter((n) => n.pasta === p).length)));
+        b.setAttribute('aria-pressed', String(!ocultas.has(p)));
+        box.append(b);
+      }
+      sel = sel && nos.find((n) => n.caminho === sel.caminho) || null;
+      if (!antes.size) { calor = 1; while (calor > .03) passo(); ajustar(); }   // assenta antes de mostrar
+      aquecer(.15);
+    }
+
+    // física: repulsão entre notas, mola nas ligações, leve atração ao centro
+    function passo() {
+      const vis = nos.filter(visivel);
+      for (let i = 0; i < vis.length; i++) {
+        const a = vis[i];
+        for (let j = i + 1; j < vis.length; j++) {
+          const b = vis[j];
+          let dx = a.x - b.x, dy = a.y - b.y; const d2 = dx * dx + dy * dy || .01;
+          if (d2 > 360000) continue;
+          const d = Math.sqrt(d2), f = 6000 / d2;
+          dx /= d; dy /= d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+        }
+      }
+      for (const [a, b] of ligs) {
+        if (!visivel(a) || !visivel(b)) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 80) * .01;
+        a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+      }
+      // tela em pé (celular) puxa mais para os lados: o mapa fica comprido e ocupa a altura; nota solta fica perto
+      const kx = Math.min(2.2, Math.max(1, alt / (larg || 1)));
+      for (const n of vis) {
+        const g = n.grau ? .004 : .03;
+        n.vx = (n.vx - n.x * g * kx * kx * kx) * .8; n.vy = (n.vy - n.y * g / kx) * .8;
+        if (gesto && gesto.no === n) { n.vx = n.vy = 0; continue; }
+        const v = Math.hypot(n.vx, n.vy); if (v > 25) { n.vx *= 25 / v; n.vy *= 25 / v; }
+        n.x += n.vx * calor; n.y += n.vy * calor;
+      }
+      calor *= .98;
+    }
+    function ciclo() { quadro = 0; if (calor > .03) { passo(); pedir(); } desenhar(); }
+    function pedir() { if (!quadro && !$('mapa').hidden) quadro = requestAnimationFrame(ciclo); }
+    function aquecer(c) {
+      calor = Math.max(calor, c);
+      if (calmo) { while (calor > .03) passo(); desenhar(); } else pedir();
+    }
+
+    function medir() {
+      const r = tela.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      larg = r.width; alt = r.height;
+      tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr);
+    }
+    function ajustar() {
+      const vis = nos.filter(visivel); if (!vis.length) return;
+      const xs = vis.map((n) => n.x), ys = vis.map((n) => n.y);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      cam = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(2.5, Math.max(.2, Math.min(larg / (x1 - x0 + 80), alt / (y1 - y0 + 80)))) };
+    }
+    function zoom(f, px = larg / 2, py = alt / 2) {
+      const antes = mundo(px, py);
+      cam.z = Math.min(4, Math.max(.15, cam.z * f));
+      const depois = mundo(px, py);
+      cam.x += antes.x - depois.x; cam.y += antes.y - depois.y;
+      desenhar();
+    }
+
+    function desenhar() {
+      if ($('mapa').hidden) return;
+      const dpr = devicePixelRatio || 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, larg, alt);
+      const foco = sel || sobre, perto = foco ? new Set([foco, ...viz[foco.id]]) : null;
+      const achou = busca ? (n) => n.nome.toLowerCase().includes(busca) : null;
+      const escala = Math.min(1.8, Math.max(.7, Math.sqrt(cam.z)));
+      ctx.lineWidth = 1;
+      for (const [a, b] of ligs) {
+        if (!visivel(a) || !visivel(b)) continue;
+        const dela = foco && (a === foco || b === foco);
+        ctx.strokeStyle = dela ? 'rgba(191,232,255,.8)' : (foco || achou) ? 'rgba(63,180,255,.07)' : 'rgba(63,180,255,.22)';
+        ctx.beginPath(); ctx.moveTo(sx(a), sy(a)); ctx.lineTo(sx(b), sy(b)); ctx.stroke();
+      }
+      for (const n of nos) {
+        if (!visivel(n)) continue;
+        const x = sx(n), y = sy(n), r = raio(n) * escala;
+        if (x < -40 || y < -40 || x > larg + 40 || y > alt + 40) continue;
+        ctx.globalAlpha = (perto && !perto.has(n)) || (achou && !achou(n)) ? .16 : 1;
+        ctx.fillStyle = cor[n.pasta];
+        if (n === foco || (achou && achou(n))) { ctx.shadowColor = cor[n.pasta]; ctx.shadowBlur = 14; }
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        if (n === sel) { ctx.strokeStyle = '#e4f6ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
+      }
+      ctx.font = '11px "SF Mono", Menlo, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+      for (const n of nos) {
+        if (!visivel(n)) continue;
+        const mostra = perto ? perto.has(n) : achou ? achou(n) : cam.z > 1.4 || n.grau >= 20;
+        if (!mostra) continue;
+        const nome = n.nome.length > 30 ? n.nome.slice(0, 29) + '…' : n.nome, x = sx(n), y = sy(n) + raio(n) * escala + 4;
+        ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(1,5,11,.9)'; ctx.strokeText(nome, x, y);
+        ctx.fillStyle = n === foco ? '#e4f6ff' : '#8fd6ff'; ctx.fillText(nome, x, y);
+      }
+      ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    }
+
+    function noEm(px, py) {
+      let melhor = null, dist = Infinity;
+      for (const n of nos) {
+        if (!visivel(n)) continue;
+        const d = Math.hypot(sx(n) - px, sy(n) - py);
+        if (d < Math.max(16, raio(n) * cam.z + 6) && d < dist) { melhor = n; dist = d; }
+      }
+      return melhor;
+    }
+
+    function selecionar(n, centrar) {
+      sel = n;
+      const card = $('mapa-nota');
+      if (!n) { card.hidden = true; desenhar(); return; }
+      if (centrar) { cam.z = Math.max(cam.z, 1.2); cam.x = n.x + (celular() ? 0 : Math.min(larg * .36, 400) / 2 / cam.z); cam.y = n.y + (celular() ? alt * .22 / cam.z : 0); }   // fora da ficha
+      $('mn-nome').textContent = n.nome;
+      const tag = $('mn-pasta'); tag.textContent = n.pasta; tag.style.color = tag.style.borderColor = cor[n.pasta];
+      $('mn-resumo').textContent = n.resumo || 'Nota sem texto.';
+      $('mn-cam').textContent = n.caminho;
+      $('mn-qtd').textContent = '(' + viz[n.id].length + ')';
+      const lista = $('mn-ligs'); lista.replaceChildren();
+      if (!viz[n.id].length) lista.append(el('div', 'vazio', 'Nenhuma ligação.'));
+      for (const v of [...viz[n.id]].sort((a, b) => b.grau - a.grau)) {
+        const b = botao('', 'mlink', () => { ocultas.delete(v.pasta); selecionar(v, true); });
+        const bola = el('i'); bola.style.background = cor[v.pasta];
+        b.append(bola, v.nome); lista.append(b);
+      }
+      card.hidden = false;
+      desenhar();
+    }
+
+    function buscar() {
+      busca = $('mapa-q').value.trim().toLowerCase();
+      const box = $('mapa-achados'); box.replaceChildren();
+      const achados = busca ? nos.filter((n) => n.nome.toLowerCase().includes(busca)).sort((a, b) => b.grau - a.grau).slice(0, 8) : [];
+      for (const n of achados) {
+        const b = botao('', '', () => escolher(n));
+        const bola = el('i'); bola.style.background = cor[n.pasta];
+        b.append(bola, n.nome); box.append(b);
+      }
+      if (busca && !achados.length) box.append(el('div', 'vazio', ' Nenhuma nota com esse nome.'));
+      box.hidden = !busca;
+      desenhar();
+      return achados;
+    }
+    function escolher(n) {
+      $('mapa-q').value = ''; busca = ''; $('mapa-achados').hidden = true;
+      ocultas.delete(n.pasta); selecionar(n, true);
+    }
+
+    // toque e mouse: arrastar nota, mover o mapa, pinça/roda para zoom, toque para abrir a nota
+    tela.addEventListener('pointerdown', (e) => {
+      tela.setPointerCapture(e.pointerId);
+      toques.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      if (toques.size === 2) {
+        const [a, b] = [...toques.values()];
+        gesto = { pinca: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: cam.z };
+        return;
+      }
+      const n = noEm(e.offsetX, e.offsetY);
+      gesto = n ? { no: n, x0: e.offsetX, y0: e.offsetY, moveu: false }
+                : { mover: true, x0: e.offsetX, y0: e.offsetY, cx: cam.x, cy: cam.y, moveu: false };
+    });
+    tela.addEventListener('pointermove', (e) => {
+      if (!toques.has(e.pointerId)) {
+        if (e.pointerType !== 'mouse') return;
+        const n = noEm(e.offsetX, e.offsetY);
+        tela.classList.toggle('pega', !!n);
+        if (n !== sobre) { sobre = n; desenhar(); }
+        return;
+      }
+      toques.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      if (!gesto) return;
+      if (gesto.pinca) {
+        const [a, b] = [...toques.values()];
+        zoom(gesto.z0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0 / cam.z, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        return;
+      }
+      if (Math.hypot(e.offsetX - gesto.x0, e.offsetY - gesto.y0) > 5) gesto.moveu = true;
+      if (!gesto.moveu) return;
+      if (gesto.no) { const p = mundo(e.offsetX, e.offsetY); gesto.no.x = p.x; gesto.no.y = p.y; aquecer(.35); desenhar(); }
+      else { cam.x = gesto.cx - (e.offsetX - gesto.x0) / cam.z; cam.y = gesto.cy - (e.offsetY - gesto.y0) / cam.z; desenhar(); }
+    });
+    const soltar = (e) => {
+      toques.delete(e.pointerId);
+      if (!gesto) return;
+      if (gesto.pinca) { if (!toques.size) gesto = null; return; }
+      if (!gesto.moveu && e.type === 'pointerup') selecionar(gesto.no || null);
+      gesto = null;
+    };
+    tela.addEventListener('pointerup', soltar);
+    tela.addEventListener('pointercancel', soltar);
+    tela.addEventListener('pointerleave', () => { if (sobre) { sobre = null; desenhar(); } });
+    tela.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015), e.offsetX, e.offsetY); }, { passive: false });
+
+    $('abre-mapa').onclick = abrir;
+    $('mapa-fechar').onclick = fechar;
+    $('mn-fechar').onclick = () => selecionar(null);
+    $('mz-mais').onclick = () => zoom(1.3);
+    $('mz-menos').onclick = () => zoom(1 / 1.3);
+    $('mz-ajustar').onclick = () => { ajustar(); desenhar(); };
+    $('mapa-q').oninput = buscar;
+    $('mapa-q').onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); const a = buscar(); if (a[0]) escolher(a[0]); }
+      if (e.key === 'Escape' && $('mapa-q').value) { e.stopPropagation(); $('mapa-q').value = ''; buscar(); }
+    };
+    addEventListener('resize', () => { if (!$('mapa').hidden) { medir(); desenhar(); } });
+    return { esc: () => (sel ? selecionar(null) : fechar()) };
+  })();
 
   desenharMac(); desenharTrabalho(null);
   puxar();
