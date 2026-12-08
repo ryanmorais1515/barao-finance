@@ -14,13 +14,13 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#010409" />
+  <meta name="theme-color" content="#000000" />
   <title>Alfred</title>
   <link rel="icon" type="image/svg+xml" href="../assets/icons/icon.svg?v=5" />
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; }
-    body { background: #010409; color: #8fd6ff; font-family: 'SF Mono', Menlo, Consolas, monospace;
+    body { background: #000000; color: #d6d6d6; font-family: 'SF Mono', Menlo, Consolas, monospace;
            font-size: clamp(11px, .8vw, 15px); overflow: hidden; }
     button, input, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
@@ -31,44 +31,44 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .hud { position: relative; height: 100vh; height: 100dvh; display: grid; gap: 1.1vh 1%; padding: 1.2vh 1%;
            grid-template-columns: 1fr 1.5fr 1fr; grid-template-rows: auto auto 1fr 1fr auto;
            grid-template-areas: "mem tit mac" "mem nuc msg" "mem nuc his" "viv nuc his" "viv cmd trb";
-           background: radial-gradient(ellipse at 50% 45%, #0a2340 0%, #030a15 55%, #01050b 100%); }
+           background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 55%, #000000 100%); }
     .hud::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-                   background-image: linear-gradient(#0e2a4a22 1px, transparent 1px), linear-gradient(90deg, #0e2a4a22 1px, transparent 1px);
+                   background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
                    background-size: 3% 5.33%; }
     .a-mem { grid-area: mem; } .a-tit { grid-area: tit; } .a-nuc { grid-area: nuc; } .a-mac { grid-area: mac; }
     .a-msg { grid-area: msg; } .a-his { grid-area: his; } .a-viv { grid-area: viv; } .a-cmd { grid-area: cmd; } .a-trb { grid-area: trb; }
 
-    .p { position: relative; border: 1px solid #1b5d92aa; background: linear-gradient(180deg, rgba(10, 45, 85, .55), rgba(5, 20, 40, .55));
+    .p { position: relative; border: 1px solid #ffffff38; background: linear-gradient(180deg, rgba(22, 22, 22, .6), rgba(8, 8, 8, .6));
          padding: .8em .9em; min-height: 0; display: flex; flex-direction: column;
          clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
-    .p::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: #3fb4ff; box-shadow: 0 0 8px #3fb4ff; }
-    .p h2 { margin: 0 0 .6em; font-size: .78em; letter-spacing: .22em; color: #bfe8ff; font-weight: 600;
+    .p::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: #ffffff; box-shadow: 0 0 8px #ffffff; }
+    .p h2 { margin: 0 0 .6em; font-size: .78em; letter-spacing: .22em; color: #f2f2f2; font-weight: 600;
             display: flex; justify-content: space-between; gap: 1em; flex: none; }
-    .p h2 small { color: #4e86b3; letter-spacing: .05em; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rola { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #1d5f93 transparent; }
-    .vazio { color: #3f6b8f; padding: .4em 0; }
+    .p h2 small { color: #8c8c8c; letter-spacing: .05em; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rola { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3d3d3d transparent; }
+    .vazio { color: #6b6b6b; padding: .4em 0; }
 
-    .linha { display: flex; justify-content: space-between; gap: .6em; padding: .38em 0; border-bottom: 1px solid #0f3a60; align-items: center; }
+    .linha { display: flex; justify-content: space-between; gap: .6em; padding: .38em 0; border-bottom: 1px solid #262626; align-items: center; }
     .linha:last-child { border-bottom: 0; }
     .linha.nova { background: #3a2f0a55; }
     .x { color: #ff6b7d; background: none; border: 1px solid #5a2030; padding: 0 .45em; font-size: .85em; flex: none; }
     .tag { font-size: .72em; padding: .1em .45em; border: 1px solid; border-radius: 2px; letter-spacing: .08em; margin-right: .4em; white-space: nowrap; }
-    .t-mem { color: #ffd36b; border-color: #806020; } .t-cer { color: #c79bff; border-color: #5d3e8a; }
-    .t-aca { color: #6bffb8; border-color: #1f7a52; } .t-ped { color: #6bd5ff; border-color: #1d5f93; }
-    .t-voz { color: #e4f6ff; border-color: #3fb4ff; } .t-err { color: #ff6b7d; border-color: #5a2030; } .t-dim { color: #4e86b3; border-color: #173a5a; }
-    .hora { color: #4e86b3; margin-right: .5em; }
-    .ok { color: #6bffb8; } .run { color: #ffd36b; } .wait { color: #3f6b8f; }
-    .mtxt { background: none; border: 0; padding: 0; text-align: left; color: #8fd6ff; flex: 1; min-width: 0; }
-    .mtxt.reg { color: #6fa6cf; }
-    .mtxt:hover { color: #e4f6ff; }
-    .mem-edit { flex: 1; background: #02101f; border: 1px solid #3fb4ff; padding: .2em .4em; }
+    .t-mem { color: #ffffff; border-color: #5c5c5c; } .t-cer { color: #cfcfcf; border-color: #474747; }
+    .t-aca { color: #6bffb8; border-color: #1f7a52; } .t-ped { color: #bdbdbd; border-color: #3d3d3d; }
+    .t-voz { color: #ffffff; border-color: #ffffff; } .t-err { color: #ff6b7d; border-color: #5a2030; } .t-dim { color: #8c8c8c; border-color: #2b2b2b; }
+    .hora { color: #8c8c8c; margin-right: .5em; }
+    .ok { color: #6bffb8; } .run { color: #ffd36b; } .wait { color: #6b6b6b; }
+    .mtxt { background: none; border: 0; padding: 0; text-align: left; color: #d6d6d6; flex: 1; min-width: 0; }
+    .mtxt.reg { color: #b3b3b3; }
+    .mtxt:hover { color: #ffffff; }
+    .mem-edit { flex: 1; background: #0a0a0a; border: 1px solid #ffffff; padding: .2em .4em; }
 
     .titulo { text-align: center; padding-top: .2em; position: relative; }
-    .titulo h1 { margin: 0; font-size: 1.6em; font-weight: 400; letter-spacing: .5em; color: #e4f6ff; text-shadow: 0 0 12px #3fb4ff; }
-    .titulo p { margin: .2em 0 0; font-size: .7em; letter-spacing: .3em; color: #4e86b3; }
+    .titulo h1 { margin: 0; font-size: 1.6em; font-weight: 400; letter-spacing: .5em; color: #ffffff; text-shadow: 0 0 12px #ffffff; }
+    .titulo p { margin: .2em 0 0; font-size: .7em; letter-spacing: .3em; color: #8c8c8c; }
     .titulo p.off { color: #ff6b7d; }
-    .voltar { position: absolute; left: 0; top: .2em; color: #6fa6cf; text-decoration: none; border: 1px solid #1d5f93; padding: .25em .6em; font-size: .8em; }
-    .voltar:hover { color: #e4f6ff; border-color: #3fb4ff; }
+    .voltar { position: absolute; left: 0; top: .2em; color: #b3b3b3; text-decoration: none; border: 1px solid #3d3d3d; padding: .25em .6em; font-size: .8em; }
+    .voltar:hover { color: #ffffff; border-color: #ffffff; }
 
     /* núcleo */
     .nucleo { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; }
@@ -87,8 +87,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .est-pausado svg { filter: grayscale(1) brightness(.6); } .est-pausado svg * { animation-play-state: paused !important; }
     .est-offline svg { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.45); }
     .est-offline svg * { animation-play-state: paused !important; }
-    .estado { position: absolute; bottom: 3%; left: 0; right: 0; text-align: center; letter-spacing: .35em; color: #bfe8ff; font-size: 1.05em; text-shadow: 0 0 8px #3fb4ff; }
-    .estado small { display: block; letter-spacing: .12em; color: #4e86b3; font-size: .75em; margin-top: .3em; }
+    .estado { position: absolute; bottom: 3%; left: 0; right: 0; text-align: center; letter-spacing: .35em; color: #f2f2f2; font-size: 1.05em; text-shadow: 0 0 8px #ffffff; }
+    .estado small { display: block; letter-spacing: .12em; color: #8c8c8c; font-size: .75em; margin-top: .3em; }
     .est-offline .estado { color: #ff8a98; text-shadow: none; }
     .so-cel { display: none; }
     .so-mon { display: inline; }
@@ -97,108 +97,108 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .gauges { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5em; text-align: center; }
     .gauge svg { width: 100%; max-width: 5.5em; }
     .gauge circle { transition: stroke-dasharray .8s; }
-    .gauge b { display: block; color: #e4f6ff; font-size: 1em; font-weight: 500; margin-top: -.2em; }
-    .gauge span { color: #4e86b3; font-size: .78em; letter-spacing: .1em; }
+    .gauge b { display: block; color: #ffffff; font-size: 1em; font-weight: 500; margin-top: -.2em; }
+    .gauge span { color: #8c8c8c; font-size: .78em; letter-spacing: .1em; }
 
     /* mensagens */
     .msg { gap: .4em; }
-    .mlinha { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: #8fd6ff;
+    .mlinha { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: #d6d6d6;
               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mlinha b { color: #e4f6ff; font-weight: 500; }
-    .mlinha i { color: #6fa6cf; }
+    .mlinha b { color: #ffffff; font-weight: 500; }
+    .mlinha i { color: #b3b3b3; }
     .mlinha .pri { color: #ffd36b; }
-    .btn { background: none; border: 1px solid #2fbf71; color: #c7ffe0; padding: .2em .6em; font-size: .85em; white-space: nowrap; }
-    .btn.s { border-color: #1d5f93; color: #8fd6ff; }
+    .btn { background: none; border: 1px solid #ffffff; color: #ffffff; padding: .2em .6em; font-size: .85em; white-space: nowrap; }
+    .btn.s { border-color: #3d3d3d; color: #d6d6d6; }
     .btn.r { border-color: #5a2030; color: #ff8a98; }
-    .btn:hover:not(:disabled) { box-shadow: 0 0 8px #3fb4ff66; }
+    .btn:hover:not(:disabled) { box-shadow: 0 0 8px #ffffff44; }
     .acoes { display: flex; gap: .35em; flex: none; }
 
     /* solicitações */
     .bolhas { display: flex; flex-direction: column; }
     .bolhas > :first-child { margin-top: auto; }
-    .bolha { max-width: 88%; padding: .5em .7em; margin: .35em 0; border: 1px solid #1d5f93; background: #06223f; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .bolha.eu { margin-left: auto; border-color: #3fb4ff; background: #0b3a66; color: #e4f6ff; }
+    .bolha { max-width: 88%; padding: .5em .7em; margin: .35em 0; border: 1px solid #3d3d3d; background: #141414; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .bolha.eu { margin-left: auto; border-color: #ffffff; background: #262626; color: #ffffff; }
     .bolha.esp { color: #ffd36b; } .bolha.erro { color: #ff8a98; border-color: #5a2030; }
-    .bolha small { display: block; color: #4e86b3; font-size: .8em; margin-top: .2em; }
+    .bolha small { display: block; color: #8c8c8c; font-size: .8em; margin-top: .2em; }
 
     /* comando */
-    .cmd { display: flex; align-items: center; gap: .6em; border: 1px solid #3fb4ff; padding: .45em .6em .45em .8em;
-           background: rgba(2, 14, 28, .92); box-shadow: 0 0 14px #1f8fe055; color: #6fa6cf; position: relative; }
-    .cmd input[type=text] { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #e4f6ff; padding: .4em 0; }
-    .cmd input::placeholder { color: #4e86b3; }
+    .cmd { display: flex; align-items: center; gap: .6em; border: 1px solid #ffffff; padding: .45em .6em .45em .8em;
+           background: rgba(0, 0, 0, .92); box-shadow: 0 0 14px #ffffff22; color: #b3b3b3; position: relative; }
+    .cmd input[type=text] { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #ffffff; padding: .4em 0; }
+    .cmd input::placeholder { color: #8c8c8c; }
     .offline-alt { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5em .7em; color: #ffd2d8; font-size: .85em; }
     .offline-alt[hidden] { display: none; }
     .offline-alt #offline-txt { flex: 1 1 14em; }
     .offline-alt .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-    .offline-alt .alt-pri { border-color: #3fb4ff; color: #e4f6ff; background: #3fb4ff22; }
+    .offline-alt .alt-pri { border-color: #ffffff; color: #ffffff; background: #ffffff1a; }
     .offline-alt .alt-pri:disabled { opacity: .6; }
     /* Offline: o aviso ocupa a linha de cima e a barra de pedido continua usável (o pedido vai para a fila). */
     .cmd.off { flex-wrap: wrap; }
-    .cmd.off .offline-alt { flex-basis: 100%; padding-bottom: .5em; border-bottom: 1px dashed #3fb4ff55; }
-    .ler { display: flex; align-items: center; gap: .3em; font-size: .8em; color: #4e86b3; white-space: nowrap; cursor: pointer; }
-    .mic, .enviar { width: 2.4em; height: 2.4em; border-radius: 50%; border: 1px solid #3fb4ff; background: none; display: grid; place-items: center;
-                    color: #bfe8ff; box-shadow: 0 0 10px #3fb4ff88; flex: none; padding: 0; }
+    .cmd.off .offline-alt { flex-basis: 100%; padding-bottom: .5em; border-bottom: 1px dashed #ffffff40; }
+    .ler { display: flex; align-items: center; gap: .3em; font-size: .8em; color: #8c8c8c; white-space: nowrap; cursor: pointer; }
+    .mic, .enviar { width: 2.4em; height: 2.4em; border-radius: 50%; border: 1px solid #ffffff; background: none; display: grid; place-items: center;
+                    color: #f2f2f2; box-shadow: 0 0 10px #ffffff55; flex: none; padding: 0; }
     .mic[aria-pressed=true] { background: #7a1f2e; border-color: #ff6b7d; box-shadow: 0 0 14px #ff6b7d; }
     .enviar { border-radius: 2px; width: auto; padding: 0 .8em; height: 2.4em; letter-spacing: .1em; font-size: .85em; }
 
     /* painel de mensagem e aviso */
     .painel { position: fixed; z-index: 20; top: 1.2vh; bottom: 1.2vh; right: 1%; width: min(34%, 560px);
-              border-color: #3fb4ff; background: linear-gradient(180deg, #0a2f58, #04121f); box-shadow: -10px 0 30px #000a; }
+              border-color: #ffffff; background: linear-gradient(180deg, #161616, #080808); box-shadow: -10px 0 30px #000a; }
     .painel[hidden], .aviso[hidden] { display: none; }
-    .fechar { background: none; border: 1px solid #1d5f93; color: #8fd6ff; padding: 0 .5em; }
-    .quem { color: #e4f6ff; font-size: 1.1em; margin: 0 0 .2em; }
-    .quando { color: #4e86b3; font-size: .85em; margin-bottom: .6em; }
-    .texto { white-space: pre-wrap; overflow-wrap: anywhere; color: #e4f6ff; background: #02101f99; border: 1px solid #0f3a60; padding: .7em; line-height: 1.45; }
-    .rotulo { color: #4e86b3; font-size: .78em; letter-spacing: .15em; margin: .9em 0 .3em; }
-    .painel textarea { width: 100%; min-height: 7em; resize: vertical; background: #02101f; border: 1px solid #1d5f93; color: #e4f6ff; padding: .6em; }
+    .fechar { background: none; border: 1px solid #3d3d3d; color: #d6d6d6; padding: 0 .5em; }
+    .quem { color: #ffffff; font-size: 1.1em; margin: 0 0 .2em; }
+    .quando { color: #8c8c8c; font-size: .85em; margin-bottom: .6em; }
+    .texto { white-space: pre-wrap; overflow-wrap: anywhere; color: #ffffff; background: #0a0a0a99; border: 1px solid #262626; padding: .7em; line-height: 1.45; }
+    .rotulo { color: #8c8c8c; font-size: .78em; letter-spacing: .15em; margin: .9em 0 .3em; }
+    .painel textarea { width: 100%; min-height: 7em; resize: vertical; background: #0a0a0a; border: 1px solid #3d3d3d; color: #ffffff; padding: .6em; }
     .painel .acoes { flex-wrap: wrap; margin-top: .7em; }
     .aviso { position: fixed; z-index: 15; top: 1.2vh; left: 50%; transform: translateX(-50%); width: min(36%, 620px); max-height: 46vh;
-             border-color: #ffd36b99; background: linear-gradient(180deg, rgba(40, 34, 8, .96), rgba(10, 18, 30, .97)); box-shadow: 0 10px 30px #000a; }
+             border-color: #ffd36b99; background: linear-gradient(180deg, rgba(40, 34, 8, .96), rgba(10, 10, 10, .97)); box-shadow: 0 10px 30px #000a; }
     .aviso::after { background: #ffd36b; box-shadow: 0 0 8px #ffd36b; }
     .aviso .texto { max-height: 22vh; overflow-y: auto; }
     .aviso .acoes { margin-top: .6em; }
-    .toast { position: fixed; z-index: 30; bottom: 2vh; left: 50%; transform: translateX(-50%); background: #06223f; border: 1px solid #3fb4ff;
-             color: #e4f6ff; padding: .6em 1em; max-width: 90vw; }
+    .toast { position: fixed; z-index: 30; bottom: 2vh; left: 50%; transform: translateX(-50%); background: #141414; border: 1px solid #ffffff;
+             color: #ffffff; padding: .6em 1em; max-width: 90vw; }
     .toast[hidden] { display: none; }
 
     /* mapa do cérebro (gráfico do Obsidian) */
     .abre-mapa { position: absolute; top: .4em; right: .4em; z-index: 2; letter-spacing: .15em; }
-    .mapa { position: fixed; z-index: 25; inset: 1.2vh 1%; border-color: #3fb4ff; box-shadow: 0 0 40px #000c;
-            background: radial-gradient(ellipse at 50% 45%, #0a2340 0%, #030a15 60%, #01050b 100%); }
+    .mapa { position: fixed; z-index: 25; inset: 1.2vh 1%; border-color: #ffffff; box-shadow: 0 0 40px #000c;
+            background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 60%, #000000 100%); }
     .mapa[hidden] { display: none; }
     .mapa h2 small { margin-right: auto; }
     .mapa-barra { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; flex: none; margin-bottom: .6em; }
     .mapa-busca { position: relative; flex: 0 1 18em; }
-    .mapa-busca input { width: 100%; min-height: 40px; background: #02101f; border: 1px solid #1d5f93; color: #e4f6ff; padding: .45em .6em; }
-    .mapa-busca input:focus { border-color: #3fb4ff; outline: 0; box-shadow: 0 0 10px #3fb4ff55; }
-    .mapa-achados { position: absolute; z-index: 4; left: 0; right: 0; top: 100%; background: #04182c; border: 1px solid #3fb4ff; box-shadow: 0 10px 20px #000a; }
+    .mapa-busca input { width: 100%; min-height: 40px; background: #0a0a0a; border: 1px solid #3d3d3d; color: #ffffff; padding: .45em .6em; }
+    .mapa-busca input:focus { border-color: #ffffff; outline: 0; box-shadow: 0 0 10px #ffffff40; }
+    .mapa-achados { position: absolute; z-index: 4; left: 0; right: 0; top: 100%; background: #0d0d0d; border: 1px solid #ffffff; box-shadow: 0 10px 20px #000a; }
     .mapa-achados[hidden] { display: none; }
-    .mapa-achados button, .mlink { width: 100%; background: none; border: 0; border-bottom: 1px solid #0f3a60; color: #8fd6ff; text-align: left;
+    .mapa-achados button, .mlink { width: 100%; background: none; border: 0; border-bottom: 1px solid #262626; color: #d6d6d6; text-align: left;
                                    padding: .45em .6em; display: flex; gap: .55em; align-items: center; min-height: 40px; }
-    .mapa-achados button:hover, .mlink:hover, .mapa-achados button:focus-visible { color: #e4f6ff; background: #3fb4ff18; }
+    .mapa-achados button:hover, .mlink:hover, .mapa-achados button:focus-visible { color: #ffffff; background: #ffffff14; }
     .mapa-pastas { display: flex; flex-wrap: wrap; gap: .35em; flex: 1; min-width: 0; }
-    .chip { background: none; border: 1px solid #1d5f93; color: #bfe8ff; padding: .2em .55em; font-size: .82em; display: inline-flex;
+    .chip { background: none; border: 1px solid #3d3d3d; color: #f2f2f2; padding: .2em .55em; font-size: .82em; display: inline-flex;
             gap: .4em; align-items: center; min-height: 32px; white-space: nowrap; }
-    .chip span { color: #4e86b3; }
-    .chip[aria-pressed=false] { opacity: .4; }
-    .chip[aria-pressed=false] i { background: transparent !important; box-shadow: inset 0 0 0 1px #4e86b3; }
-    .chip i, .mlink i, .mapa-achados i { width: .62em; height: .62em; border-radius: 50%; flex: none; }
-    .mapa-area { position: relative; flex: 1; min-height: 0; border: 1px solid #0f3a60; overflow: hidden;
-                 background-image: linear-gradient(#0e2a4a33 1px, transparent 1px), linear-gradient(90deg, #0e2a4a33 1px, transparent 1px);
+    .chip span { color: #8c8c8c; }
+    .chip:hover { border-color: #ffffff; }
+    .chip i, .mlink i, .mapa-achados i { width: .5em; height: .5em; border-radius: 50%; flex: none; background: #ffffff; box-shadow: 0 0 6px #ffffff; }
+    .mlink span { margin-left: auto; color: #8c8c8c; font-size: .8em; white-space: nowrap; }
+    .mapa-area { position: relative; flex: 1; min-height: 0; border: 1px solid #262626; overflow: hidden;
+                 background-image: linear-gradient(#ffffff0d 1px, transparent 1px), linear-gradient(90deg, #ffffff0d 1px, transparent 1px);
                  background-size: 40px 40px; }
     .mapa-area canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
     .mapa-area canvas.pega { cursor: pointer; }
     .mapa-zoom { position: absolute; left: .5em; bottom: .5em; display: flex; gap: .3em; }
-    .mapa-zoom button { min-width: 40px; min-height: 40px; background: rgba(2, 14, 28, .9); border: 1px solid #1d5f93; color: #bfe8ff; letter-spacing: .1em; }
-    .mapa-zoom button:hover { border-color: #3fb4ff; }
+    .mapa-zoom button { min-width: 40px; min-height: 40px; background: rgba(0, 0, 0, .9); border: 1px solid #3d3d3d; color: #f2f2f2; letter-spacing: .1em; }
+    .mapa-zoom button:hover { border-color: #ffffff; }
     .mapa-nota { position: absolute; top: .5em; right: .5em; width: min(36%, 400px); max-height: calc(100% - 1em); display: flex; flex-direction: column;
-                 background: linear-gradient(180deg, rgba(10, 47, 88, .96), rgba(4, 18, 31, .96)); border: 1px solid #3fb4ff; padding: .8em; box-shadow: 0 10px 30px #000a; }
+                 background: linear-gradient(180deg, rgba(24, 24, 24, .97), rgba(6, 6, 6, .97)); border: 1px solid #ffffff; padding: .8em; box-shadow: 0 10px 30px #000a; }
     .mapa-nota[hidden] { display: none; }
-    .mapa-nota::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: #3fb4ff; box-shadow: 0 0 8px #3fb4ff; }
+    .mapa-nota::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: #ffffff; box-shadow: 0 0 8px #ffffff; }
     .mn-cab { display: flex; justify-content: space-between; gap: .5em; align-items: flex-start; flex: none; }
     .mn-cab .quem { overflow-wrap: anywhere; }
     .mapa-nota .texto { margin: .5em 0 .3em; }
-    .mn-cam { color: #3f6b8f; font-size: .78em; overflow-wrap: anywhere; }
+    .mn-cam { color: #6b6b6b; font-size: .78em; overflow-wrap: anywhere; }
 
     @media (prefers-reduced-motion: reduce) {
       .gira, .gira2, .gira3, .pulsa, .onda { animation: none !important; }
@@ -249,19 +249,19 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
   <div class="nucleo a-nuc est-aguardando" id="nucleo">
     <svg viewBox="0 0 400 400" aria-hidden="true">
-      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e8f8ff"/><stop offset=".35" stop-color="#3fb4ff"/><stop offset="1" stop-color="#3fb4ff" stop-opacity="0"/></radialGradient></defs>
+      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
       <g class="gira3" opacity=".5" id="marcas"></g>
-      <circle cx="200" cy="200" r="160" fill="none" stroke="#1d5f93" stroke-width="1"/>
-      <g class="gira"><circle cx="200" cy="200" r="145" fill="none" stroke="#3fb4ff" stroke-width="3" stroke-dasharray="120 40 20 40" opacity=".9"/></g>
-      <g class="gira2"><circle cx="200" cy="200" r="118" fill="none" stroke="#6fd0ff" stroke-width="1.5" stroke-dasharray="4 8"/>
-        <path d="M200 82 A118 118 0 0 1 318 200" fill="none" stroke="#bfe8ff" stroke-width="4"/></g>
-      <g class="gira"><circle cx="200" cy="200" r="92" fill="none" stroke="#3fb4ff" stroke-width="10" stroke-dasharray="2 6" opacity=".6"/></g>
-      <circle class="onda" cx="200" cy="200" r="150" fill="none" stroke="#6fd0ff" stroke-width="2"/>
-      <circle class="onda o2" cx="200" cy="200" r="150" fill="none" stroke="#6fd0ff" stroke-width="2"/>
-      <circle cx="200" cy="200" r="70" fill="none" stroke="#3fb4ff" stroke-width="2"/>
+      <circle cx="200" cy="200" r="160" fill="none" stroke="#3d3d3d" stroke-width="1"/>
+      <g class="gira"><circle cx="200" cy="200" r="145" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="120 40 20 40" opacity=".9"/></g>
+      <g class="gira2"><circle cx="200" cy="200" r="118" fill="none" stroke="#e6e6e6" stroke-width="1.5" stroke-dasharray="4 8"/>
+        <path d="M200 82 A118 118 0 0 1 318 200" fill="none" stroke="#f2f2f2" stroke-width="4"/></g>
+      <g class="gira"><circle cx="200" cy="200" r="92" fill="none" stroke="#ffffff" stroke-width="10" stroke-dasharray="2 6" opacity=".6"/></g>
+      <circle class="onda" cx="200" cy="200" r="150" fill="none" stroke="#e6e6e6" stroke-width="2"/>
+      <circle class="onda o2" cx="200" cy="200" r="150" fill="none" stroke="#e6e6e6" stroke-width="2"/>
+      <circle cx="200" cy="200" r="70" fill="none" stroke="#ffffff" stroke-width="2"/>
       <g class="pulsa"><circle id="miolo" cx="200" cy="200" r="58" fill="url(#g)"/></g>
-      <text x="200" y="196" text-anchor="middle" fill="#e8f8ff" font-size="22" letter-spacing="4" font-family="Menlo">A</text>
-      <text id="relogio" x="200" y="218" text-anchor="middle" fill="#bfe8ff" font-size="9" letter-spacing="2" font-family="Menlo"></text>
+      <text x="200" y="196" text-anchor="middle" fill="#ffffff" font-size="22" letter-spacing="4" font-family="Menlo">A</text>
+      <text id="relogio" x="200" y="218" text-anchor="middle" fill="#f2f2f2" font-size="9" letter-spacing="2" font-family="Menlo"></text>
     </svg>
     <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small></div>
     <button type="button" class="btn s abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa">MAPA</button>
@@ -336,10 +336,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       <input type="search" id="mapa-q" placeholder="Buscar nota…" autocomplete="off" enterkeyhint="search" />
       <div class="mapa-achados" id="mapa-achados" hidden></div>
     </div>
-    <div class="mapa-pastas" id="mapa-pastas" role="group" aria-label="Pastas mostradas no mapa"></div>
+    <div class="mapa-pastas" id="mapa-pastas" role="group" aria-label="Regiões do globo"></div>
   </div>
   <div class="mapa-area">
-    <canvas id="mapa-tela" role="img" aria-label="Cérebro do Alfred: cada pasta é uma região e as linhas são as ligações entre as notas. Use a busca para abrir uma nota."></canvas>
+    <canvas id="mapa-tela" role="img" aria-label="Globo do cérebro do Alfred: cada pasta é uma região e as rotas são as ligações entre as notas. Use a busca ou os botões das regiões."></canvas>
     <div class="mapa-zoom">
       <button type="button" id="mz-mais" aria-label="Aproximar">+</button>
       <button type="button" id="mz-menos" aria-label="Afastar">−</button>
@@ -390,7 +390,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   const NS = 'http://www.w3.org/2000/svg';
   for (let i = 0; i < 72; i++) {
     const l = document.createElementNS(NS, 'line');
-    Object.entries({ x1: 200, y1: 8, x2: 200, y2: i % 6 ? 18 : 28, stroke: '#3fb4ff', 'stroke-width': i % 6 ? 1 : 2, transform: `rotate(${i * 5} 200 200)` })
+    Object.entries({ x1: 200, y1: 8, x2: 200, y2: i % 6 ? 18 : 28, stroke: '#ffffff', 'stroke-width': i % 6 ? 1 : 2, transform: `rotate(${i * 5} 200 200)` })
       .forEach(([k, v]) => l.setAttribute(k, v));
     $('marcas').appendChild(l);
   }
@@ -438,7 +438,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       : t.fim && t.fim.tipo === 'erro' ? el('span', 'run', '✕ erro')
       : t.fim ? el('span', 'wait', '○ sem resposta') : el('span', t.passos.length ? 'wait' : 'run', (t.passos.length ? '○' : '◉') + ' responder'));
     partes.forEach((p, i) => { if (i) linha.append(' · '); linha.appendChild(p); });
-    const pedido = el('div', null, '“' + t.texto + '”'); pedido.style.cssText = 'color:#e4f6ff;margin-bottom:.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    const pedido = el('div', null, '“' + t.texto + '”'); pedido.style.cssText = 'color:#ffffff;margin-bottom:.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     box.append(pedido, linha);
   }
 
@@ -506,9 +506,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 60 60'); svg.setAttribute('aria-hidden', 'true');
     const c1 = document.createElementNS(NS, 'circle'), c2 = document.createElementNS(NS, 'circle');
     [['cx', 30], ['cy', 30], ['r', 24], ['fill', 'none'], ['stroke-width', 5]].forEach(([k, v]) => { c1.setAttribute(k, v); c2.setAttribute(k, v); });
-    c1.setAttribute('stroke', '#0f3a60');
+    c1.setAttribute('stroke', '#262626');
     const v = valor == null ? 0 : Math.max(0, Math.min(100, valor));
-    c2.setAttribute('stroke', valor == null ? '#0f3a60' : v > 85 ? '#ff6b7d' : '#3fb4ff');
+    c2.setAttribute('stroke', valor == null ? '#262626' : v > 85 ? '#ff6b7d' : '#ffffff');
     c2.setAttribute('stroke-dasharray', (v * 1.508).toFixed(1) + ' 151'); c2.setAttribute('transform', 'rotate(-90 30 30)');
     svg.append(c1, c2);
     g.append(svg, el('b', null, texto), el('span', null, nome));
@@ -818,42 +818,58 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     };
   }
 
-  // ── Mapa do cérebro: cada pasta é uma região de um cérebro visto de cima; impulsos e raios correm pelas ligações ──
+  // ── Mapa do cérebro: um globo; cada pasta é um continente e as ligações são rotas que passam por cima dele ──
   const mapa = (() => {
-    const CORES = ['#3fb4ff', '#ffd36b', '#c79bff', '#6bffb8', '#ffa86b', '#7ee8fa', '#9fb8ff', '#f5a3ff', '#b8f27c', '#e4f6ff'];
-    // Coordenadas do cérebro: u = lado (− esquerdo, + direito), v = frente (−) / nuca (+).
-    // Hemisférios: meia-largura HA para fora (INTERNO para o lado do meio, quase reto), meio-comprimento HB,
-    // centros em ±CU: os dois quase se encostam na fissura do meio, como um cérebro visto de cima.
-    const HA = 230, HB = 470, CU = 118, INTERNO = .5;
-    const REGIAO = {
-      'Preferências': [-95, -390], 'Decisões': [-190, -260], 'Padrões': [190, -260], 'Início': [0, -150],
-      'Projetos': [-235, 0], 'Índices': [0, 40], 'Stack': [235, 0], 'Sessões': [-195, 275], 'Erros e Soluções': [195, 275],
+    const SOBRE = {
+      'Início': 'por onde o Alfred começa', 'Índices': 'listas que apontam para tudo', 'Projetos': 'cada projeto e o que tem nele',
+      'Sessões': 'o que foi feito em cada sessão', 'Padrões': 'jeitos de fazer que funcionam', 'Decisões': 'escolhas tomadas e o porquê',
+      'Stack': 'tecnologias usadas', 'Preferências': 'como você gosta das coisas', 'Erros e Soluções': 'problemas e como foram resolvidos',
+      '_alfred': 'arquivos do próprio Alfred',
     };
-    const SOBRA = [[95, -390], [0, 380], [-110, 160], [110, 160], [0, -380]];
+    const TAU = Math.PI * 2;
     const tela = $('mapa-tela'), ctx = tela.getContext('2d');
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let nos = [], ligs = [], viz = [], cor = {}, ancora = {}, sel = null, sobre = null, busca = '';
-    let cam = { x: 0, y: 0, z: 1 }, calor = 0, quadro = 0, carregadoEm = 0, larg = 0, alt = 0, ultimo = 0;
-    let pulsos = [], raios = [], acumulado = 0, proxRaio = 1, proxRajada = 0, gesto = null;
-    const ocultas = new Set(), toques = new Map(), brilhos = {};
-    const visivel = (n) => !ocultas.has(n.pasta);
-    const raio = (n) => 3 + Math.sqrt(n.grau) * 1.9;
-    const meiaLargura = (v) => HA * (.86 + .14 * v / HB);   // a frente é mais estreita que a nuca
-    // cérebro → tela (a frente fica em cima). No monitor sobra espaço à direita para a ficha da nota.
-    const sx = (u) => (u - cam.x) * cam.z + larg / 2;
-    const sy = (u, v) => (v - cam.y) * cam.z + alt / 2;
-    const paraMundo = (px, py) => ({ x: (px - larg / 2) / cam.z + cam.x, y: (py - alt / 2) / cam.z + cam.y });
+    let nos = [], ligs = [], viz = [], regioes = [], sel = null, sobre = null, busca = '';
+    let giro = { yaw: 0, pitch: .2 }, alvo = null, zoomG = 1, centro = null, R = 100, T = null;
+    let quadro = 0, carregadoEm = 0, larg = 0, alt = 0, ultimo = 0, mexeuEm = 0, acesa = -1, acesaAte = 0;
+    let pulsos = [], raios = [], acumulado = 0, proxRaio = 1, proxRajada = 0, gesto = null, rotulos = [], estrelas = [];
+    const toques = new Map();
+    const raio = (n) => 2.4 + Math.sqrt(n.grau) * 1.6;
     const celular = () => larg < 700;
     const pensando = () => /est-(pensando|falando|ouvindo)/.test($('nucleo').className);
-    const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
-    function brilho(c) {   // halo pronto (desenhar imagem é bem mais leve que shadowBlur em cada nota)
-      if (brilhos[c]) return brilhos[c];
+    const brilho = (() => {   // halo branco pronto (desenhar imagem é bem mais leve que shadowBlur em cada nota)
       const b = document.createElement('canvas'); b.width = b.height = 64;
       const g = b.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0, rgba(c, 1)); gr.addColorStop(.3, rgba(c, .35)); gr.addColorStop(1, rgba(c, 0));
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-      return (brilhos[c] = b);
+      return b;
+    })();
+
+    // ── esfera ──
+    const unit = (lat, lon) => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+    const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    function aoRedor(c, r, th) {   // ponto a r radianos de c, na direção th (π/2 = para cima)
+      const e1 = norm(cruz([0, 1, 0], c)), e2 = cruz(c, e1), k = Math.sin(r);
+      return [0, 1, 2].map((i) => c[i] * Math.cos(r) + (e1[i] * Math.cos(th) + e2[i] * Math.sin(th)) * k);
     }
+    // projeção ortográfica: [x, y, profundidade, visível]; o que sobe da superfície aparece além da borda
+    function proj(v) {
+      const x1 = v[0] * T.cy + v[2] * T.sy, z1 = -v[0] * T.sy + v[2] * T.cy;
+      const y2 = v[1] * T.cp - z1 * T.sp, z2 = v[1] * T.sp + z1 * T.cp;
+      return [centro.x + x1 * R, centro.y - y2 * R, z2, z2 > 0 || (z2 > -.12 && x1 * x1 + y2 * y2 > 1)];
+    }
+    function noArco(a, b, t) {   // rota: arco do círculo máximo, levantado no meio (rotas longas sobem mais)
+      const d = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(d);
+      if (w < 1e-4) return a;
+      const s = Math.max(.08, Math.sin(w)), ka = Math.sin((1 - t) * w) / s, kb = Math.sin(t * w) / s, h = 1 + Math.min(.2, w * .12) * Math.sin(Math.PI * t);
+      return [(ka * a[0] + kb * b[0]) * h, (ka * a[1] + kb * b[1]) * h, (ka * a[2] + kb * b[2]) * h];
+    }
+    const olhar = (v) => ({ yaw: Math.atan2(-v[0], v[2]), pitch: Math.atan2(v[1], Math.hypot(v[0], v[2])) });
+    const GRADE = [
+      ...[-60, -30, 0, 30, 60].map((g) => Array.from({ length: 73 }, (_, i) => unit(g * Math.PI / 180, i / 72 * TAU))),
+      ...Array.from({ length: 12 }, (_, m) => Array.from({ length: 37 }, (_, i) => unit((i / 36 - .5) * Math.PI, m / 12 * TAU))),
+    ];
 
     async function abrir() {
       $('mapa').hidden = false;
@@ -868,80 +884,47 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     }
     function fechar() { $('mapa').hidden = true; cancelAnimationFrame(quadro); quadro = 0; $('abre-mapa').focus(); }
 
+    // cada pasta vira um continente em volta do equador; a nota mais ligada fica no centro e as outras em espiral
     function montar(d) {
-      const antes = new Map(nos.map((n) => [n.caminho, n]));
-      const pastas = [...new Set(d.notas.map((n) => n.pasta))];
-      let s = 0;
-      cor = Object.fromEntries(pastas.map((p, i) => [p, CORES[i % CORES.length]]));
-      ancora = Object.fromEntries(pastas.map((p) => [p, REGIAO[p] || SOBRA[s++ % SOBRA.length]]));
-      nos = d.notas.map((n) => {
-        const a = antes.get(n.caminho), [au, av] = ancora[n.pasta];
-        return Object.assign(n, { x: a ? a.x : au + (Math.random() - .5) * 90, y: a ? a.y : av + (Math.random() - .5) * 90, vx: 0, vy: 0, grau: 0, flash: 0 });
-      });
-      ligs = d.ligacoes.map(([a, b]) => [nos[a], nos[b]]);
+      const caminhoSel = sel && sel.caminho;
+      const pastas = [...new Set(d.notas.map((n) => n.pasta))], N = pastas.length, K = .06;
+      nos = d.notas.map((n) => Object.assign(n, { grau: 0, flash: 0 }));
+      ligs = d.ligacoes.map(([a, b]) => ({ a: nos[a], b: nos[b], pts: [] }));
       viz = nos.map(() => []);
-      for (const [a, b] of ligs) { a.grau++; b.grau++; viz[a.id].push(b); viz[b.id].push(a); }
+      for (const { a, b } of ligs) { a.grau++; b.grau++; viz[a.id].push(b); viz[b.id].push(a); }
+      regioes = pastas.map((p, i) => {
+        const c = unit(N > 2 ? (i % 4 < 2 ? .36 : -.36) * (i % 2 ? .6 : 1) : 0, i / N * TAU);   // nunca dois continentes opostos
+        const membros = nos.filter((n) => n.pasta === p).sort((a, b) => b.grau - a.grau);
+        membros.forEach((n, j) => { n.p = j ? aoRedor(c, K * Math.sqrt(j + .3), j * 2.39996) : c; n.regiao = i; });
+        const r = K * Math.sqrt(membros.length) + .07;
+        const borda = Array.from({ length: 57 }, (_, k) => {
+          const th = k / 56 * TAU;
+          return aoRedor(c, r * (1 + .13 * Math.sin(3 * th + i * 1.7) + .07 * Math.sin(5 * th + i)), th);
+        });
+        return { nome: p, c, r, borda, topo: aoRedor(c, r + .06, Math.PI / 2), qtd: membros.length, desc: SOBRE[p] || `${membros.length} notas` };
+      });
       pulsos = []; raios = [];
       $('mapa-sub').textContent = `${nos.length} notas · ${ligs.length} ligações`;
       const box = $('mapa-pastas'); box.replaceChildren();
-      for (const p of pastas) {
-        const b = botao('', 'chip', () => {
-          ocultas.has(p) ? ocultas.delete(p) : ocultas.add(p);
-          b.setAttribute('aria-pressed', String(!ocultas.has(p)));
-          if (sel && !visivel(sel)) selecionar(null);
-          aquecer(.4);
-        });
-        const bola = el('i'); bola.style.background = cor[p];
-        b.append(bola, p, el('span', '', String(nos.filter((n) => n.pasta === p).length)));
-        b.setAttribute('aria-pressed', String(!ocultas.has(p)));
+      regioes.forEach((g, i) => {
+        const b = botao('', 'chip', () => irRegiao(i), `Ir para a região ${g.nome}: ${g.desc}`);
+        b.append(el('i'), g.nome, el('span', '', String(g.qtd)));
         box.append(b);
-      }
-      sel = sel && nos.find((n) => n.caminho === sel.caminho) || null;
-      if (!antes.size) { calor = 1; while (calor > .03) passo(); ajustar(); }   // assenta antes de mostrar
-      aquecer(.15);
+      });
+      sel = caminhoSel && nos.find((n) => n.caminho === caminhoSel) || null;
     }
 
-    function dentro(u, v) {
-      if (Math.abs(u) < 45 && Math.abs(v) < HB * .8) return true;
-      const lado = u < 0 ? -1 : 1, du = u - lado * CU, a = meiaLargura(v) * (Math.sign(du) === -lado ? INTERNO : 1);
-      return (du / a) ** 2 + (v / HB) ** 2 <= .84;
-    }
-    // física: repulsão entre notas, mola fraca nas ligações, atração para a região da pasta, paredes do cérebro
-    function passo() {
-      const vis = nos.filter(visivel);
-      for (let i = 0; i < vis.length; i++) {
-        const a = vis[i];
-        for (let j = i + 1; j < vis.length; j++) {
-          const b = vis[j];
-          let dx = a.x - b.x, dy = a.y - b.y; const d2 = dx * dx + dy * dy || .01;
-          if (d2 > 90000) continue;
-          const d = Math.sqrt(d2), f = 2600 / d2;
-          dx /= d; dy /= d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
-        }
-      }
-      for (const [a, b] of ligs) {
-        if (!visivel(a) || !visivel(b)) continue;
-        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 70) * .003;
-        a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
-      }
-      for (const n of vis) {
-        const [au, av] = ancora[n.pasta];
-        n.vx += (au - n.x) * .012; n.vy += (av - n.y) * .012;
-        if (!dentro(n.x, n.y)) { const c = n.x < 0 ? -CU : CU; n.vx += (c - n.x) * .03; n.vy -= n.y * .03; }
-        n.vx *= .8; n.vy *= .8;
-        if (gesto && gesto.no === n) { n.vx = n.vy = 0; continue; }
-        const v = Math.hypot(n.vx, n.vy); if (v > 25) { n.vx *= 25 / v; n.vy *= 25 / v; }
-        n.x += n.vx * calor; n.y += n.vy * calor;
-      }
-      calor *= .98;
+    function irRegiao(i) {
+      alvo = olhar(regioes[i].c); acesa = i; acesaAte = performance.now() + 2600; mexeuEm = performance.now();
+      if (sel && sel.regiao !== i) selecionar(null);
+      pinta();
     }
 
     // ── efeitos: impulsos que andam de nota em nota, rajada da nota escolhida, raios ──
-    const vizinho = (a, exceto) => { const vs = viz[a.id].filter((v) => visivel(v) && v !== exceto); return vs.length ? vs[Math.random() * vs.length | 0] : null; };
-    const impulso = (a, b, prof) => ({ a, b, t: 0, vel: .6 + Math.random() * .6, prof });
-    function rajada(n) { for (const v of viz[n.id]) if (visivel(v)) pulsos.push(impulso(n, v, 2)); n.flash = 1; }
+    const vizinho = (a, exceto) => { const vs = viz[a.id].filter((v) => v !== exceto); return vs.length ? vs[Math.random() * vs.length | 0] : null; };
+    const impulso = (a, b, prof) => ({ a, b, t: 0, vel: .45 + Math.random() * .45, prof });
+    function rajada(n) { for (const v of viz[n.id]) pulsos.push(impulso(n, v, 2)); n.flash = 1; }
     function efeitos(dt) {
-      const vis = nos.filter((n) => visivel(n) && n.grau);
       for (const n of nos) n.flash = Math.max(0, n.flash - dt * 2.2);
       raios = raios.filter((r) => (r.vida -= dt) > 0);
       const novos = [];
@@ -953,206 +936,221 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
         if (c) novos.push(impulso(p.b, c, p.prof + 1));
       }
       pulsos = pulsos.filter((p) => p.t < 1).concat(novos);
+      const vis = nos.filter((n) => n.grau);
       if (!vis.length) return;
       const ritmo = pensando() ? 3 : 1;
-      acumulado += dt * 2.2 * ritmo;
+      acumulado += dt * 2.4 * ritmo;
       for (; acumulado >= 1; acumulado--) {
         const a = vis[Math.random() * vis.length | 0], b = vizinho(a);
         if (b && pulsos.length < 140) pulsos.push(impulso(a, b, 0));
       }
       if (sel && (proxRajada -= dt) <= 0) { proxRajada = 1.6; rajada(sel); }
       if ((proxRaio -= dt * ritmo) <= 0) {
-        proxRaio = .8 + Math.random() * 2;
-        const a = vis[Math.random() * vis.length | 0], b = vizinho(a);
-        if (b) { raios.push({ a, b, vida: .28, dura: .28 }); a.flash = b.flash = 1; }
+        proxRaio = .7 + Math.random() * 1.8;
+        for (let tentativa = 0; tentativa < 6; tentativa++) {   // raio só do lado que se vê
+          const l = ligs[Math.random() * ligs.length | 0];
+          if (l && l.a.Z > 0 && l.b.Z > 0) { raios.push({ l, vida: .28, dura: .28 }); l.a.flash = l.b.flash = 1; break; }
+        }
       }
+    }
+
+    function girar(dt) {
+      if (alvo) {
+        const k = calmo ? 1 : Math.min(1, dt * 4);
+        const d = ((alvo.yaw - giro.yaw) % TAU + TAU * 1.5) % TAU - Math.PI;
+        giro.yaw += d * k; giro.pitch += (alvo.pitch - giro.pitch) * k;
+        if (Math.abs(d) < .002 && Math.abs(alvo.pitch - giro.pitch) < .002) alvo = null;
+      } else if (!calmo && !sel && !gesto && performance.now() - mexeuEm > 4000) giro.yaw += dt * .07;   // gira sozinho, devagar
+    }
+    // o globo vai para a parte livre da tela quando a ficha da nota abre
+    function enquadrar(dt) {
+      const ficha = !$('mapa-nota').hidden, cel = celular();
+      const livreL = ficha && !cel ? larg - Math.min(larg * .36, 400) - 16 : larg, livreA = ficha && cel ? alt * .5 : alt;
+      const a = { x: livreL / 2, y: livreA / 2, r: Math.min(livreL, livreA) * (cel ? .44 : .38) * zoomG };
+      if (!centro || calmo || !dt) centro = a;
+      else { const k = Math.min(1, dt * 6); centro = { x: centro.x + (a.x - centro.x) * k, y: centro.y + (a.y - centro.y) * k, r: centro.r + (a.r - centro.r) * k }; }
+      R = centro.r;
     }
 
     function ciclo(ts) {
       quadro = 0;
       if ($('mapa').hidden) return;
       const dt = Math.min(.05, ultimo ? (ts - ultimo) / 1000 : .016); ultimo = ts;
-      if (calor > .03) passo();
-      efeitos(dt); desenhar(ts);
+      girar(dt); enquadrar(dt); efeitos(dt); desenhar(ts);
       quadro = requestAnimationFrame(ciclo);
     }
     function pinta() {
-      if (calmo) desenhar();
+      if (calmo) { girar(0); enquadrar(0); desenhar(); }
       else if (!quadro && !$('mapa').hidden) { ultimo = 0; quadro = requestAnimationFrame(ciclo); }
-    }
-    function aquecer(c) {
-      calor = Math.max(calor, c);
-      if (calmo) while (calor > .03) passo();
-      pinta();
     }
 
     function medir() {
       const r = tela.getBoundingClientRect(), dpr = devicePixelRatio || 1;
       larg = r.width; alt = r.height;
       tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr);
+      if (!estrelas.length) estrelas = Array.from({ length: 110 }, () => [Math.random(), Math.random(), .15 + Math.random() * .5, Math.random() < .15 ? 1.6 : 1]);
+      centro = null;
     }
-    function ajustar() {
-      const comp = 2 * HB + 70, lado = 2 * (CU + HA) + 70;
-      cam = { x: 0, y: 0, z: Math.min(larg / lado, alt / comp) };
-    }
-    function zoom(f, px = larg / 2, py = alt / 2) {
-      const w = paraMundo(px, py);
-      cam.z = Math.min(5, Math.max(.2, cam.z * f));
-      cam.x = w.x - (px - larg / 2) / cam.z; cam.y = w.y - (py - alt / 2) / cam.z;
-      pinta();
-    }
+    function zoom(f) { zoomG = Math.min(3.5, Math.max(.6, zoomG * f)); mexeuEm = performance.now(); pinta(); }
 
-    // contorno de um hemisfério (esc < 1 = sulcos de dentro); onda = dobras
-    function contorno(lado, esc, onda, fase, junto) {
-      if (!junto) ctx.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const th = i / 120 * Math.PI * 2, f = 1 + onda * Math.sin(th * 17 + fase) + onda * .6 * Math.sin(th * 7 - fase);
-        const v = HB * esc * Math.sin(th), c = Math.cos(th), du = meiaLargura(v) * esc * c * f * (Math.sign(c) === -lado ? INTERNO : 1);
-        const u = lado * CU + du, vv = v * f;
-        i ? ctx.lineTo(sx(u, vv), sy(u, vv)) : ctx.moveTo(sx(u, vv), sy(u, vv));
+    function caminho(pts, cond) {   // linha só nos trechos em que cond vale (frente ou trás do globo)
+      let antes = false;
+      for (const p of pts) {
+        const ok = cond(p);
+        if (ok && antes) ctx.lineTo(p[0], p[1]); else if (ok) ctx.moveTo(p[0], p[1]);
+        antes = ok;
       }
-      ctx.closePath();
     }
-    // ligação curva: as longas passam perto do centro, como fibras; as curtas ficam quase retas
-    function curva(a, b) {
-      const k = 1 - .45 * Math.min(1, Math.hypot(a.x - b.x, a.y - b.y) / 420);
-      return [(a.x + b.x) / 2 * k, (a.y + b.y) / 2 * k];
-    }
-    function ponto(a, b, c, t) {
-      const m = 1 - t;
-      return [m * m * a.x + 2 * m * t * c[0] + t * t * b.x, m * m * a.y + 2 * m * t * c[1] + t * t * b.y];
-    }
-    function traco(a, b) {
-      const c = curva(a, b);
-      ctx.moveTo(sx(a.x, a.y), sy(a.x, a.y));
-      ctx.quadraticCurveTo(sx(c[0], c[1]), sy(c[0], c[1]), sx(b.x, b.y), sy(b.x, b.y));
-    }
+    const frente = (p) => p[3], tras = (p) => !p[3];
 
     function desenhar(ts = performance.now()) {
-      if ($('mapa').hidden) return;
+      if ($('mapa').hidden || !centro) return;
       const dpr = devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, larg, alt);
+      T = { cy: Math.cos(giro.yaw), sy: Math.sin(giro.yaw), cp: Math.cos(giro.pitch), sp: Math.sin(giro.pitch) };
       const foco = sel || sobre, perto = foco ? new Set([foco, ...viz[foco.id]]) : null;
       const achou = busca ? (n) => n.nome.toLowerCase().includes(busca) : null;
-      const escala = Math.min(1.8, Math.max(.7, Math.sqrt(cam.z)));
-      const fase = calmo ? 0 : ts / 7000;
-      const cx = sx(0, 0), cy = sy(0, 0);
+      const escala = Math.min(1.7, Math.max(.75, R / 260)), { x: cx, y: cy } = centro;
+      const luz = acesaAte > ts ? acesa : -1;
 
-      // cérebro: hemisférios com dobras, sulcos que se mexem devagar e a fissura do meio
-      const fundo = ctx.createRadialGradient(cx, cy, 0, cx, cy, HB * cam.z);
-      fundo.addColorStop(0, 'rgba(30,110,190,.20)'); fundo.addColorStop(1, 'rgba(8,40,80,.06)');
-      for (const lado of [-1, 1]) {
-        contorno(lado, 1, .012, lado);
-        ctx.fillStyle = fundo; ctx.fill();
-        ctx.save(); ctx.shadowColor = '#3fb4ff'; ctx.shadowBlur = 14;
-        ctx.strokeStyle = 'rgba(111,208,255,.6)'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
-        ctx.strokeStyle = 'rgba(63,180,255,.11)'; ctx.lineWidth = 1;
-        [.82, .64, .46, .28].forEach((e, i) => { contorno(lado, e, .04 + i * .012, lado * 2 + i * 1.7 + fase * (i % 2 ? 1 : -1)); ctx.stroke(); });
-      }
-      ctx.beginPath();
-      for (let i = 0; i <= 40; i++) { const v = -HB * .92 + i / 40 * HB * 1.84, u = Math.sin(i * 1.3 + fase * 3) * 5; i ? ctx.lineTo(sx(u, v), sy(u, v)) : ctx.moveTo(sx(u, v), sy(u, v)); }
-      ctx.strokeStyle = 'rgba(111,208,255,.18)'; ctx.stroke();
+      // estrelas
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y, a, s] of estrelas) { ctx.globalAlpha = a * (calmo ? 1 : .75 + .25 * Math.sin(ts / 900 + x * 40)); ctx.fillRect(x * larg, y * alt, s, s); }
 
-      // varredura: uma faixa de luz atravessa o cérebro da frente para a nuca
+      // projeta notas e rotas uma vez por quadro
+      for (const n of nos) { const q = proj(n.p); n.X = q[0]; n.Y = q[1]; n.Z = q[2]; }
+      for (const l of ligs) { const pts = []; for (let i = 0; i <= 12; i++) pts.push(proj(noArco(l.a.p, l.b.p, i / 12))); l.pts = pts; }
+
+      // atmosfera
+      const atm = ctx.createRadialGradient(cx, cy, R * .96, cx, cy, R * 1.28);
+      atm.addColorStop(0, 'rgba(255,255,255,.12)'); atm.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 1; ctx.fillStyle = atm; ctx.beginPath(); ctx.arc(cx, cy, R * 1.28, 0, TAU); ctx.fill();
+
+      // lado de trás, bem fraco: grade, rotas e notas (dá a sensação de volume)
+      ctx.lineWidth = 1; ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = .035; ctx.beginPath(); for (const g of GRADE) caminho(g.map(proj), tras); ctx.stroke();
+      ctx.globalAlpha = .03; ctx.beginPath(); for (const l of ligs) caminho(l.pts, tras); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      for (const n of nos) if (n.Z <= 0) { ctx.globalAlpha = .1; ctx.beginPath(); ctx.arc(n.X, n.Y, raio(n) * escala * .45, 0, TAU); ctx.fill(); }
+
+      // o globo
+      const disco = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .05, cx, cy, R);
+      disco.addColorStop(0, 'rgba(46,46,46,.9)'); disco.addColorStop(.6, 'rgba(14,14,14,.9)'); disco.addColorStop(1, 'rgba(3,3,3,.92)');
+      ctx.globalAlpha = 1; ctx.fillStyle = disco; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+      ctx.save(); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
+      ctx.lineWidth = 1; ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = .08; ctx.beginPath(); for (const g of GRADE) caminho(g.map(proj), frente); ctx.stroke();
+
+      // varredura: um meridiano de luz dá a volta no globo
       if (!calmo) {
-        const v = (((ts / 5200) % 1) * 2.3 - 1.15) * HB, w = CU + HA;
-        ctx.save(); contorno(-1, 1, .012, -1); contorno(1, 1, .012, 1, true); ctx.clip();
-        ctx.beginPath(); ctx.moveTo(sx(-w, v), sy(-w, v)); ctx.lineTo(sx(w, v), sy(w, v));
-        ctx.strokeStyle = 'rgba(63,180,255,.07)'; ctx.lineWidth = 34 * cam.z; ctx.stroke();
-        ctx.strokeStyle = 'rgba(126,232,255,.28)'; ctx.lineWidth = 1; ctx.stroke();
-        ctx.restore();
+        const lon = (ts / 6500 % 1) * TAU, m = Array.from({ length: 37 }, (_, i) => proj(unit((i / 36 - .5) * Math.PI, lon)));
+        ctx.globalAlpha = .07; ctx.lineWidth = 10 * escala; ctx.beginPath(); caminho(m, (p) => p[2] > 0); ctx.stroke();
+        ctx.globalAlpha = .4; ctx.lineWidth = 1; ctx.beginPath(); caminho(m, (p) => p[2] > 0); ctx.stroke();
       }
 
-      // nome das regiões
-      ctx.font = '600 10px "SF Mono", Menlo, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-      for (const [p, [u, v]] of Object.entries(ancora)) {
-        if (ocultas.has(p)) continue;
-        ctx.globalAlpha = foco || achou ? .14 : .42; ctx.fillStyle = cor[p];
-        ctx.fillText(p.toUpperCase(), sx(u, v), sy(u, v));
-      }
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      // continentes
+      regioes.forEach((g, i) => {
+        const pts = g.borda.map(proj), cz = proj(g.c)[2];
+        const ativo = i === luz || (foco && foco.regiao === i), apagado = (foco && foco.regiao !== i && !perto.has(foco)) || false;
+        if (cz > .15) {
+          ctx.globalAlpha = ativo ? .09 : .045; ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.fill();
+        }
+        ctx.globalAlpha = ativo ? .85 : foco ? .18 : .38; ctx.lineWidth = ativo ? 1.4 : 1;
+        if (apagado) ctx.globalAlpha = .18;
+        ctx.setLineDash(ativo ? [] : [2, 4]); ctx.beginPath(); caminho(pts, (p) => p[2] > 0); ctx.stroke(); ctx.setLineDash([]);
+      });
 
-      // ligações: um traço por cor (leve no celular)
-      const grupos = {};
-      for (const l of ligs) if (visivel(l[0]) && visivel(l[1])) (grupos[cor[l[0].pasta]] ??= []).push(l);
-      ctx.lineWidth = 1; ctx.globalAlpha = foco || achou ? .05 : .17;
-      for (const [c, ls] of Object.entries(grupos)) { ctx.strokeStyle = c; ctx.beginPath(); for (const [a, b] of ls) traco(a, b); ctx.stroke(); }
+      // rotas da frente
+      ctx.lineWidth = 1; ctx.globalAlpha = foco || achou ? .04 : .1;
+      ctx.beginPath(); for (const l of ligs) caminho(l.pts, frente); ctx.stroke();
       if (foco) {
-        for (const b of viz[foco.id]) {
-          if (!visivel(b)) continue;
-          ctx.globalAlpha = .6; ctx.strokeStyle = cor[b.pasta]; ctx.lineWidth = 1.5;
-          ctx.beginPath(); traco(foco, b); ctx.stroke();
+        for (const l of ligs) {
+          if (l.a !== foco && l.b !== foco) continue;
+          const pts = l.a === foco ? l.pts : [...l.pts].reverse();
+          ctx.globalAlpha = .55; ctx.lineWidth = 1.4; ctx.beginPath(); caminho(pts, frente); ctx.stroke();
           if (!calmo) {   // tracejado andando da nota escolhida para as ligadas
             ctx.setLineDash([3, 9]); ctx.lineDashOffset = -ts / 30;
-            ctx.globalAlpha = .9; ctx.strokeStyle = '#e4f6ff'; ctx.lineWidth = 1.6;
-            ctx.beginPath(); traco(foco, b); ctx.stroke(); ctx.setLineDash([]);
+            ctx.globalAlpha = .95; ctx.lineWidth = 1.6; ctx.beginPath(); caminho(pts, frente); ctx.stroke(); ctx.setLineDash([]);
           }
         }
       }
 
       // raios
       for (const r of raios) {
-        if (!visivel(r.a) || !visivel(r.b)) continue;
-        const c = curva(r.a, r.b);
         ctx.save(); ctx.globalAlpha = r.vida / r.dura * (.55 + Math.random() * .45);
-        ctx.strokeStyle = '#e4f6ff'; ctx.shadowColor = '#7ee8fa'; ctx.shadowBlur = 12; ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 12; ctx.lineWidth = 1.5;
         ctx.beginPath();
-        for (let i = 0; i <= 12; i++) {
-          const [u, v] = ponto(r.a, r.b, c, i / 12), j = i && i < 12 ? 16 : 0;
-          const x = sx(u, v) + (Math.random() - .5) * j, y = sy(u, v) + (Math.random() - .5) * j;
+        r.l.pts.forEach((p, i) => {
+          const j = i && i < 12 ? 14 : 0, x = p[0] + (Math.random() - .5) * j, y = p[1] + (Math.random() - .5) * j;
           i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-        }
+        });
         ctx.stroke(); ctx.restore();
       }
 
       // impulsos com rastro
       for (const p of pulsos) {
-        if (!visivel(p.a) || !visivel(p.b)) continue;
-        const c = curva(p.a, p.b), spr = brilho(cor[p.a.pasta]);
         const fraco = perto && !(perto.has(p.a) && perto.has(p.b)) ? .25 : 1;
-        let x = 0, y = 0;
+        let q = null;
         for (let k = 5; k >= 0; k--) {
           const t = p.t - k * .03; if (t < 0) continue;
-          const [u, v] = ponto(p.a, p.b, c, t), s = (9 - k * 1.2) * escala;
-          x = sx(u, v); y = sy(u, v);
-          ctx.globalAlpha = (1 - k / 6) * .85 * fraco; ctx.drawImage(spr, x - s, y - s, s * 2, s * 2);
+          q = proj(noArco(p.a.p, p.b.p, t)); if (!q[3]) continue;
+          const s = (8 - k * 1.1) * escala;
+          ctx.globalAlpha = (1 - k / 6) * .8 * fraco; ctx.drawImage(brilho, q[0] - s, q[1] - s, s * 2, s * 2);
         }
-        ctx.globalAlpha = fraco; ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(x, y, 1.4 * escala, 0, Math.PI * 2); ctx.fill();
+        if (q && q[3]) { ctx.globalAlpha = fraco; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(q[0], q[1], 1.3 * escala, 0, TAU); ctx.fill(); }
       }
 
-      // notas: halo + núcleo (as maiores com centro claro, como um neurônio)
+      // notas da frente: halo + núcleo; as mais ligadas com anel
       for (const n of nos) {
-        if (!visivel(n)) continue;
-        const x = sx(n.x, n.y), y = sy(n.x, n.y), r = raio(n) * escala;
-        if (x < -60 || y < -60 || x > larg + 60 || y > alt + 60) continue;
-        const base = (perto && !perto.has(n)) || (achou && !achou(n)) ? .16 : 1;
+        if (n.Z <= 0) continue;
+        const r = raio(n) * escala * (.7 + .3 * n.Z), base = ((perto && !perto.has(n)) || (achou && !achou(n)) ? .16 : 1) * Math.min(1, .35 + n.Z);
         const destaque = n === foco || (achou && achou(n)) ? .5 : 0, s = r * (3 + n.flash * 2);
-        ctx.globalAlpha = Math.min(1, (.3 + n.flash * .7 + destaque) * base);
-        ctx.drawImage(brilho(cor[n.pasta]), x - s, y - s, s * 2, s * 2);
-        ctx.globalAlpha = base; ctx.fillStyle = cor[n.pasta];
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        if (n.grau >= 8 || n.flash > .2) {
-          ctx.globalAlpha = base * (.5 + n.flash * .5); ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(x, y, r * .4, 0, Math.PI * 2); ctx.fill();
-        }
-        if (n === sel) { ctx.globalAlpha = 1; ctx.strokeStyle = '#e4f6ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.globalAlpha = Math.min(1, (.22 + n.flash * .7 + destaque) * base);
+        ctx.drawImage(brilho, n.X - s, n.Y - s, s * 2, s * 2);
+        ctx.globalAlpha = base; ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(n.X, n.Y, r, 0, TAU); ctx.fill();
+        if (n.grau >= 10) { ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = base * .5; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(n.X, n.Y, r + 3, 0, TAU); ctx.stroke(); }
+        if (n === sel) { ctx.globalAlpha = 1; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(n.X, n.Y, r + 6, 0, TAU); ctx.stroke(); }
       }
 
-      // nomes: a nota em foco primeiro, depois as mais ligadas; nome que cairia em cima de outro fica de fora
+      // nome e função de cada região: as mais de frente primeiro; se bater em outra, fica só o nome (ou nada)
+      rotulos = [];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+      const espaco = (on) => { if ('letterSpacing' in ctx) ctx.letterSpacing = on ? (celular() ? '1px' : '3px') : '0px'; };
+      const bate = (r) => rotulos.some((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
+      regioes.map((g, i) => ({ g, i, q: proj(g.topo) })).filter((o) => o.q[2] >= .2).sort((a, b) => b.q[2] - a.q[2]).forEach(({ g, i, q }) => {
+        const [x0, y, z] = q, a = Math.min(1, (z - .2) * 3) * (foco && foco.regiao !== i ? .35 : 1), nome = g.nome.toUpperCase();
+        ctx.font = '600 11px "SF Mono", Menlo, monospace'; espaco(true);
+        const wn = ctx.measureText(nome).width / 2 + 4; espaco(false);
+        ctx.font = '10px "SF Mono", Menlo, monospace';
+        const wd = ctx.measureText(g.desc).width / 2 + 4;
+        let desc = z > .5 ? g.desc : '', w = Math.max(wn, desc ? wd : 0), x = Math.min(larg - w, Math.max(w, x0));
+        let r = { i, x: x - w, y: y - (desc ? 28 : 15), w: w * 2, h: desc ? 30 : 16 };
+        if (desc && bate(r)) { desc = ''; w = wn; x = Math.min(larg - w, Math.max(w, x0)); r = { i, x: x - w, y: y - 15, w: w * 2, h: 16 }; }
+        if (bate(r)) return;
+        ctx.lineWidth = 3;
+        if (desc) { ctx.globalAlpha = a * .6; ctx.fillStyle = '#b3b3b3'; ctx.strokeText(desc, x, y); ctx.fillText(desc, x, y); }
+        ctx.font = '600 11px "SF Mono", Menlo, monospace'; espaco(true);
+        const yn = desc ? y - 13 : y;
+        ctx.globalAlpha = a * (i === luz ? 1 : .85); ctx.fillStyle = '#ffffff'; ctx.strokeText(nome, x, yn); ctx.fillText(nome, x, yn);
+        espaco(false);
+        rotulos.push(r);
+      });
+
+      // nomes das notas: a em foco primeiro, depois as mais ligadas; nome que cairia em cima de outro fica de fora
       ctx.font = '11px "SF Mono", Menlo, monospace'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
-      const feitos = [];
-      const ordem = nos.filter(visivel).sort((a, b) => (b === foco) - (a === foco) || b.grau - a.grau);
+      const feitos = rotulos.map((r) => [r.x, r.y, r.w, r.h]);
+      const ordem = nos.filter((n) => n.Z > .2).sort((a, b) => (b === foco) - (a === foco) || b.grau - a.grau);
       for (const n of ordem) {
-        const mostra = perto ? perto.has(n) : achou ? achou(n) : cam.z > 1.6 || n.grau >= 20;
+        const mostra = perto ? perto.has(n) : achou ? achou(n) : zoomG > 1.6 || n.grau >= 20;
         if (!mostra) continue;
-        const nome = n.nome.length > 30 ? n.nome.slice(0, 29) + '…' : n.nome, x = sx(n.x, n.y), y = sy(n.x, n.y) + raio(n) * escala + 4;
-        const w = ctx.measureText(nome).width + 6, r = [x - w / 2, y, w, 14];
+        const nome = n.nome.length > 30 ? n.nome.slice(0, 29) + '…' : n.nome, y = n.Y + raio(n) * escala + 5;
+        const w = ctx.measureText(nome).width + 6, r = [n.X - w / 2, y, w, 14];
         if (n !== foco && feitos.some((o) => r[0] < o[0] + o[2] && o[0] < r[0] + r[2] && r[1] < o[1] + o[3] && o[1] < r[1] + r[3])) continue;
         feitos.push(r);
-        ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(1,5,11,.9)'; ctx.strokeText(nome, x, y);
-        ctx.fillStyle = n === foco ? '#e4f6ff' : '#8fd6ff'; ctx.fillText(nome, x, y);
+        ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.strokeText(nome, n.X, y);
+        ctx.fillStyle = n === foco ? '#ffffff' : '#d6d6d6'; ctx.fillText(nome, n.X, y);
       }
       ctx.globalAlpha = 1; ctx.lineWidth = 1;
     }
@@ -1160,36 +1158,30 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     function noEm(px, py) {
       let melhor = null, dist = Infinity;
       for (const n of nos) {
-        if (!visivel(n)) continue;
-        const d = Math.hypot(sx(n.x, n.y) - px, sy(n.x, n.y) - py);
-        if (d < Math.max(16, raio(n) * cam.z + 6) && d < dist) { melhor = n; dist = d; }
+        if (!(n.Z > 0)) continue;
+        const d = Math.hypot(n.X - px, n.Y - py);
+        if (d < Math.max(16, raio(n) + 8) && d < dist) { melhor = n; dist = d; }
       }
       return melhor;
     }
+    const rotuloEm = (px, py) => rotulos.find((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
 
-    function selecionar(n, centrar) {
+    function selecionar(n, girarPara = true) {
       sel = n;
       const card = $('mapa-nota');
       if (!n) { card.hidden = true; pinta(); return; }
-      if (centrar) {   // enquadra a nota e as ligadas na parte livre da tela (no celular a ficha cobre a metade de baixo)
-        const grupo = [n, ...viz[n.id].filter(visivel)], xs = grupo.map((g) => g.x), ys = grupo.map((g) => g.y);
-        const livreL = celular() ? larg : larg - Math.min(larg * .36, 400) - 16, livreA = celular() ? alt * .5 : alt;
-        const w = Math.max(...xs) - Math.min(...xs) + 140, h = Math.max(...ys) - Math.min(...ys) + 100;
-        cam.z = Math.min(2.2, Math.max(.35, Math.min(livreL / w, livreA / h)));
-        cam.x = (Math.max(...xs) + Math.min(...xs)) / 2 + (larg - livreL) / 2 / cam.z;
-        cam.y = (Math.max(...ys) + Math.min(...ys)) / 2 + (alt - livreA) / 2 / cam.z;
-      }
+      if (girarPara) alvo = olhar(n.p);
       $('mn-nome').textContent = n.nome;
-      const tag = $('mn-pasta'); tag.textContent = n.pasta; tag.style.color = tag.style.borderColor = cor[n.pasta];
+      $('mn-pasta').textContent = n.pasta;
       $('mn-resumo').textContent = n.resumo || 'Nota sem texto.';
       $('mn-cam').textContent = n.caminho;
       $('mn-qtd').textContent = '(' + viz[n.id].length + ')';
       const lista = $('mn-ligs'); lista.replaceChildren();
       if (!viz[n.id].length) lista.append(el('div', 'vazio', 'Nenhuma ligação.'));
-      for (const v of [...viz[n.id]].sort((a, b) => b.grau - a.grau)) {
-        const b = botao('', 'mlink', () => { ocultas.delete(v.pasta); selecionar(v, true); });
-        const bola = el('i'); bola.style.background = cor[v.pasta];
-        b.append(bola, v.nome); lista.append(b);
+      for (const v of [...viz[n.id]].sort((a, b) => (a.regiao !== n.regiao) - (b.regiao !== n.regiao) || b.grau - a.grau)) {
+        const b = botao('', 'mlink', () => selecionar(v));
+        b.append(el('i'), v.nome, el('span', '', v.pasta));
+        lista.append(b);
       }
       card.hidden = false;
       if (!calmo) { rajada(n); proxRajada = 1.6; }
@@ -1202,70 +1194,71 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       const achados = busca ? nos.filter((n) => n.nome.toLowerCase().includes(busca)).sort((a, b) => b.grau - a.grau).slice(0, 8) : [];
       for (const n of achados) {
         const b = botao('', '', () => escolher(n));
-        const bola = el('i'); bola.style.background = cor[n.pasta];
-        b.append(bola, n.nome); box.append(b);
+        b.append(el('i'), n.nome); box.append(b);
       }
       if (busca && !achados.length) box.append(el('div', 'vazio', ' Nenhuma nota com esse nome.'));
       box.hidden = !busca;
       pinta();
       return achados;
     }
-    function escolher(n) {
-      $('mapa-q').value = ''; busca = ''; $('mapa-achados').hidden = true;
-      ocultas.delete(n.pasta); selecionar(n, true);
-    }
+    function escolher(n) { $('mapa-q').value = ''; busca = ''; $('mapa-achados').hidden = true; selecionar(n); }
 
-    // toque e mouse: arrastar nota, mover o mapa, pinça/roda para zoom, toque para abrir a nota
+    // toque e mouse: arrastar gira o globo, pinça/roda dá zoom, toque abre a nota ou leva à região
     tela.addEventListener('pointerdown', (e) => {
       tela.setPointerCapture(e.pointerId);
       toques.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      mexeuEm = performance.now();
       if (toques.size === 2) {
         const [a, b] = [...toques.values()];
-        gesto = { pinca: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: cam.z };
+        gesto = { pinca: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: zoomG };
         return;
       }
-      const n = noEm(e.offsetX, e.offsetY);
-      gesto = n ? { no: n, x0: e.offsetX, y0: e.offsetY, moveu: false }
-                : { mover: true, x0: e.offsetX, y0: e.offsetY, cx: cam.x, cy: cam.y, moveu: false };
+      gesto = { x0: e.offsetX, y0: e.offsetY, yaw0: giro.yaw, pitch0: giro.pitch, moveu: false };
     });
     tela.addEventListener('pointermove', (e) => {
       if (!toques.has(e.pointerId)) {
         if (e.pointerType !== 'mouse') return;
         const n = noEm(e.offsetX, e.offsetY);
-        tela.classList.toggle('pega', !!n);
+        tela.classList.toggle('pega', !!n || !!rotuloEm(e.offsetX, e.offsetY));
         if (n !== sobre) { sobre = n; pinta(); }
         return;
       }
       toques.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
       if (!gesto) return;
+      mexeuEm = performance.now();
       if (gesto.pinca) {
         const [a, b] = [...toques.values()];
-        zoom(gesto.z0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0 / cam.z, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        zoomG = Math.min(3.5, Math.max(.6, gesto.z0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0)); pinta();
         return;
       }
       if (Math.hypot(e.offsetX - gesto.x0, e.offsetY - gesto.y0) > 5) gesto.moveu = true;
       if (!gesto.moveu) return;
-      if (gesto.no) { const p = paraMundo(e.offsetX, e.offsetY); gesto.no.x = p.x; gesto.no.y = p.y; aquecer(.35); }
-      else { cam.x = gesto.cx - (e.offsetX - gesto.x0) / cam.z; cam.y = gesto.cy - (e.offsetY - gesto.y0) / cam.z; pinta(); }
+      alvo = null;
+      giro.yaw = gesto.yaw0 + (e.offsetX - gesto.x0) / R;
+      giro.pitch = Math.min(1.2, Math.max(-1.2, gesto.pitch0 + (e.offsetY - gesto.y0) / R));
+      pinta();
     });
     const soltar = (e) => {
       toques.delete(e.pointerId);
       if (!gesto) return;
       if (gesto.pinca) { if (!toques.size) gesto = null; return; }
-      if (!gesto.moveu && e.type === 'pointerup') selecionar(gesto.no || null);
+      if (!gesto.moveu && e.type === 'pointerup') {
+        const n = noEm(e.offsetX, e.offsetY), r = !n && rotuloEm(e.offsetX, e.offsetY);
+        if (r) irRegiao(r.i); else selecionar(n);
+      }
       gesto = null;
     };
     tela.addEventListener('pointerup', soltar);
     tela.addEventListener('pointercancel', soltar);
     tela.addEventListener('pointerleave', () => { if (sobre) { sobre = null; pinta(); } });
-    tela.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015), e.offsetX, e.offsetY); }, { passive: false });
+    tela.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015)); }, { passive: false });
 
     $('abre-mapa').onclick = abrir;
     $('mapa-fechar').onclick = fechar;
     $('mn-fechar').onclick = () => selecionar(null);
     $('mz-mais').onclick = () => zoom(1.3);
     $('mz-menos').onclick = () => zoom(1 / 1.3);
-    $('mz-ajustar').onclick = () => { ajustar(); pinta(); };
+    $('mz-ajustar').onclick = () => { zoomG = 1; alvo = { yaw: giro.yaw, pitch: .2 }; selecionar(null); mexeuEm = 0; };
     $('mapa-q').oninput = buscar;
     $('mapa-q').onkeydown = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); const a = buscar(); if (a[0]) escolher(a[0]); }
