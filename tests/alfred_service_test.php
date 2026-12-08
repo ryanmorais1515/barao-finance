@@ -69,14 +69,14 @@ function evento(string $jid, string $id, array $message): array
 // ── Webhook → entrada cifrada ──
 $pdo = banco();
 $s = new AlfredService($pdo, base64_encode($pubMac), $relogio);
-$evt = evento('5511999999999@s.whatsapp.net', 'M1', ['conversation' => 'oi']);
+$evt = evento('5511999999999@s.whatsapp.net', 'M1', ['conversation' => 'mensagem secreta do teste']);
 ok($s->guardarDoWebhook($evt) === 1, 'webhook grava mensagem de texto');
 ok($s->guardarDoWebhook($evt) === 0, 'webhook repetido não duplica');
 $msgs = $s->buscar(10);
 ok(count($msgs) === 1 && str_starts_with($msgs[0]['cifrado'], 'v1.'), 'buscar devolve cifrado v1.');
-ok(!str_contains($pdo->query('SELECT cifrado FROM alfred_entrada')->fetchColumn(), 'oi'), 'texto não fica legível no banco');
+ok(!str_contains($pdo->query('SELECT cifrado FROM alfred_entrada')->fetchColumn(), 'mensagem secreta'), 'texto não fica legível no banco');
 $aberto = abrir($msgs[0]['cifrado'], $skMac, $pubMac);
-ok(($aberto['texto'] ?? null) === 'oi' && ($aberto['nome'] ?? null) === 'Fulano', 'chave do Mac abre a mensagem');
+ok(($aberto['texto'] ?? null) === 'mensagem secreta do teste' && ($aberto['nome'] ?? null) === 'Fulano', 'chave do Mac abre a mensagem');
 ok($s->confirmar([$msgs[0]['id']]) === 1 && $s->buscar(10) === [], 'confirmar apaga do servidor');
 
 ok($s->guardarDoWebhook(evento('status@broadcast', 'M2', ['conversation' => 'x'])) === 0, 'ignora status@broadcast');
