@@ -300,6 +300,10 @@ ok($p0['arquivos'][0]['caminho'] === 'b.md' && $p0['arquivos'][0]['binario'] ===
 $s->gravarAoVivo([['tipo' => 'memoria', 'texto' => 'salva — x'], ['tipo' => 'pedido', 'texto' => 'oi']]);
 $ev = $s->aoVivo(0)['eventos'];
 ok(count($ev) === 2 && $ev[0]['tipo'] === 'memoria', 'ao vivo aceita tipos novos');
+$jt = '{"objetivo":"pizza","plano":["abrir","pagar"],"feitos":1,"agora":"carrinho","fim":null,"aguardando":null}';
+$s->gravarAoVivo([['tipo' => 'tarefa', 'texto' => $jt]]);
+$evt = array_values(array_filter($s->aoVivo(0)['eventos'], fn($e) => $e['tipo'] === 'tarefa'));
+ok(count($evt) === 1 && $evt[0]['texto'] === $jt, 'ao vivo aceita tarefa com o JSON intacto');
 
 // ── Objetos JSON preservados (chaves numéricas e {} não viram lista) ──
 $t = 1_800_000_000;
