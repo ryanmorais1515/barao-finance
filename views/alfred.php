@@ -29,7 +29,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     .hud { position: relative; height: 100vh; height: 100dvh; display: grid; gap: 1.1vh 1%; padding: 1.2vh 1%;
-           grid-template-columns: 1fr 1.5fr 1fr; grid-template-rows: auto auto 1fr 1fr auto;
+           grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr 1fr auto;
            grid-template-areas: "mem tit mac" "mem nuc msg" "mem nuc his" "viv nuc his" "viv cmd trb";
            background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 55%, #000000 100%); }
     .hud::before { content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -38,6 +38,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .a-mem { grid-area: mem; } .a-tit { grid-area: tit; } .a-nuc { grid-area: nuc; } .a-mac { grid-area: mac; }
     .a-msg { grid-area: msg; } .a-his { grid-area: his; } .a-viv { grid-area: viv; } .a-cmd { grid-area: cmd; } .a-trb { grid-area: trb; }
 
+    .hud > * { min-width: 0; }   /* nenhum painel estica a grade */
     .p { position: relative; border: 1px solid #ffffff38; background: linear-gradient(180deg, rgba(22, 22, 22, .6), rgba(8, 8, 8, .6));
          padding: .8em .9em; min-height: 0; display: flex; flex-direction: column;
          clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
