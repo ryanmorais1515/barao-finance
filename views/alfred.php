@@ -249,7 +249,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
   <div class="nucleo a-nuc est-aguardando" id="nucleo">
     <svg viewBox="0 0 400 400" aria-hidden="true">
-      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset=".35" stop-color="#8c8c8c" stop-opacity=".45"/><stop offset="1" stop-color="#8c8c8c" stop-opacity="0"/></radialGradient></defs>
       <g class="gira3" opacity=".5" id="marcas"></g>
       <circle cx="200" cy="200" r="160" fill="none" stroke="#3d3d3d" stroke-width="1"/>
       <g class="gira"><circle cx="200" cy="200" r="145" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="120 40 20 40" opacity=".9"/></g>
@@ -260,8 +260,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       <circle class="onda o2" cx="200" cy="200" r="150" fill="none" stroke="#e6e6e6" stroke-width="2"/>
       <circle cx="200" cy="200" r="70" fill="none" stroke="#ffffff" stroke-width="2"/>
       <g class="pulsa"><circle id="miolo" cx="200" cy="200" r="58" fill="url(#g)"/></g>
-      <text x="200" y="196" text-anchor="middle" fill="#ffffff" font-size="22" letter-spacing="4" font-family="Menlo">A</text>
-      <text id="relogio" x="200" y="218" text-anchor="middle" fill="#f2f2f2" font-size="9" letter-spacing="2" font-family="Menlo"></text>
+      <text x="200" y="196" text-anchor="middle" fill="#ffffff" stroke="#000000" stroke-opacity=".55" stroke-width="3" paint-order="stroke" font-size="22" letter-spacing="4" font-family="Menlo">A</text>
+      <text id="relogio" x="200" y="218" text-anchor="middle" fill="#ffffff" stroke="#000000" stroke-opacity=".55" stroke-width="2.5" paint-order="stroke" font-size="9" letter-spacing="2" font-family="Menlo"></text>
     </svg>
     <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small></div>
     <button type="button" class="btn s abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa">MAPA</button>
