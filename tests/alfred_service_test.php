@@ -397,5 +397,14 @@ ok($home['pasta'] === 'Início' && $home['resumo'] === 'Começo de tudo', 'mapa:
 $bf = $m['notas'][array_search('Barao Finance', $nomes, true)];
 ok($bf['resumo'] === 'App de finanças com home, PHP e a linguagem.', 'mapa: resumo do texto sem markdown: ' . $bf['resumo']);
 
+// texto de 7 dias some também quando só a tela é usada (Mac desligado, sem faxina)
+$t = 1_800_000_000;
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$s->publicarItens([['chave' => 'k1', 'remetente' => 'X', 'resumo' => 'r', 'pilha' => 'voce', 'texto' => 'segredo', 'recebido_em' => $t]]);
+$t += 86400 * 8;
+$s->tela(0);
+ok($pdo->query("SELECT texto FROM alfred_itens WHERE chave='k1'")->fetchColumn() === null, 'tela apaga texto com mais de 7 dias');
+
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

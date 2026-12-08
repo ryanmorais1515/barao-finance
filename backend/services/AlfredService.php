@@ -507,10 +507,18 @@ class AlfredService
         return $q !== null && $this->agora() - $q <= 15;
     }
 
+    /** Texto completo some em 7 dias (chamado pela faxina e pela tela: o Mac pode ficar desligado). */
+    private function apagarTextosVelhos(): void
+    {
+        $this->pdo->prepare('UPDATE alfred_itens SET texto = NULL WHERE texto IS NOT NULL AND recebido_em < ?')
+            ->execute([$this->agora() - 86400 * 7]);
+    }
+
     /** Tudo o que a tela precisa numa chamada; anota que a tela está aberta. */
     public function tela(int $desde): array
     {
         $this->estadoSalvar('tela', []);
+        $this->apagarTextosVelhos();
         $tel = $this->estadoLer('telemetria');
         $telemetria = $tel && $this->agora() - $tel['quando'] <= 30 ? $tel['valor'] + ['quando' => $tel['quando']] : null;
         $msgs = array_map(static function ($i) {
@@ -521,8 +529,9 @@ class AlfredService
         }, $this->pdo->query("SELECT id, canal, remetente, assunto, resumo, rascunho, pilha, prioridade, recebido_em
                                FROM alfred_itens WHERE estado = 'aberto' AND pilha IN ('voce','rascunho')
                                ORDER BY prioridade DESC, recebido_em DESC LIMIT 50")->fetchAll());
-        $versoes = [];
-        foreach (self::DOCUMENTOS as $c) $versoes[$c] = $this->documento($c)['versao'];
+        $versoes = array_fill_keys(self::DOCUMENTOS, 0);   // só a versão: não lê o conteúdo a cada 1,5 s
+        foreach ($this->pdo->query('SELECT chave, versao FROM alfred_documentos') as $r)
+            if (isset($versoes[$r['chave']])) $versoes[$r['chave']] = (int)$r['versao'];
         $vivo = $this->aoVivo($desde);
         return [
             'agora'          => $this->agora(),
@@ -882,7 +891,7 @@ class AlfredService
         $this->pdo->prepare('DELETE FROM alfred_entrada WHERE expira_em < ?')->execute([$t]);
         $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado <> 'aberto' AND entregue_mac = 1 AND atualizado_em < ?")->execute([$t - 86400 * 7]);
         $this->pdo->prepare("DELETE FROM alfred_itens WHERE estado = 'aberto' AND atualizado_em < ?")->execute([$t - 86400 * 30]);
-        $this->pdo->prepare('UPDATE alfred_itens SET texto = NULL WHERE texto IS NOT NULL AND recebido_em < ?')->execute([$t - 86400 * 7]);
+        $this->apagarTextosVelhos();
         $this->pdo->prepare('DELETE FROM alfred_atividade WHERE quando < ?')->execute([$t - 86400 * 14]);
         $this->pdo->prepare('DELETE FROM alfred_ao_vivo WHERE quando < ?')->execute([$t - 86400]);
         $this->expirarPedidos();
