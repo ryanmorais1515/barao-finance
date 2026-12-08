@@ -554,8 +554,15 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     let ultimoInicio = null, atual = null;
     for (const e of eventos) {
       if (e.tipo === 'pedido') { ultimoInicio = 'pedido'; atual = null; }
-      else if (e.tipo === 'voce' || e.tipo === 'chamado') { ultimoInicio = 'voz'; atual = { q: e.quando, eu: e.texto, via: 'voz', resp: null }; itens.push(atual); }
+      else if (e.tipo === 'voce' || e.tipo === 'chamado') { ultimoInicio = 'voz'; atual = { q: e.quando, eu: e.texto, via: 'voz', resp: null, chamado: e.tipo === 'chamado' }; itens.push(atual); }
       else if (e.tipo === 'alfred' && ultimoInicio === 'voz' && atual && atual.resp == null) { atual.resp = e.texto; atual.rq = e.quando; }
+    }
+    // "Alfred?" sozinho não tem resposta: some quando vem outra fala ou depois de 3 min
+    const falas = itens.filter((i) => i.via === 'voz');
+    const agoraS = Date.now() / 1000;
+    for (let k = itens.length - 1; k >= 0; k--) {
+      const i = itens[k];
+      if (i.chamado && !i.resp && (falas.some((f) => f.q > i.q) || agoraS - i.q > 180)) itens.splice(k, 1);
     }
     itens.sort((a, b) => a.q - b.q);
     const box = $('hist'), fim = pertoDoFim(box);
@@ -662,6 +669,15 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     clearTimeout(avisoTimer); avisoTimer = setTimeout(fecharAviso, 20000);
   }
   document.addEventListener('keydown', (e) => {
+    // Tab não sai do painel de mensagem aberto (diálogo modal)
+    if (e.key === 'Tab' && !$('painel').hidden) {
+      const f = [...$('painel').querySelectorAll('button, textarea')].filter((x) => !x.disabled);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); }
+      else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
     if (e.key !== 'Escape') return;
     if (!$('mapa').hidden) mapa.esc();
     else if (!$('painel').hidden) fecharPainel(); else if (!$('aviso').hidden) fecharAviso();
@@ -695,11 +711,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     for (const x of lista) {
       const nova = memNovas.has(chaveMem(x.chave, x.texto));
       const l = el('div', 'linha' + (nova ? ' nova' : ''));
-      const t = el('button', 'mtxt' + (x.rot ? ' reg' : '')); t.type = 'button';
+      const t = el(x.edita ? 'button' : 'span', 'mtxt' + (x.rot ? ' reg' : '')); if (x.edita) t.type = 'button';
       if (nova) t.appendChild(el('span', 'tag t-mem', 'NOVA'));
       t.appendChild(document.createTextNode(x.rot + x.texto));
       if (x.edita) { t.title = 'Clique para corrigir'; t.setAttribute('aria-label', 'Corrigir: ' + x.texto); t.onclick = () => editarMem(l, t, x); }
-      else t.disabled = true, t.style.opacity = 1, t.style.cursor = 'default';
       l.append(t, botao('×', 'x', () => apagarMem(x), 'Apagar: ' + x.texto));
       box.appendChild(l);
     }
