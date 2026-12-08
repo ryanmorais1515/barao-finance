@@ -52,12 +52,14 @@ function classeTransacao(array $tx, array $faturas = [], array $destinosIgnorado
 /**
  * Condição SQL: a linha $t de pierre_transacoes faz parte de um par "saída + devolução".
  * Ex.: Pix para a Uber que não achou motorista e voltou como "PIX DEVOLVIDO"/"Reembolso recebido".
- * Par = mesma conta, mesmo valor, sentidos opostos, a devolução com nome de devolução/reembolso/estorno
+ * Também o Pix no Crédito do Nubank: o cartão põe o valor na conta ("Valor adicionado para PIX no Crédito")
+ * e a conta envia o Pix; o gasto real é a compra no cartão (valor + juros), então o par da conta sai dos totais.
+ * Par = mesma conta, mesmo valor, sentidos opostos, a devolução com nome de devolução/reembolso/estorno/Pix no Crédito
  * e até 15 dias depois da saída. Os dois lados saem dos totais (nem gasto, nem receita).
  */
 function sqlEstornado(string $t): string
 {
-    $re = "'(devolvid|devolu[cç][aã]o|reembols|estorno)'";
+    $re = "'(devolvid|devolu[cç][aã]o|reembols|estorno|pix no cr[eé]dito)'";
     return "EXISTS (SELECT 1 FROM pierre_transacoes e
         WHERE e.user_id = $t.user_id AND e.pierre_conta_id = $t.pierre_conta_id AND e.id <> $t.id
           AND e.tipo <> $t.tipo AND ABS(ABS(e.valor) - ABS($t.valor)) < 0.01
