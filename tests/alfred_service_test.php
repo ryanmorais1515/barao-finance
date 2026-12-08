@@ -375,5 +375,27 @@ $s->publicarItens([['chave' => 'v1', 'remetente' => 'X', 'resumo' => 'r', 'pilha
 $s->publicarItens([['chave' => 'v1', 'resolvido' => true]]);
 ok($pdo->query("SELECT texto FROM alfred_itens WHERE chave='v1'")->fetchColumn() === null, 'resolvido pelo Mac apaga o texto');
 
+// ── Mapa do cofre ──
+$pdo = banco();
+$s = new AlfredService($pdo, null, $relogio);
+$s->cerebroGravar([
+    $arq('00 Início/Home.md', "---\nresumo: \"Começo de tudo\"\n---\n# Home\nVer [[Barao Finance]] e [[02 Projetos/Kyvra|Kyvra]] e [[Fantasma]]."),
+    $arq('02 Projetos/Barao Finance.md', "# Barão\nApp de **finanças** com [[home]], [[PHP#versão]] e [[06 Stack/PHP|a linguagem]]."),
+    $arq('02 Projetos/Kyvra.md', 'Sem links.'),
+    $arq('06 Stack/PHP.md', 'Linguagem.'),
+    $arq('90 Templates/Projeto.md', '[[Home]]'),
+    $arq('.obsidian/app.json', '{}'),
+], []);
+$m = $s->mapa();
+$nomes = array_column($m['notas'], 'nome', 'id');
+ok(count($m['notas']) === 4 && !in_array('Projeto', $nomes, true), 'mapa: só notas, sem templates nem .obsidian');
+$pares = array_map(function ($l) use ($nomes) { $p = [$nomes[$l[0]], $nomes[$l[1]]]; sort($p); return implode('-', $p); }, $m['ligacoes']);
+sort($pares);
+ok($pares === ['Barao Finance-Home', 'Barao Finance-PHP', 'Home-Kyvra'], 'mapa: ligações por nome, caminho e apelido, sem repetir nem fantasma');
+$home = $m['notas'][array_search('Home', $nomes, true)];
+ok($home['pasta'] === 'Início' && $home['resumo'] === 'Começo de tudo', 'mapa: pasta sem número e resumo do frontmatter');
+$bf = $m['notas'][array_search('Barao Finance', $nomes, true)];
+ok($bf['resumo'] === 'App de finanças com home, PHP e a linguagem.', 'mapa: resumo do texto sem markdown: ' . $bf['resumo']);
+
 echo $falhas ? "\n$falhas falha(s)\n" : "\ntodos ok\n";
 exit($falhas ? 1 : 0);

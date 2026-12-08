@@ -805,6 +805,54 @@ class AlfredService
         return $n;
     }
 
+    /**
+     * Mapa do cofre (como o gráfico do Obsidian): notas .md e ligações [[nota]] / [[pasta/nota|apelido]].
+     * O link vale pelo nome da nota (sem pasta, sem maiúsculas) ou pelo caminho; link para nota que não existe fica de fora.
+     * Pastas internas (.obsidian, 90 Templates, 99 Sistema) não entram.
+     */
+    public function mapa(): array
+    {
+        $st = $this->pdo->query("SELECT caminho, conteudo FROM alfred_cerebro WHERE apagado_em IS NULL AND binario = 0
+                                 AND caminho LIKE '%.md' ORDER BY caminho");
+        $notas = []; $porNome = [];
+        foreach ($st as $r) {
+            $c = (string)$r['caminho'];
+            if (preg_match('#(^|/)\.|^9\d #', $c)) continue;
+            $sem = mb_strtolower(substr($c, 0, -3));
+            $notas[] = ['c' => $c, 'txt' => (string)$r['conteudo']];
+            $porNome[$sem] ??= count($notas) - 1;
+            $porNome[basename($sem)] ??= count($notas) - 1;
+        }
+        $nos = []; $lig = [];
+        foreach ($notas as $i => $n) {
+            $txt = $n['txt'];
+            $resumo = preg_match('/^resumo:\s*"?(.+?)"?\s*$/mu', $txt, $m) ? $m[1] : '';
+            $corpo = preg_replace('/\A---\R.*?\R---\R/s', '', $txt);
+            if ($resumo === '') {
+                $corpo = preg_replace('/^#.*$|^>\s*\[!.*$/mu', '', $corpo);
+                $corpo = preg_replace_callback('/\[\[([^\]|#]*)[^\]|]*(?:\|([^\]]*))?\]\]/u',
+                    fn($m) => ($m[2] ?? '') !== '' ? $m[2] : basename($m[1]), $corpo);   // [[pasta/nota#x|apelido]] → apelido; sem apelido → nota
+                $resumo = trim(preg_replace(['/[*_`>#]+/u', '/\s+/u'], ['', ' '], $corpo));
+            }
+            $partes = explode('/', $n['c']);
+            $nos[] = [
+                'id'    => $i,
+                'nome'  => basename($n['c'], '.md'),
+                'pasta' => count($partes) > 1 ? trim(preg_replace('/^\d+\s*/', '', $partes[0])) : 'Raiz',
+                'caminho' => $n['c'],
+                'resumo'  => mb_substr($resumo, 0, 280),
+            ];
+            preg_match_all('/\[\[([^\]|#^]+)/u', $txt, $m);
+            foreach ($m[1] as $alvo) {
+                $alvo = mb_strtolower(trim(preg_replace('/\.md$/i', '', $alvo)));
+                $j = $porNome[$alvo] ?? $porNome[basename($alvo)] ?? null;
+                if ($j === null || $j === $i) continue;
+                $lig[min($i, $j) . '-' . max($i, $j)] = [min($i, $j), max($i, $j)];
+            }
+        }
+        return ['notas' => $nos, 'ligacoes' => array_values($lig)];
+    }
+
     /** Restaurar: arquivos depois de `$depois` (ordem de caminho), em páginas de até ~4 MB (sempre ao menos um). */
     public function cerebroBaixar(string $depois = '', int $limiteBytes = 4_000_000): array
     {
