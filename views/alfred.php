@@ -416,9 +416,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   // ── Trabalhando: do último pedido/fala até a resposta ──
   function trabalhoAtual() {
     let ini = -1;
-    for (let i = eventos.length - 1; i >= 0; i--) if (['pedido', 'voce', 'chamado'].includes(eventos[i].tipo)) { ini = i; break; }
+    for (let i = eventos.length - 1; i >= 0; i--) if (['pedido', 'voce', 'chamado', 'convidado'].includes(eventos[i].tipo)) { ini = i; break; }
     if (ini < 0) return null;
-    const t = { origem: eventos[ini].tipo === 'pedido' ? 'pedido do celular' : 'voz', texto: eventos[ini].texto,
+    const t = { origem: { pedido: 'pedido do celular', convidado: 'convidado' }[eventos[ini].tipo] || 'voz', texto: eventos[ini].texto,
                 quando: eventos[ini].quando, passos: [], fim: null };
     for (const e of eventos.slice(ini + 1)) {
       if (e.tipo === 'acao') t.passos.push({ nome: e.texto.replace(/ · passo .*$/, ''), quando: e.quando });
@@ -559,7 +559,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
   // ── Ao vivo ──
   const TAG = { pedido: ['PEDIDO', 't-ped'], acao: ['AÇÃO', 't-aca'], cerebro: ['CÉREBRO', 't-cer'], memoria: ['MEMÓRIA', 't-mem'],
-                regra: ['REGRA', 't-mem'], voce: ['VOCÊ', 't-voz'], chamado: ['VOCÊ', 't-voz'], alfred: ['ALFRED', 't-ped'],
+                regra: ['REGRA', 't-mem'], voce: ['VOCÊ', 't-voz'], chamado: ['VOCÊ', 't-voz'], convidado: ['CONVIDADO', 't-voz'], alfred: ['ALFRED', 't-ped'],
                 erro: ['ERRO', 't-err'], info: ['INFO', 't-dim'], ignorado: ['IGNOROU', 't-dim'] };
   function lerTarefa(texto) {
     try { const j = JSON.parse(texto); return j && typeof j === 'object' && Array.isArray(j.plano ?? []) ? j : null; } catch { return null; }
@@ -594,7 +594,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     let ultimoInicio = null, atual = null;
     for (const e of eventos) {
       if (e.tipo === 'pedido') { ultimoInicio = 'pedido'; atual = null; }
-      else if (e.tipo === 'voce' || e.tipo === 'chamado') { ultimoInicio = 'voz'; atual = { q: e.quando, eu: e.texto, via: 'voz', resp: null, chamado: e.tipo === 'chamado' }; itens.push(atual); }
+      else if (e.tipo === 'voce' || e.tipo === 'chamado' || e.tipo === 'convidado') { ultimoInicio = 'voz'; atual = { q: e.quando, eu: e.texto, via: 'voz', convidado: e.tipo === 'convidado', resp: null, chamado: e.tipo === 'chamado' }; itens.push(atual); }
       else if (e.tipo === 'alfred' && ultimoInicio === 'voz' && atual && atual.resp == null) { atual.resp = e.texto; atual.rq = e.quando; }
     }
     // "Alfred?" sozinho não tem resposta: some quando vem outra fala ou depois de 3 min
@@ -610,7 +610,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     if (!itens.length) box.appendChild(el('div', 'vazio', 'Seus pedidos por voz e pelo celular aparecem aqui.'));
     const t = trabalhoAtual();
     for (const i of itens.slice(-40)) {
-      const eu = el('div', 'bolha eu', i.eu); eu.appendChild(el('small', null, hora(i.q) + ' · ' + i.via)); box.appendChild(eu);
+      const eu = el('div', 'bolha eu', i.eu); eu.appendChild(el('small', null, hora(i.q) + ' · ' + i.via + (i.convidado ? ' · convidado' : ''))); box.appendChild(eu);
       if (i.resp) { const r = el('div', 'bolha' + (i.erro ? ' erro' : ''), i.resp); r.appendChild(el('small', null, hora(i.rq || i.q))); box.appendChild(r); }
       else if (i.espera || (i.via === 'voz' && t && !t.fim && t.quando === i.q)) {
         const passos = t && !t.fim && t.passos.length ? ' · ' + t.passos.map((p, k) => (k < t.passos.length - 1 ? '✓ ' : '◉ ') + p.nome).join(' · ') : '';
