@@ -58,15 +58,18 @@ class WhatsappService
 
     /**
      * JARVIS: se a mensagem recebida é de alguém da lista 'avisar_whatsapp' (config/jarvis.php), guarda um aviso
-     * (só quem e quando, sem o conteúdo). Uma rajada de mensagens vira um aviso só. Nunca lança exceção.
+     * (só quem e quando, sem o conteúdo). Uma rajada de mensagens vira um aviso só. Se o Ryan responder a essa
+     * pessoa antes do Alfred buscar o aviso (o endpoint só entrega avisos com 45 s), o aviso some: ele já viu.
+     * Nunca lança exceção.
      */
-    private function avisoParaJarvis(array $key, array $d): void
+    private function avisoParaJarvis(array $key, array $d, ?array $lista = null): void
     {
         try {
-            if (!empty($key['fromMe'])) return;
             if (str_contains((string)($key['remoteJid'] ?? ''), '@g.us')) return;   // grupos não
-            $cfg = @include __DIR__ . '/../config/jarvis.php';
-            $lista = is_array($cfg) && is_array($cfg['avisar_whatsapp'] ?? null) ? $cfg['avisar_whatsapp'] : [];
+            if ($lista === null) {
+                $cfg = @include __DIR__ . '/../config/jarvis.php';
+                $lista = is_array($cfg) && is_array($cfg['avisar_whatsapp'] ?? null) ? $cfg['avisar_whatsapp'] : [];
+            }
             if (!$lista) return;
             $remotos = array_map(fn($j) => $this->soDigitos(is_string($j) ? $j : null),
                 [$key['remoteJid'] ?? null, $key['remoteJidAlt'] ?? null, $d['senderPn'] ?? null]);
@@ -75,6 +78,10 @@ class WhatsappService
                 if (in_array($this->soDigitos((string)$numero), $remotos, true)) { $quem = (string)$apelido; break; }
             }
             if ($quem === null) return;
+            if (!empty($key['fromMe'])) {   // ele respondeu: já viu a mensagem, não precisa avisar
+                $this->pdo->prepare('DELETE FROM jarvis_avisos WHERE quem = :q')->execute([':q' => $quem]);
+                return;
+            }
             schemaOnce($this->pdo, 'jarvis_avisos_v1', fn() => $this->pdo->exec(
                 'CREATE TABLE IF NOT EXISTS jarvis_avisos (
                     id        SERIAL PRIMARY KEY,

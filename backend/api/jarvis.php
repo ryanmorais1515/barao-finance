@@ -34,12 +34,13 @@ if (strlen($token) < 32 || !hash_equals($token, $recebido)) {
 
 $p = json_decode((string)file_get_contents('php://input'), true) ?: [];
 
-// JARVIS buscando avisos de WhatsApp (quem mandou mensagem). Entrega e apaga.
+// JARVIS buscando avisos de WhatsApp (quem mandou mensagem). Entrega e apaga os que têm 45 s ou mais:
+// nesse tempo, se o Ryan responder pelo celular, o aviso é cancelado (ele já viu a mensagem).
 if (($p['acao'] ?? '') === 'avisos') {
     try {
         $pdo = getConnection();
         $pdo->exec('CREATE TABLE IF NOT EXISTS jarvis_avisos (id SERIAL PRIMARY KEY, quem TEXT NOT NULL, criado_em TIMESTAMPTZ DEFAULT NOW())');
-        $linhas = $pdo->query("DELETE FROM jarvis_avisos RETURNING quem, EXTRACT(EPOCH FROM (NOW() - criado_em))::int AS ha_segundos")->fetchAll(PDO::FETCH_ASSOC);
+        $linhas = $pdo->query("DELETE FROM jarvis_avisos WHERE criado_em <= NOW() - INTERVAL '45 seconds' RETURNING quem, EXTRACT(EPOCH FROM (NOW() - criado_em))::int AS ha_segundos")->fetchAll(PDO::FETCH_ASSOC);
         jsonResponse(true, 'ok', ['avisos' => $linhas]);
     } catch (\Throwable $e) {
         error_log('[jarvis] avisos: ' . $e->getMessage());
