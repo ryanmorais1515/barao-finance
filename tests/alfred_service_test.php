@@ -304,6 +304,9 @@ $jt = '{"objetivo":"pizza","plano":["abrir","pagar"],"feitos":1,"agora":"carrinh
 $s->gravarAoVivo([['tipo' => 'tarefa', 'texto' => $jt]]);
 $evt = array_values(array_filter($s->aoVivo(0)['eventos'], fn($e) => $e['tipo'] === 'tarefa'));
 ok(count($evt) === 1 && $evt[0]['texto'] === $jt, 'ao vivo aceita tarefa com o JSON intacto');
+$s->gravarAoVivo([['tipo' => 'convidado', 'texto' => 'Rosânia: Oi, Alfred']]);
+$evt = array_values(array_filter($s->aoVivo(0)['eventos'], fn($e) => $e['tipo'] === 'convidado'));
+ok(count($evt) === 1 && $evt[0]['texto'] === 'Rosânia: Oi, Alfred', 'ao vivo aceita fala de convidado');
 
 // ── Objetos JSON preservados (chaves numéricas e {} não viram lista) ──
 $t = 1_800_000_000;

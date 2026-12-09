@@ -21,7 +21,7 @@ class AlfredService
     private const PILHAS = ['voce', 'rascunho', 'ignorar'];
     public const DOCUMENTOS = ['memoria', 'regras', 'identidade', 'rotina', 'atalhos', 'sugestoes'];
     private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro',
-                                   'memoria', 'regra', 'cerebro', 'pedido', 'tarefa'];
+                                   'memoria', 'regra', 'cerebro', 'pedido', 'tarefa', 'convidado'];
     private const CEREBRO_GUARDA_APAGADO = 86400 * 30;
 
     private PDO $pdo;
