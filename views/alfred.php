@@ -2,8 +2,9 @@
 /*
  * VIEW — alfred.php (tela cheia do Alfred, fora do iframe do Barão)
  *
- * Monitor (≥ 1100 px): núcleo no centro, memória e ao vivo à esquerda, Mac, mensagens, solicitações e
- * "trabalhando" à direita. Celular: núcleo pequeno, "precisa de você", solicitações e comando fixo.
+ * Monitor (≥ 1100 px): núcleo no centro, ao vivo à esquerda, Mac, mensagens, solicitações e "trabalhando"
+ * à direita; MAPA e MEMÓRIA (cérebro + lista) abrem por cima. Celular: núcleo pequeno, "precisa de você",
+ * solicitações e comando fixo.
  * Dados: backend/api/alfred_painel.php (só o dono; 401/403 voltam para o login).
  * Todo texto do servidor entra com textContent.
  */
@@ -30,12 +31,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
     .hud { position: relative; height: 100vh; height: 100dvh; display: grid; gap: 1.1vh 1%; padding: 1.2vh 1%;
            grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr 1fr auto;
-           grid-template-areas: "mem tit mac" "mem nuc msg" "mem nuc his" "viv nuc his" "viv cmd trb";
+           grid-template-areas: "viv tit mac" "viv nuc msg" "viv nuc his" "viv nuc his" "viv cmd trb";
            background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 55%, #000000 100%); }
     .hud::before { content: ''; position: absolute; inset: 0; pointer-events: none;
                    background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
                    background-size: 3% 5.33%; }
-    .a-mem { grid-area: mem; } .a-tit { grid-area: tit; } .a-nuc { grid-area: nuc; } .a-mac { grid-area: mac; }
+    .a-tit { grid-area: tit; } .a-nuc { grid-area: nuc; } .a-mac { grid-area: mac; }
     .a-msg { grid-area: msg; } .a-his { grid-area: his; } .a-viv { grid-area: viv; } .a-cmd { grid-area: cmd; } .a-trb { grid-area: trb; }
 
     .hud > * { min-width: 0; }   /* nenhum painel estica a grade */
@@ -164,7 +165,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .toast[hidden] { display: none; }
 
     /* mapa do cérebro (gráfico do Obsidian) */
-    .abre-mapa { position: absolute; top: .4em; right: .4em; z-index: 2; letter-spacing: .15em; }
+    .abre { position: absolute; top: .4em; right: .4em; z-index: 2; display: flex; gap: .4em; }
+    .abre-mapa { letter-spacing: .15em; }
     .mapa { position: fixed; z-index: 25; inset: 1.2vh 1%; border-color: #ffffff; box-shadow: 0 0 40px #000c;
             background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 60%, #000000 100%); }
     .mapa[hidden] { display: none; }
@@ -202,6 +204,26 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .mapa-nota .texto { margin: .5em 0 .3em; }
     .mn-cam { color: #6b6b6b; font-size: .78em; overflow-wrap: anywhere; }
 
+    /* memória: cérebro azul (regiões = tipos de lembrança, pontos = memórias) */
+    .cerebro { border-color: #7fc8ff; }
+    .cerebro::after, .cb-ficha::after { background: #7fc8ff; box-shadow: 0 0 8px #3fa9ff; }
+    .cb-area { background: radial-gradient(ellipse at 50% 50%, #06162e 0%, #020812 65%, #000000 100%); border-color: #12304f; }
+    .cb-area[hidden], .cb-lista[hidden] { display: none; }
+    .cb-abas { display: flex; gap: .35em; flex: none; }
+    .cb-abas .chip[aria-selected="true"] { border-color: #7fc8ff; color: #ffffff; box-shadow: 0 0 8px #3fa9ff66; }
+    .cerebro .chip i { background: var(--c, #7fc8ff); box-shadow: 0 0 6px var(--c, #7fc8ff); }
+    .cerebro .chip.ativa { border-color: var(--c, #7fc8ff); color: #ffffff; }
+    .cb-lista { flex: 1; min-height: 0; border: 1px solid #262626; padding: 0 .7em; }
+    .cb-busca { position: absolute; left: .7em; top: .55em; max-width: 60%; color: #bfe4ff; font-size: .85em; letter-spacing: .05em;
+                text-shadow: 0 0 8px #3fa9ff; pointer-events: none; }
+    .cb-ficha { border-color: #7fc8ff; }
+    .cb-ficha textarea, .cb-ficha select { width: 100%; background: #0a0a0a; border: 1px solid #3d3d3d; color: #ffffff; padding: .4em .5em; font: inherit; }
+    .cb-ficha textarea { min-height: 6em; resize: vertical; }
+    .cb-ficha textarea:focus, .cb-ficha select:focus { border-color: #7fc8ff; outline: 0; }
+    .cb-ficha label.rotulo { display: block; }
+    .cb-ficha .acoes { display: flex; flex-wrap: wrap; gap: .5em; margin: .8em 0 .2em; }
+    .cb-ficha .acoes .btn { min-height: 36px; }
+    .cb-leitura { white-space: pre-wrap; overflow-wrap: anywhere; color: #d6d6d6; margin: .5em 0; }
     @media (prefers-reduced-motion: reduce) {
       .gira, .gira2, .gira3, .pulsa, .onda { animation: none !important; }
     }
@@ -210,7 +232,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     @media (max-width: 1099px) {
       body { font-size: 14px; overflow: hidden; }
       .hud { display: flex; flex-direction: column; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); }
-      .a-mem, .a-viv, .a-mac, .a-trb { display: none; }
+      .a-viv, .a-mac, .a-trb { display: none; }
       .titulo { order: 0; display: flex; align-items: center; justify-content: space-between; padding: 0; text-align: left; }
       .titulo h1 { font-size: 1em; letter-spacing: .35em; }
       .titulo p { margin: 0; font-size: .68em; letter-spacing: .12em; }
@@ -228,7 +250,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .painel { inset: 0; width: auto; top: 0; bottom: 0; right: 0; clip-path: none; padding: max(14px, env(safe-area-inset-top)) 14px 14px; }
       .aviso { width: calc(100% - 20px); max-height: 60vh; }
       .ler span { display: none; }
-      .nucleo .abre-mapa { position: static; margin-left: auto; min-height: 44px; }
+      .nucleo .abre { position: static; margin-left: auto; }
+      .nucleo .abre-mapa { min-height: 44px; }
+      .cb-busca { max-width: 92%; top: auto; bottom: .6em; }
+      .cb-ficha textarea, .cb-ficha select { font-size: 16px; }   /* menos de 16 px faz o iPhone dar zoom */
       .mapa { inset: 0; clip-path: none; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
       .mapa-busca { flex: 1 1 100%; }
       .mapa-pastas { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -239,11 +264,6 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 </head>
 <body>
 <main class="hud" id="hud">
-  <section class="p a-mem" aria-labelledby="h-mem">
-    <h2 id="h-mem">MEMÓRIA <small id="mem-sub">carregando…</small></h2>
-    <div class="rola" id="mem-lista"></div>
-  </section>
-
   <header class="titulo a-tit">
     <a class="voltar" href="home.php" aria-label="Voltar ao Barão Finance">← Barão</a>
     <h1>ALFRED</h1>
@@ -267,7 +287,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       <text id="relogio" x="200" y="218" text-anchor="middle" fill="#ffffff" stroke="#000000" stroke-opacity=".55" stroke-width="2.5" paint-order="stroke" font-size="9" letter-spacing="2" font-family="Menlo"></text>
     </svg>
     <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small></div>
-    <button type="button" class="btn s abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa">MAPA</button>
+    <div class="abre">
+      <button type="button" class="btn s abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa">MAPA</button>
+      <button type="button" class="btn s abre-mapa" id="abre-cerebro" aria-haspopup="dialog" aria-controls="cerebro">MEMÓRIA</button>
+    </div>
   </div>
 
   <section class="p a-mac" aria-labelledby="h-mac">
@@ -358,6 +381,34 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
         <div id="mn-ligs"></div>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="p mapa cerebro" id="cerebro" role="dialog" aria-modal="true" aria-labelledby="h-cerebro" hidden>
+  <h2 id="h-cerebro">MEMÓRIA <small id="mem-sub">carregando…</small> <button type="button" class="fechar" id="cb-fechar" aria-label="Fechar memória">×</button></h2>
+  <div class="mapa-barra">
+    <div class="cb-abas" id="cb-abas" role="tablist" aria-label="Como ver a memória">
+      <button type="button" class="chip" role="tab" id="cb-tab-cerebro" aria-selected="true" aria-controls="cb-p-cerebro">CÉREBRO</button>
+      <button type="button" class="chip" role="tab" id="cb-tab-lista" aria-selected="false" aria-controls="cb-p-lista">LISTA</button>
+    </div>
+    <div class="mapa-pastas" id="cb-regioes" role="group" aria-label="Regiões do cérebro"></div>
+    <button type="button" class="btn" id="cb-novo">+ LEMBRAR</button>
+  </div>
+  <div class="mapa-area cb-area" id="cb-p-cerebro" role="tabpanel" aria-labelledby="cb-tab-cerebro">
+    <canvas id="cb-tela" role="img" aria-label="Cérebro da memória do Alfred: cada região guarda um tipo de lembrança e cada ponto é uma memória. Os botões das regiões e a aba Lista mostram tudo em texto."></canvas>
+    <div class="cb-busca" id="cb-busca" aria-live="polite"></div>
+    <div class="mapa-zoom">
+      <button type="button" id="cz-mais" aria-label="Aproximar">+</button>
+      <button type="button" id="cz-menos" aria-label="Afastar">−</button>
+      <button type="button" id="cz-ajustar">AJUSTAR</button>
+    </div>
+    <div class="mapa-nota cb-ficha" id="cb-ficha" role="region" aria-labelledby="cb-f-tit" hidden>
+      <div class="mn-cab"><p class="quem" id="cb-f-tit"></p><button type="button" class="fechar" id="cb-f-fechar" aria-label="Fechar ficha">×</button></div>
+      <div class="rola" id="cb-f-corpo"></div>
+    </div>
+  </div>
+  <div class="rola cb-lista" id="cb-p-lista" role="tabpanel" aria-labelledby="cb-tab-lista" hidden>
+    <div id="mem-lista"></div>
   </div>
 </section>
 
@@ -560,7 +611,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   // ── Ao vivo ──
   const TAG = { pedido: ['PEDIDO', 't-ped'], acao: ['AÇÃO', 't-aca'], cerebro: ['CÉREBRO', 't-cer'], memoria: ['MEMÓRIA', 't-mem'],
                 regra: ['REGRA', 't-mem'], voce: ['VOCÊ', 't-voz'], chamado: ['VOCÊ', 't-voz'], convidado: ['CONVIDADO', 't-voz'], alfred: ['ALFRED', 't-ped'],
-                erro: ['ERRO', 't-err'], info: ['INFO', 't-dim'], ignorado: ['IGNOROU', 't-dim'] };
+                erro: ['ERRO', 't-err'], info: ['INFO', 't-dim'], ignorado: ['IGNOROU', 't-dim'], lembranca: ['MEMÓRIA', 't-mem'] };
+  function lerLembranca(texto) {
+    try { const j = JSON.parse(texto); return j && typeof j === 'object' && Array.isArray(j.termos) ? j : null; } catch { return null; }
+  }
+  function resumoLembranca(j) {
+    const n = ['memoria', 'regras', 'receitas'].reduce((s, c) => s + (Array.isArray(j[c]) ? j[c].length : 0), 0);
+    return 'procurou “' + j.termos.map(String).join(', ') + '” · ' + (n ? n + (n > 1 ? ' achadas' : ' achada') : 'nada guardado sobre isso');
+  }
   function lerTarefa(texto) {
     try { const j = JSON.parse(texto); return j && typeof j === 'object' && Array.isArray(j.plano ?? []) ? j : null; } catch { return null; }
   }
@@ -572,13 +630,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   function linhaEvento(e) {
     const [nome, cls] = TAG[e.tipo] || [e.tipo.toUpperCase(), 't-dim'];
     const l = el('div', 'linha'); const s = el('span');
-    const texto = e.tipo === 'tarefa' ? resumoTarefa(lerTarefa(e.texto)) : e.texto;
+    const texto = e.tipo === 'tarefa' ? resumoTarefa(lerTarefa(e.texto)) : e.tipo === 'lembranca' ? resumoLembranca(lerLembranca(e.texto)) : e.texto;
     s.append(el('span', 'hora', hora(e.quando, true)), el('span', 'tag ' + cls, nome), document.createTextNode(texto));
     l.appendChild(s); return l;
   }
   function desenharVivo(novos) {
     const box = $('vivo'), fim = pertoDoFim(box);
-    const visiveis = novos.filter((e) => e.tipo !== 'estado' && e.tipo !== 'voz' && (e.tipo !== 'tarefa' || lerTarefa(e.texto)));
+    const visiveis = novos.filter((e) => e.tipo !== 'estado' && e.tipo !== 'voz' && (e.tipo !== 'tarefa' || lerTarefa(e.texto))
+      && (e.tipo !== 'lembranca' || lerLembranca(e.texto)));
     if (!visiveis.length && box.childElementCount) return;
     box.querySelector('.vazio')?.remove();
     visiveis.forEach((e) => box.appendChild(linhaEvento(e)));
@@ -720,8 +779,18 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
       return;
     }
+    // Tab também não sai da tela de memória
+    if (e.key === 'Tab' && !$('cerebro').hidden) {
+      const f = [...$('cerebro').querySelectorAll('button, textarea, select, input')].filter((x) => !x.disabled && x.offsetParent !== null);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); }
+      else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
     if (e.key !== 'Escape') return;
     if (!$('mapa').hidden) mapa.esc();
+    else if (!$('cerebro').hidden) mente.esc();
     else if (!$('painel').hidden) fecharPainel(); else if (!$('aviso').hidden) fecharAviso();
   });
 
@@ -734,7 +803,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const doc = (c) => Array.isArray(docsMem?.[c]?.conteudo) ? docsMem[c].conteudo : [];
     doc('memoria').forEach((x, i) => lista.push({ chave: 'memoria', i, texto: String(x?.fato ?? ''), rot: '', edita: true }));
     doc('regras').forEach((x, i) => lista.push({ chave: 'regras', i, texto: String(x?.regra ?? ''), rot: 'REGRA · ', edita: true }));
-    doc('atalhos').forEach((x, i) => lista.push({ chave: 'atalhos', i, texto: String(x?.nome ?? ''), rot: 'ATALHO · ', edita: false }));
+    doc('atalhos').forEach((x, i) => lista.push({ chave: 'atalhos', i, texto: String(x?.nome ?? ''), valor: String(x?.nome ?? ''), rot: 'ATALHO · ', edita: false }));
+    doc('receitas').forEach((x, i) => lista.push({ chave: 'receitas', i, texto: String(x?.nome ?? ''), valor: String(x?.nome ?? ''), rot: 'RECEITA · ', edita: false }));
+    doc('correcoes').forEach((x, i) => x?.errado && lista.push({ chave: 'correcoes', i, texto: String(x.errado) + ' → ' + String(x?.certo ?? ''),
+      valor: String(x.errado), rot: 'CORREÇÃO · ', edita: false }));
     return lista.filter((x) => x.texto);
   }
   function desenharMemoria() {
@@ -743,11 +815,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const lista = itensMemoria();
     if (!memVistos) memVistos = new Set(lista.map((x) => chaveMem(x.chave, x.texto)));
     lista.forEach((x) => { if (!memVistos.has(chaveMem(x.chave, x.texto))) memNovas.add(chaveMem(x.chave, x.texto)); });
-    const ordem = { memoria: 0, regras: 1, atalhos: 2 };
+    const ordem = { memoria: 0, regras: 1, atalhos: 2, receitas: 3, correcoes: 4 };
     lista.sort((a, b) => (memNovas.has(chaveMem(b.chave, b.texto)) - memNovas.has(chaveMem(a.chave, a.texto)))
       || ordem[a.chave] - ordem[b.chave] || b.i - a.i);
     const n = (c) => lista.filter((x) => x.chave === c).length;
-    $('mem-sub').textContent = `${n('memoria')} fatos · ${n('regras')} regras · ${n('atalhos')} atalhos`;
+    $('mem-sub').textContent = `${n('memoria')} fatos · ${n('regras')} regras · ${n('atalhos')} atalhos · ${n('receitas')} receitas · ${n('correcoes')} correções`;
     box.replaceChildren();
     if (!lista.length) box.appendChild(el('div', 'vazio', 'Nada salvo ainda. Diga "Alfred, lembra que…".'));
     for (const x of lista) {
@@ -764,13 +836,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   async function salvarMem(x, op) {
     try {
       await api('memoria_editar', { chave: x.chave, versao_base: docsMem[x.chave].versao, op });
-      toast(op.op === 'editar_indice' ? 'Corrigido. O Mac recebe em até 1 min.' : 'Apagado. O Mac esquece em até 1 min.');
+      toast(op.op === 'editar_indice' ? 'Corrigido. O Mac recebe em até 1 min.' : op.op === 'acrescentar' ? 'Guardado. O Mac recebe em até 1 min.'
+        : 'Apagado. O Mac esquece em até 1 min.');
     } catch (e) { toast(e.message); }
     await carregarMemoria();
   }
   function apagarMem(x) {
     if (!confirm(`Apagar "${x.texto}"?`)) return;
-    salvarMem(x, x.chave === 'atalhos' ? { op: 'remover_chave', valor: x.texto } : { op: 'remover_indice', indice: x.i });
+    salvarMem(x, x.valor != null ? { op: 'remover_chave', valor: x.valor } : { op: 'remover_indice', indice: x.i });
   }
   function editarMem(l, t, x) {
     const inp = el('input', 'mem-edit'); inp.value = x.texto; inp.setAttribute('aria-label', 'Corrigir memória'); inp.maxLength = 2000;
@@ -787,7 +860,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     t.replaceWith(inp); inp.focus();
   }
   async function carregarMemoria() {
-    try { docsMem = await api('memoria'); desenharMemoria(); } catch (e) { $('mem-sub').textContent = e.message; }
+    try { docsMem = await api('memoria'); desenharMemoria(); mente.dados(); } catch (e) { $('mem-sub').textContent = e.message; }
   }
 
   // ── Ciclo da tela ──
@@ -808,10 +881,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       }
       msgs.forEach((x) => msgVistas.set(x.id, Math.max(x.recebido_em, msgVistas.get(x.id) || 0)));
       mensagens = msgs;
-      const v = JSON.stringify(['memoria', 'regras', 'atalhos'].map((c) => d.memoria_versao?.[c]));
+      const v = JSON.stringify(['memoria', 'regras', 'atalhos', 'receitas', 'correcoes', 'rotina'].map((c) => d.memoria_versao?.[c]));
       if (v !== versoesMem) { versoesMem = v; carregarMemoria(); }
       const t = trabalhoAtual();
-      desenharNucleo(t); desenharMac(); desenharVivo(novos); desenharTrabalho(t); desenharHistorico(); desenharMensagens();
+      desenharNucleo(t); desenharMac(); desenharVivo(novos); mente.eventos(novos); desenharTrabalho(t); desenharHistorico(); desenharMensagens();
       lerRespostas();
       primeira = false; semRede = false; ultimoOk = Date.now();
     } catch (e) {
@@ -1323,6 +1396,440 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     };
     addEventListener('resize', () => { if (!$('mapa').hidden) { medir(); pinta(); } });
     return { esc: () => (sel ? selecionar(null) : fechar()) };
+  })();
+
+  // ── Memória: um cérebro azul; cada região guarda um tipo de lembrança e cada ponto é uma memória ──
+  const mente = (() => {
+    const TAU = Math.PI * 2;
+    const REG = [
+      { id: 'pessoas', nome: 'Pessoas', desc: 'gente da sua vida', c: [.25, .37], r: .12, cor: '#7fd4ff' },
+      { id: 'preferencias', nome: 'Preferências', desc: 'do que você gosta ou não', c: [.50, .2], r: .1, cor: '#5aa8ff' },
+      { id: 'geral', nome: 'Fatos gerais', desc: 'o resto que ele sabe', c: [.49, .44], r: .1, cor: '#a9c8ff' },
+      { id: 'regras', nome: 'Regras', desc: 'como você ensinou a agir', c: [.4, .63], r: .09, cor: '#b18cff' },
+      { id: 'receitas', nome: 'Receitas', desc: 'passo a passo que ele aprendeu', c: [.72, .25], r: .085, cor: '#6f86ff' },
+      { id: 'atalhos', nome: 'Atalhos', desc: 'sequências salvas', c: [.8, .48], r: .075, cor: '#4fe3d0' },
+      { id: 'correcoes', nome: 'Correções', desc: 'nomes que ele ouvia errado', c: [.76, .77], r: .07, cor: '#c6e6ff' },
+      { id: 'rotina', nome: 'Rotina', desc: 'seus horários', c: [.594, .86], r: .04, cor: '#3fd0ff' },
+    ];
+    const DE = Object.fromEntries(REG.map((g) => [g.id, g]));
+    const FATOS = ['pessoas', 'preferencias', 'geral'];
+    const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const TALAMO = [.56, .55];
+    const PARADAS = new Set('para como quando onde quem qual sobre ryan alfred senhor depois antes sempre nunca muito mais menos esse essa este esta isso aqui pela pelo pelas pelos entre ainda porque tambem fazer deixar quer quero gosta prefere nao'.split(' '));
+    const tela = $('cb-tela'), ctx = tela.getContext('2d');
+    const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pensando = () => /est-(pensando|falando|ouvindo)/.test($('nucleo').className);
+    let pts = [], ligs = [], pulsos = [], larg = 0, alt = 0, quadro = 0, ultimo = 0, acum = 0;
+    let vista = null, alvoZ = 1, foco = [.5, .53], alvoF = [.5, .53], sel = null, regSel = null, sobre = null, gesto = null;
+    let achou = null;   // última busca: { pontos: Set, regioes: Set, ate, termos }
+
+    // ── formas (coordenadas de 0 a 1; frente do cérebro à esquerda) ──
+    const sorte = ((s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(7);
+    const forma = (cx, cy, rx, ry, k, f) => Array.from({ length: 181 }, (_, i) => {
+      const a = i / 180 * TAU, m = 1 + .028 * Math.sin(k * a + f) + .016 * Math.sin((2 * k + 3) * a + 2 * f);
+      return [cx + Math.cos(a) * rx * m, cy + Math.sin(a) * ry * m];
+    });
+    const sino = (a, c, w) => Math.exp(-(((((a - c) % TAU + TAU * 1.5) % TAU - Math.PI) / w) ** 2));
+    // córtex: frente mais cheia, nuca um pouco pontuda, base achatada e o sulco entre o lobo frontal e o temporal
+    const CORTEX = Array.from({ length: 241 }, (_, i) => {
+      const a = i / 240 * TAU, m = 1 + .026 * Math.sin(11 * a + .4) + .014 * Math.sin(25 * a + .8)
+        + .035 * sino(a, Math.PI * 1.05, .6) + .05 * sino(a, .05, .3) - .1 * sino(a, Math.PI * .7, .09);
+      return [.5 + Math.cos(a) * .44 * m, .42 + Math.sin(a) * .33 * m * (Math.sin(a) > 0 ? .9 : 1)];
+    });
+    const CEREBELO = forma(.77, .765, .145, .09, 14, 1.1);
+    const suave = (l) => { for (let k = 0; k < 3; k++) l = l.flatMap((p, i) => { const q = l[(i + 1) % l.length]; return [[p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]]; }); return l; };
+    const TRONCO = suave([[.55, .66], [.625, .66], [.632, .78], [.622, .9], [.628, .985], [.575, .985], [.572, .9], [.558, .78]]);
+    const dentro = (x, y) => ((x - .5) / .41) ** 2 + ((y - .42) / .3) ** 2 < 1;
+    const SULCOS = [[[.31, .6], [.4, .55], [.5, .52], [.6, .49], [.66, .45]], [[.56, .1], [.54, .2], [.51, .31], [.49, .41], [.47, .5]]];
+    for (let n = 0; SULCOS.length < 26 && n < 400; n++) {
+      let x = .12 + sorte() * .76, y = .14 + sorte() * .56, a = sorte() * TAU; const c = [];
+      for (let k = 0; k < 12 && dentro(x, y); k++) { c.push([x, y]); a += (sorte() - .5) * 1.3; x += Math.cos(a) * .022; y += Math.sin(a) * .022; }
+      if (c.length > 4) SULCOS.push(c);
+    }
+    const ESTRIAS = [.73, .76, .79, .82].map((y) => Array.from({ length: 21 }, (_, i) => [.63 + i / 20 * .26, y + Math.sin(i / 20 * Math.PI) * -.03]));
+    const NEURONIOS = [];
+    while (NEURONIOS.length < 170) {
+      const x = sorte(), y = sorte();
+      if (dentro(x, y) || ((x - .76) / .14) ** 2 + ((y - .77) / .085) ** 2 < 1) NEURONIOS.push([x, y, sorte() * TAU, .5 + sorte()]);
+    }
+    const halos = new Map();
+    function halo(cor) {   // brilho pronto por cor (desenhar imagem é mais leve que shadowBlur em cada ponto)
+      if (halos.has(cor)) return halos.get(cor);
+      const b = document.createElement('canvas'); b.width = b.height = 64;
+      const g = b.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, cor); gr.addColorStop(.3, cor + '55'); gr.addColorStop(1, cor + '00');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); halos.set(cor, b); return b;
+    }
+
+    // ── dados: memória, regras, atalhos, receitas, correções e rotina viram pontos ──
+    const semAcento = (t) => t.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    function itens() {
+      const d = (c) => Array.isArray(docsMem?.[c]?.conteudo) ? docsMem[c].conteudo : [];
+      const s = (v) => (v == null ? '' : String(v));
+      const r = [];
+      d('memoria').forEach((x, i) => r.push({ chave: 'memoria', i, texto: s(x?.fato), reg: FATOS.includes(x?.regiao) ? x.regiao : 'geral',
+        semRegiao: !FATOS.includes(x?.regiao), info: x?.quando ? 'guardada em ' + s(x.quando).replace('T', ' ') : '' }));
+      d('regras').forEach((x, i) => r.push({ chave: 'regras', i, texto: s(x?.regra), reg: 'regras', info: x?.desde ? 'desde ' + s(x.desde) : '' }));
+      d('atalhos').forEach((x, i) => r.push({ chave: 'atalhos', i, texto: s(x?.nome), valor: s(x?.nome), reg: 'atalhos',
+        info: Array.isArray(x?.passos) ? x.passos.length + ' passos' : '' }));
+      d('receitas').forEach((x, i) => r.push({ chave: 'receitas', i, texto: s(x?.nome), valor: s(x?.nome), reg: 'receitas',
+        leitura: [x?.quando_usar ? 'Quando usar: ' + s(x.quando_usar) : '', s(x?.passos)].filter(Boolean).join('\n\n'),
+        info: 'usada ' + (Number(x?.usos) || 0) + 'x' }));
+      d('correcoes').forEach((x, i) => r.push({ chave: 'correcoes', i, texto: s(x?.errado) + ' → ' + s(x?.certo), valor: s(x?.errado), reg: 'correcoes' }));
+      const ro = docsMem?.rotina?.conteudo;
+      if (ro && typeof ro === 'object') {
+        Object.entries(ro.expediente || {}).forEach(([k, v]) => Array.isArray(v) && r.push({ chave: 'rotina', texto: (DIAS[k] || k) + ': ' + v.join('–'), reg: 'rotina' }));
+        if (Array.isArray(ro.almoco)) r.push({ chave: 'rotina', texto: 'Almoço: ' + ro.almoco.join('–'), reg: 'rotina' });
+        if (ro.trajeto_minutos) r.push({ chave: 'rotina', texto: 'Trajeto: ' + ro.trajeto_minutos + ' min', reg: 'rotina' });
+      }
+      return r.filter((x) => x.texto.trim() && x.texto !== ' → ');
+    }
+    function dados() {
+      const antes = new Map(pts.map((p) => [p.chave + '|' + p.texto, p]));
+      pts = itens();
+      for (const g of REG) {   // espiral dentro da região: o mais antigo no centro
+        const m = pts.filter((p) => p.reg === g.id);
+        m.forEach((p, j) => {
+          const k = g.r * .92 * Math.sqrt((j + .5) / m.length), a = j * 2.39996 + g.c[0] * 9;
+          p.p = m.length === 1 ? g.c : [g.c[0] + Math.cos(a) * k, g.c[1] + Math.sin(a) * k * .82];
+          const v = antes.get(p.chave + '|' + p.texto); p.flash = v ? v.flash : 0;
+          p.nova = memNovas.has(chaveMem(p.chave, p.texto));
+        });
+      }
+      // linhas: memórias que falam da mesma coisa (palavra forte em 2 a 6 itens), até 4 por ponto
+      const pal = pts.map((p) => new Set((semAcento(p.texto).match(/[a-z0-9]{4,}/g) || []).filter((w) => !PARADAS.has(w)).map((w) => w.slice(0, 6))));
+      const onde = new Map();
+      pal.forEach((ws, i) => ws.forEach((w) => onde.set(w, [...(onde.get(w) || []), i])));
+      ligs = []; const grau = pts.map(() => 0), feito = new Set();
+      for (const [w, is] of [...onde].sort((a, b) => a[1].length - b[1].length)) {
+        if (is.length < 2 || is.length > 6) continue;
+        for (let x = 0; x < is.length; x++) for (let y = x + 1; y < is.length; y++) {
+          const [a, b] = [is[x], is[y]], k = a + '-' + b;
+          if (feito.has(k) || grau[a] >= 4 || grau[b] >= 4) continue;
+          feito.add(k); grau[a]++; grau[b]++; ligs.push({ a: pts[a], b: pts[b], w });
+        }
+      }
+      pts.forEach((p, i) => (p.grau = grau[i]));
+      if (sel) sel = pts.find((p) => p.chave === sel.chave && p.texto === sel.texto) || null;
+      chips();
+      if (!$('cb-ficha').hidden && modo === 'ponto') { if (sel) ficharPonto(sel); else fecharFicha(); }
+      if (!$('cb-ficha').hidden && modo === 'regiao' && regSel) ficharRegiao(regSel);
+      pinta();
+    }
+    function chips() {
+      const box = $('cb-regioes'); box.replaceChildren();
+      for (const g of REG) {
+        const n = pts.filter((p) => p.reg === g.id).length;
+        const b = botao('', 'chip' + (regSel === g ? ' ativa' : ''), () => ficharRegiao(g), `Região ${g.nome}: ${g.desc}, ${n} itens`);
+        b.style.setProperty('--c', g.cor); b.append(el('i'), g.nome, el('span', '', String(n)));
+        box.append(b);
+      }
+    }
+
+    // ── busca ao vivo: o Alfred procurou na memória ──
+    function lembrou(j) {
+      const ids = (c) => new Set((Array.isArray(j[c]) ? j[c] : []).filter(Number.isInteger));
+      const m = ids('memoria'), r = ids('regras'), rc = ids('receitas');
+      const achados = pts.filter((p) => (p.chave === 'memoria' && m.has(p.i)) || (p.chave === 'regras' && r.has(p.i)) || (p.chave === 'receitas' && rc.has(p.i)));
+      const termos = (Array.isArray(j.termos) ? j.termos : []).map(String).slice(0, 6);
+      achou = { pontos: new Set(achados), regioes: new Set(achados.map((p) => p.reg)), ate: performance.now() + 6000, termos };
+      $('cb-busca').textContent = 'Procurando: ' + termos.join(', ') + ' → ' + (achados.length ? achados.length + (achados.length > 1 ? ' lembranças' : ' lembrança') : 'nada guardado sobre isso');
+      if (calmo) setTimeout(pinta, 6100);
+      else if (achados.length) achados.forEach((p, k) => pulsos.push({ de: TALAMO, para: p, t: -k * .12, vel: 1.1, cor: DE[p.reg].cor, busca: true }));
+      else for (let k = 0; k < 6; k++) { const n = NEURONIOS[sorte() * NEURONIOS.length | 0]; pulsos.push({ de: TALAMO, para: { p: n }, t: -k * .08, vel: 1, cor: '#7fc8ff' }); }
+      pinta();
+    }
+    function eventos(novos) {
+      for (const e of novos) {
+        if (e.tipo === 'lembranca') { const j = lerLembranca(e.texto); if (j) lembrou(j); }
+      }
+    }
+
+    // ── vista ──
+    function medir() {
+      const r = tela.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      larg = r.width; alt = r.height; tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr); vista = null;
+    }
+    function enquadrar(dt) {
+      const ficha = !$('cb-ficha').hidden, cel = larg < 700;
+      const L = ficha && !cel ? larg - Math.min(larg * .36, 400) - 16 : larg, A = ficha && cel ? alt * .5 : alt;
+      const a = { cx: L / 2, cy: A / 2, s: Math.min(L / .92, A / .95) * alvoZ };
+      const k = !vista || calmo || !dt ? 1 : Math.min(1, dt * 6);
+      vista = vista ? { cx: vista.cx + (a.cx - vista.cx) * k, cy: vista.cy + (a.cy - vista.cy) * k, s: vista.s + (a.s - vista.s) * k } : a;
+      foco = [foco[0] + (alvoF[0] - foco[0]) * k, foco[1] + (alvoF[1] - foco[1]) * k];
+    }
+    const X = (p) => vista.cx + (p[0] - foco[0]) * vista.s, Y = (p) => vista.cy + (p[1] - foco[1]) * vista.s;
+    const trilha = (lista, fechar) => { ctx.beginPath(); lista.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)))); if (fechar) ctx.closePath(); };
+    const curva = (a, b, t) => {   // ligação: curva que sobe em direção ao meio do cérebro
+      const m = [(a[0] + b[0]) / 2 + (.5 - (a[0] + b[0]) / 2) * .25, (a[1] + b[1]) / 2 - .05];
+      const u = 1 - t; return [u * u * a[0] + 2 * u * t * m[0] + t * t * b[0], u * u * a[1] + 2 * u * t * m[1] + t * t * b[1]];
+    };
+    const raioP = (p) => Math.min(6, Math.max(2.4, vista.s / 260)) * (1 + Math.min(p.grau || 0, 4) * .08);
+
+    function efeitos(dt) {
+      for (const p of pts) p.flash = Math.max(0, p.flash - dt * (achou && achou.pontos.has(p) && achou.ate > performance.now() ? .15 : 1.4));
+      const vivos = [];
+      for (const q of pulsos) {
+        q.t += q.vel * dt;
+        if (q.t < 1) { vivos.push(q); continue; }
+        if (q.para.texto != null) {
+          q.para.flash = 1;
+          if (q.busca) for (const l of ligs) if (l.a === q.para || l.b === q.para) vivos.push({ de: q.para.p, para: l.a === q.para ? l.b : l.a, t: 0, vel: .9, cor: q.cor, curvo: true });
+        }
+      }
+      pulsos = vivos.slice(-160);
+      acum += dt * (pensando() ? 2.6 : .9);
+      for (; acum >= 1; acum--) {
+        const l = ligs[sorte() * ligs.length | 0];
+        if (l) { const ida = sorte() < .5; pulsos.push({ de: (ida ? l.a : l.b).p, para: ida ? l.b : l.a, t: 0, vel: .5 + sorte() * .4, cor: DE[(ida ? l.a : l.b).reg].cor, curvo: true }); }
+        else if (pts.length) { const p = pts[sorte() * pts.length | 0]; pulsos.push({ de: TALAMO, para: p, t: 0, vel: .6, cor: DE[p.reg].cor }); }
+      }
+    }
+
+    function desenhar(ts = performance.now()) {
+      if ($('cerebro').hidden || !vista) return;
+      const dpr = devicePixelRatio || 1, s = vista.s;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, larg, alt);
+      const buscando = achou && achou.ate > ts, focoP = sel || sobre;
+      const perto = focoP ? new Set([focoP, ...ligs.filter((l) => l.a === focoP || l.b === focoP).map((l) => (l.a === focoP ? l.b : l.a))]) : null;
+
+      // corpo do cérebro: preenchimento azul, contorno que brilha
+      const gr = ctx.createRadialGradient(X([.46, .38]), Y([.46, .38]), s * .02, X([.5, .45]), Y([.5, .45]), s * .5);
+      gr.addColorStop(0, 'rgba(70,150,255,.22)'); gr.addColorStop(.7, 'rgba(20,70,160,.12)'); gr.addColorStop(1, 'rgba(10,40,110,.05)');
+      const contorno = () => { ctx.shadowColor = '#3fa9ff'; ctx.shadowBlur = 22; ctx.strokeStyle = 'rgba(140,205,255,.85)'; ctx.lineWidth = 1.6; ctx.stroke(); };
+      ctx.save();   // cerebelo e tronco ficam atrás do córtex: desenha só o que está fora dele
+      ctx.beginPath(); ctx.rect(0, 0, larg, alt); CORTEX.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)))); ctx.closePath(); ctx.clip('evenodd');
+      ctx.fillStyle = gr;
+      for (const f of [CEREBELO, TRONCO]) { trilha(f, true); ctx.fill(); contorno(); }
+      ctx.restore();
+      ctx.save(); ctx.fillStyle = gr; trilha(CORTEX, true); ctx.fill(); contorno(); ctx.restore();
+      ctx.strokeStyle = '#5fb6ff'; ctx.lineWidth = 1; ctx.globalAlpha = .22;
+      for (const c of SULCOS) { trilha(c); ctx.stroke(); }
+      ctx.globalAlpha = .3; for (const c of ESTRIAS) { trilha(c); ctx.stroke(); }
+
+      // regiões: brilho suave; acende na busca ou quando escolhida
+      for (const g of REG) {
+        const ativa = (buscando && achou.regioes.has(g.id)) || regSel === g || (focoP && focoP.reg === g.id);
+        const pulso = calmo ? 1 : .75 + .25 * Math.sin(ts / 260);
+        ctx.globalAlpha = ativa ? .55 * pulso : buscando && !achou.pontos.size ? .22 * pulso : .14;
+        const t = s * g.r * 2.6; ctx.drawImage(halo(g.cor), X(g.c) - t, Y(g.c) - t, t * 2, t * 2);
+      }
+
+      // neurônios de fundo (decoração) piscando
+      ctx.fillStyle = '#9fd6ff';
+      for (const [x, y, f, v] of NEURONIOS) {
+        ctx.globalAlpha = calmo ? .25 : .12 + .3 * (.5 + .5 * Math.sin(ts / 700 * v + f)) * (pensando() ? 1.4 : 1);
+        ctx.fillRect(X([x, y]), Y([x, y]), 1.4, 1.4);
+      }
+
+      // ligações
+      ctx.lineWidth = 1;
+      for (const l of ligs) {
+        const destaque = (perto && perto.has(l.a) && perto.has(l.b) && (l.a === focoP || l.b === focoP)) || (buscando && (achou.pontos.has(l.a) || achou.pontos.has(l.b)));
+        ctx.globalAlpha = destaque ? .75 : focoP ? .06 : .2; ctx.strokeStyle = destaque ? '#cfeaff' : '#4d9fff';
+        trilha(Array.from({ length: 13 }, (_, i) => curva(l.a.p, l.b.p, i / 12))); ctx.stroke();
+      }
+
+      // impulsos com rastro
+      for (const q of pulsos) {
+        if (q.t < 0) continue;
+        for (let k = 4; k >= 0; k--) {
+          const t = q.t - k * .035; if (t < 0) continue;
+          const p = q.curvo ? curva(q.de, q.para.p, t) : [q.de[0] + (q.para.p[0] - q.de[0]) * t, q.de[1] + (q.para.p[1] - q.de[1]) * t];
+          const z = (q.busca ? 11 : 7) - k * 1.2;
+          ctx.globalAlpha = (1 - k / 5) * (q.busca ? 1 : .7); ctx.drawImage(halo(q.cor), X(p) - z, Y(p) - z, z * 2, z * 2);
+        }
+      }
+
+      // pontos: halo + núcleo; achados na busca, novos e escolhido com anel
+      for (const p of pts) {
+        const g = DE[p.reg], r = raioP(p), apagado = (perto && !perto.has(p)) || (regSel && regSel !== g) ? .3 : 1;
+        const aceso = buscando && achou.pontos.has(p), z = r * (3.2 + p.flash * 2.5 + (aceso ? 1.5 : 0));
+        ctx.globalAlpha = Math.min(1, (.35 + p.flash * .6 + (aceso ? .4 : 0)) * apagado);
+        ctx.drawImage(halo(g.cor), X(p.p) - z, Y(p.p) - z, z * 2, z * 2);
+        ctx.globalAlpha = apagado; ctx.fillStyle = aceso || p === focoP ? '#ffffff' : g.cor;
+        ctx.beginPath(); ctx.arc(X(p.p), Y(p.p), r, 0, TAU); ctx.fill();
+        if (p === sel || aceso || p.nova) {
+          ctx.strokeStyle = p.nova && !aceso && p !== sel ? '#ffd36b' : '#ffffff'; ctx.lineWidth = 1.3;
+          ctx.globalAlpha = p === sel ? 1 : .5 + .5 * (calmo ? 1 : Math.abs(Math.sin(ts / 300)));
+          ctx.beginPath(); ctx.arc(X(p.p), Y(p.p), r + 5, 0, TAU); ctx.stroke();
+        }
+      }
+
+      // nomes das regiões (e a função quando há espaço)
+      ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+      for (const g of REG) {
+        const x = X(g.c), y = Y([g.c[0], g.c[1] - g.r * .95]) - 4, ativa = regSel === g || (buscando && achou.regioes.has(g.id));
+        ctx.font = '600 11px "SF Mono", Menlo, monospace'; ctx.textBaseline = 'bottom';
+        ctx.globalAlpha = ativa ? 1 : .8; ctx.lineWidth = 3; ctx.fillStyle = ativa ? '#ffffff' : '#bfe4ff';
+        ctx.strokeText(g.nome.toUpperCase(), x, y); ctx.fillText(g.nome.toUpperCase(), x, y);
+      }
+      // texto do ponto em foco (ou sob o mouse)
+      if (focoP) {
+        const t = focoP.texto.length > 60 ? focoP.texto.slice(0, 59) + '…' : focoP.texto;
+        ctx.font = '12px "SF Mono", Menlo, monospace'; ctx.textBaseline = 'top'; ctx.globalAlpha = 1;
+        const x = Math.min(larg - ctx.measureText(t).width / 2 - 6, Math.max(ctx.measureText(t).width / 2 + 6, X(focoP.p))), y = Y(focoP.p) + raioP(focoP) + 8;
+        ctx.lineWidth = 3; ctx.strokeText(t, x, y); ctx.fillStyle = '#ffffff'; ctx.fillText(t, x, y);
+      }
+      ctx.globalAlpha = 1;
+      if (!buscando && achou && $('cb-busca').textContent) $('cb-busca').textContent = '';
+    }
+
+    function ciclo(ts) {
+      quadro = 0;
+      if ($('cerebro').hidden) return;
+      const dt = Math.min(.05, ultimo ? (ts - ultimo) / 1000 : .016); ultimo = ts;
+      enquadrar(dt); efeitos(dt); desenhar(ts);
+      quadro = requestAnimationFrame(ciclo);
+    }
+    function pinta() {
+      if ($('cerebro').hidden) return;
+      if (calmo) { enquadrar(0); desenhar(); }
+      else if (!quadro) { ultimo = 0; quadro = requestAnimationFrame(ciclo); }
+    }
+
+    // ── ficha: ponto, região ou memória nova ──
+    let modo = null;
+    const corpo = () => $('cb-f-corpo');
+    function mostrarFicha(titulo) { $('cb-f-tit').textContent = titulo; $('cb-ficha').hidden = false; corpo().replaceChildren(); corpo().scrollTop = 0; }
+    function fecharFicha() { $('cb-ficha').hidden = true; modo = null; sel = null; regSel = null; alvoZ = 1; alvoF = [.5, .53]; chips(); pinta(); }
+    const campo = (rotulo, id, no) => { const l = el('label', 'rotulo', rotulo); l.htmlFor = id; no.id = id; return [l, no]; };
+    function seletor(valor, comAuto) {
+      const s = el('select');
+      const opcoes = [...(comAuto ? [['', 'Alfred escolhe']] : []), ...FATOS.map((id) => [id, DE[id].nome]), ...(comAuto ? [['correcao', 'Correção de nome']] : [])];
+      for (const [v, t] of opcoes) { const o = el('option', '', t); o.value = v; s.append(o); }
+      s.value = valor; return s;
+    }
+    function ficharPonto(p) {
+      modo = 'ponto'; sel = p; regSel = null;
+      const g = DE[p.reg]; mostrarFicha(g.nome.toUpperCase());
+      const tag = el('span', 'tag', ({ memoria: 'MEMÓRIA', regras: 'REGRA', atalhos: 'ATALHO', receitas: 'RECEITA', correcoes: 'CORREÇÃO', rotina: 'ROTINA' })[p.chave]);
+      tag.style.color = g.cor; tag.style.borderColor = g.cor; corpo().append(tag);
+      const edita = p.chave === 'memoria' || p.chave === 'regras';
+      let txt = null, reg = null;
+      if (edita) {
+        txt = el('textarea'); txt.value = p.texto; txt.maxLength = 2000;
+        corpo().append(...campo('TEXTO', 'cb-f-txt', txt));
+        if (p.chave === 'memoria') {
+          reg = seletor(p.reg, false); corpo().append(...campo('REGIÃO', 'cb-f-reg', reg));
+          if (p.semRegiao) corpo().append(el('div', 'mn-cam', 'Sem região ainda: o Alfred escolhe quando o Mac sincronizar.'));
+        }
+      } else {
+        corpo().append(el('div', 'cb-leitura', p.texto));
+        if (p.leitura) corpo().append(el('div', 'cb-leitura', p.leitura));
+      }
+      if (p.info) corpo().append(el('div', 'mn-cam', p.info));
+      const ac = el('div', 'acoes');
+      if (edita) ac.append(botao('SALVAR', 'btn', async () => {
+        const novo = txt.value.trim();
+        if (novo && novo !== p.texto) await salvarMem(p, { op: 'editar_indice', indice: p.i, texto: novo });
+        if (reg && reg.value !== p.reg) await salvarMem(p, { op: 'editar_indice', indice: p.i, campo: 'regiao', texto: reg.value });
+        fecharFicha();
+      }, 'Salvar a correção'));
+      if (p.chave !== 'rotina') ac.append(botao('APAGAR', 'btn r', () => { apagarMem(p); fecharFicha(); }, 'Apagar: ' + p.texto));
+      if (p.chave === 'rotina') corpo().append(el('div', 'mn-cam', 'A rotina muda pela voz: "Alfred, meu expediente amanhã é…".'));
+      corpo().append(ac);
+      const viz = ligs.filter((l) => l.a === p || l.b === p).map((l) => (l.a === p ? l.b : l.a));
+      if (viz.length) {
+        corpo().append(el('div', 'rotulo', 'LIGADA A (' + viz.length + ')'));
+        for (const v of viz) { const b = botao('', 'mlink', () => ficharPonto(v)); const i = el('i'); i.style.background = DE[v.reg].cor; b.append(i, v.texto, el('span', '', DE[v.reg].nome)); corpo().append(b); }
+      }
+      alvoF = [p.p[0], p.p[1]]; alvoZ = Math.max(alvoZ, 1.25);
+      if (!calmo) p.flash = 1;
+      chips(); pinta();
+      (txt || $('cb-f-fechar')).focus({ preventScroll: true });
+    }
+    function ficharRegiao(g) {
+      modo = 'regiao'; regSel = g; sel = null;
+      mostrarFicha(g.nome.toUpperCase());
+      corpo().append(el('div', 'mn-cam', g.desc));
+      const m = pts.filter((p) => p.reg === g.id);
+      if (!m.length) corpo().append(el('div', 'vazio', 'Nada aqui ainda.'));
+      for (const p of m) { const b = botao('', 'mlink', () => ficharPonto(p)); const i = el('i'); i.style.background = g.cor; b.append(i, p.texto); corpo().append(b); }
+      alvoF = [g.c[0], g.c[1]]; alvoZ = g.r < .06 ? 2.2 : 1.35;
+      chips(); pinta();
+      $('cb-f-fechar').focus({ preventScroll: true });
+    }
+    function ficharNovo() {
+      modo = 'novo'; sel = null; regSel = null;
+      mostrarFicha('LEMBRAR DE ALGO');
+      const txt = el('textarea'); txt.maxLength = 2000; txt.placeholder = 'Ex.: A Alice faz aniversário em 12 de março';
+      const reg = seletor('', true);
+      const dica = el('div', 'mn-cam', '');
+      reg.onchange = () => { dica.textContent = reg.value === 'correcao' ? 'Escreva assim: como ele ouve = o certo (ex.: Data Force = Delta Force)' : ''; };
+      corpo().append(...campo('O QUE ELE DEVE LEMBRAR', 'cb-f-txt', txt), ...campo('ONDE GUARDAR', 'cb-f-reg', reg), dica);
+      const ac = el('div', 'acoes');
+      ac.append(botao('GUARDAR', 'btn', async () => {
+        const t = txt.value.trim();
+        if (!t) { txt.focus(); return; }
+        if (reg.value === 'correcao') {
+          const m = t.match(/^(.+?)\s*(?:=|→|->)\s*(.+)$/);
+          if (!m) { toast('Use: como ele ouve = o certo'); txt.focus(); return; }
+          await salvarMem({ chave: 'correcoes' }, { op: 'acrescentar', item: { errado: m[1].trim(), certo: m[2].trim() } });
+        } else await salvarMem({ chave: 'memoria' }, { op: 'acrescentar', item: reg.value ? { fato: t, regiao: reg.value } : { fato: t } });
+        fecharFicha();
+      }, 'Guardar na memória'));
+      ac.append(botao('CANCELAR', 'btn s', fecharFicha));
+      corpo().append(ac);
+      pinta(); txt.focus();
+    }
+
+    // ── abrir, fechar, abas ──
+    function aba(qual) {
+      const cer = qual === 'cerebro';
+      $('cb-tab-cerebro').setAttribute('aria-selected', String(cer)); $('cb-tab-lista').setAttribute('aria-selected', String(!cer));
+      $('cb-p-cerebro').hidden = !cer; $('cb-p-lista').hidden = cer;
+      if (cer) { medir(); pinta(); } else { desenharMemoria(); }
+    }
+    function abrir() {
+      $('cerebro').hidden = false;
+      if (!docsMem) carregarMemoria(); else dados();
+      aba($('cb-p-lista').hidden ? 'cerebro' : 'lista');
+      (($('cb-p-lista').hidden ? $('cb-tab-cerebro') : $('cb-tab-lista'))).focus({ preventScroll: true });
+    }
+    function fechar() { $('cerebro').hidden = true; cancelAnimationFrame(quadro); quadro = 0; $('abre-cerebro').focus(); }
+
+    // ── toque e mouse: tocar abre o ponto; arrastar move quando aproximado; roda dá zoom ──
+    function pontoEm(px, py) {
+      let melhor = null, dist = Infinity;
+      for (const p of pts) { const d = Math.hypot(X(p.p) - px, Y(p.p) - py); if (d < Math.max(14, raioP(p) + 7) && d < dist) { melhor = p; dist = d; } }
+      return melhor;
+    }
+    tela.addEventListener('pointerdown', (e) => { tela.setPointerCapture(e.pointerId); gesto = { x0: e.offsetX, y0: e.offsetY, f0: [...alvoF], moveu: false }; });
+    tela.addEventListener('pointermove', (e) => {
+      if (!gesto) {
+        if (e.pointerType !== 'mouse' || !vista) return;
+        const p = pontoEm(e.offsetX, e.offsetY); tela.classList.toggle('pega', !!p);
+        if (p !== sobre) { sobre = p; pinta(); }
+        return;
+      }
+      if (Math.hypot(e.offsetX - gesto.x0, e.offsetY - gesto.y0) > 5) gesto.moveu = true;
+      if (gesto.moveu && vista) { alvoF = [gesto.f0[0] - (e.offsetX - gesto.x0) / vista.s, gesto.f0[1] - (e.offsetY - gesto.y0) / vista.s]; pinta(); }
+    });
+    const soltar = (e) => {
+      if (gesto && !gesto.moveu && e.type === 'pointerup' && vista) { const p = pontoEm(e.offsetX, e.offsetY); if (p) ficharPonto(p); else if (modo === 'ponto') fecharFicha(); }
+      gesto = null;
+    };
+    tela.addEventListener('pointerup', soltar);
+    tela.addEventListener('pointercancel', soltar);
+    tela.addEventListener('pointerleave', () => { if (sobre) { sobre = null; pinta(); } });
+    tela.addEventListener('wheel', (e) => { e.preventDefault(); alvoZ = Math.min(4, Math.max(.7, alvoZ * Math.exp(-e.deltaY * .0015))); pinta(); }, { passive: false });
+
+    $('abre-cerebro').onclick = abrir;
+    $('cb-fechar').onclick = fechar;
+    $('cb-f-fechar').onclick = fecharFicha;
+    $('cb-novo').onclick = () => { aba('cerebro'); ficharNovo(); };
+    $('cb-tab-cerebro').onclick = () => aba('cerebro');
+    $('cb-tab-lista').onclick = () => aba('lista');
+    $('cb-abas').onkeydown = (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const proxima = $('cb-p-lista').hidden ? 'lista' : 'cerebro'; aba(proxima); $(proxima === 'lista' ? 'cb-tab-lista' : 'cb-tab-cerebro').focus();
+    };
+    $('cz-mais').onclick = () => { alvoZ = Math.min(4, alvoZ * 1.3); pinta(); };
+    $('cz-menos').onclick = () => { alvoZ = Math.max(.7, alvoZ / 1.3); pinta(); };
+    $('cz-ajustar').onclick = fecharFicha;
+    addEventListener('resize', () => { if (!$('cerebro').hidden && !$('cb-p-cerebro').hidden) { medir(); pinta(); } });
+    return { dados, eventos, esc: () => (!$('cb-ficha').hidden ? fecharFicha() : fechar()) };
   })();
 
   desenharMac(); desenharTrabalho(null);
