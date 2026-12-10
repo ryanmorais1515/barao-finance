@@ -301,6 +301,11 @@ $r = $s->editarMemoria(['chave' => 'correcoes', 'versao_base' => 1, 'op' => ['op
 ok($r['conteudo'] === [], 'painel apaga correção');
 $m = $s->memoria();
 ok(isset($m['receitas'], $m['correcoes']), 'memoria() traz receitas e correções');
+$g = ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'regiao', 'texto' => 'geral', 'se_campo' => 'fato', 'se_valor' => 'outro'];
+ok(json_encode(AlfredService::aplicarOperacao([['fato' => 'a']], $g)) === json_encode([['fato' => 'a']]), 'guarda: item trocado não é editado');
+ok(json_encode(AlfredService::aplicarOperacao([['fato' => 'a']], ['indice' => 7] + $g)) === json_encode([['fato' => 'a']]), 'guarda: índice fora não dá erro');
+$v = $s->memoria()['memoria']['versao'];
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => $v, 'op' => ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'regiao', 'texto' => 'geral', 'se_valor' => 'não é este']])) === 409, 'painel: fato mudou de lugar → 409');
 $s->gravarAoVivo([['tipo' => 'lembranca', 'texto' => '{"termos":["corte"],"memoria":[0]}']]);
 ok(($s->tela(0)['eventos'][0]['tipo'] ?? '') === 'lembranca', 'ao vivo aceita lembranca');
 

@@ -834,12 +834,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     }
   }
   async function salvarMem(x, op) {
+    let ok = true;
     try {
       await api('memoria_editar', { chave: x.chave, versao_base: docsMem[x.chave].versao, op });
       toast(op.op === 'editar_indice' ? 'Corrigido. O Mac recebe em até 1 min.' : op.op === 'acrescentar' ? 'Guardado. O Mac recebe em até 1 min.'
         : 'Apagado. O Mac esquece em até 1 min.');
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message); ok = false; }
     await carregarMemoria();
+    return ok;
   }
   function apagarMem(x) {
     if (!confirm(`Apagar "${x.texto}"?`)) return;
@@ -853,7 +855,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       if (e.key === 'Escape') { e.stopPropagation(); inp.remove(); sair(); }
       if (e.key === 'Enter') {
         e.preventDefault(); const novo = inp.value.trim(); feito = true; inp.remove();
-        if (novo && novo !== x.texto) salvarMem(x, { op: 'editar_indice', indice: x.i, texto: novo }); else desenharMemoria();
+        if (novo && novo !== x.texto) salvarMem(x, { op: 'editar_indice', indice: x.i, texto: novo, se_valor: x.texto }); else desenharMemoria();
       }
     };
     inp.onblur = () => { inp.remove(); sair(); };
@@ -1512,7 +1514,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       pts.forEach((p, i) => (p.grau = grau[i]));
       if (sel) sel = pts.find((p) => p.chave === sel.chave && p.texto === sel.texto) || null;
       chips();
-      if (!$('cb-ficha').hidden && modo === 'ponto') { if (sel) ficharPonto(sel); else fecharFicha(); }
+      // não refaz a ficha enquanto ele está editando nela (apagaria o que ele digitou)
+      if (!$('cb-ficha').hidden && modo === 'ponto' && !$('cb-ficha').contains(document.activeElement)) { if (sel) ficharPonto(sel, false); else fecharFicha(); }
       if (!$('cb-ficha').hidden && modo === 'regiao' && regSel) ficharRegiao(regSel);
       pinta();
     }
@@ -1700,7 +1703,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       for (const [v, t] of opcoes) { const o = el('option', '', t); o.value = v; s.append(o); }
       s.value = valor; return s;
     }
-    function ficharPonto(p) {
+    function ficharPonto(p, focar = true) {
       modo = 'ponto'; sel = p; regSel = null;
       const g = DE[p.reg]; mostrarFicha(g.nome.toUpperCase());
       const tag = el('span', 'tag', ({ memoria: 'MEMÓRIA', regras: 'REGRA', atalhos: 'ATALHO', receitas: 'RECEITA', correcoes: 'CORREÇÃO', rotina: 'ROTINA' })[p.chave]);
@@ -1721,9 +1724,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       if (p.info) corpo().append(el('div', 'mn-cam', p.info));
       const ac = el('div', 'acoes');
       if (edita) ac.append(botao('SALVAR', 'btn', async () => {
-        const novo = txt.value.trim();
-        if (novo && novo !== p.texto) await salvarMem(p, { op: 'editar_indice', indice: p.i, texto: novo });
-        if (reg && reg.value !== p.reg) await salvarMem(p, { op: 'editar_indice', indice: p.i, campo: 'regiao', texto: reg.value });
+        // cada edição leva o texto esperado: se o item mudou de lugar, o servidor recusa em vez de editar outro
+        const novo = txt.value.trim(), mudouTexto = novo && novo !== p.texto;
+        if (mudouTexto && !(await salvarMem(p, { op: 'editar_indice', indice: p.i, texto: novo, se_valor: p.texto }))) return;
+        if (reg && reg.value !== p.reg && !(await salvarMem(p, { op: 'editar_indice', indice: p.i, campo: 'regiao', texto: reg.value,
+                                                                  se_valor: mudouTexto ? novo : p.texto }))) return;
         fecharFicha();
       }, 'Salvar a correção'));
       if (p.chave !== 'rotina') ac.append(botao('APAGAR', 'btn r', () => { apagarMem(p); fecharFicha(); }, 'Apagar: ' + p.texto));
@@ -1737,7 +1742,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       alvoF = [p.p[0], p.p[1]]; alvoZ = Math.max(alvoZ, 1.25);
       if (!calmo) p.flash = 1;
       chips(); pinta();
-      (txt || $('cb-f-fechar')).focus({ preventScroll: true });
+      if (focar) (txt || $('cb-f-fechar')).focus({ preventScroll: true });
     }
     function ficharRegiao(g) {
       modo = 'regiao'; regSel = g; sel = null;

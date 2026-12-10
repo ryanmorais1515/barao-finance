@@ -719,6 +719,11 @@ class AlfredService
                 array_splice($lista, $indice(), 1);
                 return $lista;
             case 'editar_indice':
+                if (array_key_exists('se_valor', $op)) {   // com guarda: só edita se o item ainda é o esperado
+                    $j = $op['indice'] ?? null;
+                    if (!is_int($j) || !array_key_exists($j, $lista)
+                        || self::campo($lista[$j], (string)($op['se_campo'] ?? '')) !== (string)$op['se_valor']) return $lista;
+                }
                 $i = $indice(); $texto = trim((string)($op['texto'] ?? ''));
                 if ($texto === '' || !is_string($op['campo'] ?? null)) throw new DomainException('Texto vazio.', 400);
                 if (is_object($lista[$i])) { $lista[$i] = clone $lista[$i]; $lista[$i]->{$op['campo']} = $texto; }
@@ -798,6 +803,12 @@ class AlfredService
             if (!in_array($txt($op['texto'] ?? null), self::REGIOES_MEMORIA, true)) throw new DomainException('Região desconhecida.', 400);
         } else {
             $op['campo'] = ['memoria' => 'fato', 'regras' => 'regra', 'atalhos' => 'nome', 'receitas' => 'nome', 'correcoes' => 'errado'][$chave];
+        }
+        if ($tipo === 'editar_indice' && array_key_exists('se_valor', $op)) {   // painel: o item mudou de lugar? avisa em vez de editar outro
+            $op['se_campo'] = $chave === 'memoria' ? 'fato' : 'regra';
+            $lista = $this->documento($chave)['conteudo']; $j = $op['indice'] ?? null;
+            if (!is_array($lista) || !is_int($j) || !array_key_exists($j, $lista) || self::campo($lista[$j], $op['se_campo']) !== (string)$op['se_valor'])
+                throw new DomainException('Mudou enquanto você editava. Atualize e tente de novo.', 409);
         }
         $r = $this->gravarDocumento($chave, (int)($b['versao_base'] ?? -1), $op, 'painel');
         if (!$r['ok']) throw new DomainException('Mudou enquanto você editava. Atualize e tente de novo.', 409);
