@@ -1396,129 +1396,108 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     return { esc: () => (sel ? selecionar(null) : fechar()) };
   })();
 
-  // ── Memória: um cérebro azul; cada região guarda um tipo de lembrança e cada ponto é uma memória ──
+  // ── Memória: um cérebro de partículas em 3D (como o globo do mapa); as memórias são os pontos que brilham ──
   const mente = (() => {
     const TAU = Math.PI * 2;
+    // regiões: alvo em coordenadas do cérebro (x: frente − / nuca +, y: cima +, z: lado de quem olha +)
     const REG = [
-      { id: 'pessoas', nome: 'Pessoas', desc: 'gente da sua vida', c: [.2, .36], r: .1, cor: '#ffffff' },
-      { id: 'geral', nome: 'Fatos gerais', desc: 'o resto que ele sabe', c: [.35, .21], r: .085, cor: '#d6d6d6' },
-      { id: 'preferencias', nome: 'Preferências', desc: 'do que você gosta ou não', c: [.63, .2], r: .095, cor: '#f2f2f2' },
-      { id: 'receitas', nome: 'Receitas', desc: 'passo a passo que ele aprendeu', c: [.81, .3], r: .07, cor: '#cfcfcf' },
-      { id: 'atalhos', nome: 'Atalhos', desc: 'sequências salvas', c: [.84, .47], r: .06, cor: '#bdbdbd' },
-      { id: 'regras', nome: 'Regras', desc: 'como você ensinou a agir', c: [.46, .64], r: .075, cor: '#e6e6e6' },
-      { id: 'correcoes', nome: 'Correções', desc: 'nomes que ele ouvia errado', c: [.79, .735], r: .055, cor: '#b3b3b3' },
-      { id: 'rotina', nome: 'Rotina', desc: 'seus horários', c: [.613, .87], r: .035, cor: '#cccccc' },
+      { id: 'pessoas', nome: 'Pessoas', desc: 'gente da sua vida', alvo: [-.4, .1, .3], r: .1, lobo: 'frontal' },
+      { id: 'geral', nome: 'Fatos gerais', desc: 'o resto que ele sabe', alvo: [-.18, .3, .3], r: .09, lobo: 'frontal' },
+      { id: 'preferencias', nome: 'Preferências', desc: 'do que você gosta ou não', alvo: [.1, .32, .3], r: .1, lobo: 'parietal' },
+      { id: 'receitas', nome: 'Receitas', desc: 'passo a passo que ele aprendeu', alvo: [.3, .2, .3], r: .08, lobo: 'parietal' },
+      { id: 'atalhos', nome: 'Atalhos', desc: 'sequências salvas', alvo: [.46, .02, .25], r: .07, lobo: 'occipital' },
+      { id: 'regras', nome: 'Regras', desc: 'como você ensinou a agir', alvo: [-.05, -.2, .35], r: .09, lobo: 'temporal' },
+      { id: 'correcoes', nome: 'Correções', desc: 'nomes que ele ouvia errado', alvo: [.32, -.33, .3], r: .07, lobo: 'cerebelo' },
+      { id: 'rotina', nome: 'Rotina', desc: 'seus horários', alvo: [.16, -.52, .1], r: .04, lobo: 'tronco' },
     ];
+    REG.forEach((g) => (g.cor = '#ffffff'));
     const DE = Object.fromEntries(REG.map((g) => [g.id, g]));
     const FATOS = ['pessoas', 'preferencias', 'geral'];
     const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-    const TALAMO = [.55, .5];
+    const CENTRO = [0, 0, 0];
     const PARADAS = new Set('para como quando onde quem qual sobre ryan alfred senhor depois antes sempre nunca muito mais menos esse essa este esta isso aqui pela pelo pelas pelos entre ainda porque tambem fazer deixar quer quero gosta prefere nao'.split(' '));
     const tela = $('cb-tela'), ctx = tela.getContext('2d');
     const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pensando = () => /est-(pensando|falando|ouvindo)/.test($('nucleo').className);
     let pts = [], ligs = [], pulsos = [], larg = 0, alt = 0, quadro = 0, ultimo = 0, acum = 0;
-    let vista = null, alvoZ = 1, foco = [.5, .53], alvoF = [.5, .53], sel = null, regSel = null, sobre = null, gesto = null;
-    let achou = null;   // última busca: { pontos: Set, regioes: Set, ate, termos }
+    let giro = { yaw: -.25, pitch: .12 }, alvoG = null, z = 1, alvoZ = 1, centro = null, mexeuEm = 0;
+    let sel = null, regSel = null, sobre = null, gesto = null, achou = null;
+    const toques = new Map();
 
-    // ── formas (coordenadas de 0 a 1; cérebro visto de lado, frente à esquerda) ──
+    // ── a nuvem: superfície dos dois hemisférios com as dobras, cerebelo em lâminas, tronco e um pouco de volume ──
     const sorte = ((s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(7);
-    const curvaFechada = (ctl, n = 12) => {   // Catmull-Rom: contorno liso passando pelos pontos de controle
-      const r = [], L = ctl.length;
-      for (let i = 0; i < L; i++) {
-        const [p0, p1, p2, p3] = [ctl[(i - 1 + L) % L], ctl[i], ctl[(i + 1) % L], ctl[(i + 2) % L]];
-        for (let k = 0; k < n; k++) {
-          const t = k / n, t2 = t * t, t3 = t2 * t;
-          r.push([0, 1].map((d) => .5 * (2 * p1[d] + (p2[d] - p0[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (3 * p1[d] - p0[d] - 3 * p2[d] + p3[d]) * t3)));
-        }
+    const N = matchMedia('(max-width: 700px)').matches ? 4500 : 9000;
+    const P = new Float32Array(N * 3), PX = new Float32Array(N), PY = new Float32Array(N), PZ = new Float32Array(N);
+    const PR = new Uint8Array(N).fill(255), PV = new Uint8Array(N);   // região da partícula; 1 = volume (mais fraca)
+    const direcao = () => { const u = sorte() * 2 - 1, t = sorte() * TAU, r = Math.sqrt(1 - u * u); return [r * Math.cos(t), u, r * Math.sin(t)]; };
+    const noElipsoide = (c, R, d) => { const k = 1 / Math.hypot(d[0] / R[0], d[1] / R[1], d[2] / R[2]); return [c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k]; };
+    function corticePonto(d, lado) {   // direção → ponto na superfície de um hemisfério (ou null nas fissuras)
+      if (d[2] * lado < -.35) return null;   // face de dentro (entre os hemisférios) fica vazia
+      const p = noElipsoide([0, .06, lado * .17], [.5, d[1] < 0 ? .27 : .36, .23], d);
+      const temporal = Math.exp(-(((p[0] + .05) / .32) ** 2)) * Math.max(0, -d[1]) * Math.max(0, d[2] * lado);
+      p[1] -= .1 * temporal;   // o lobo temporal desce na lateral
+      if (d[2] * lado > .25) {   // fissura lateral (Sylvius) e sulco central: faixas vazias na face de fora
+        if (p[0] > -.26 && p[0] < .2 && Math.abs(p[1] - (-.08 + .32 * (p[0] + .24))) < .02) return null;
+        if (p[1] > -.05 && Math.abs(p[0] - (-.02 - .22 * (.36 - p[1]))) < .016) return null;
       }
-      return r;
-    };
-    const curvaAberta = (ctl, n = 12) => curvaFechada(ctl, n).slice(0, (ctl.length - 1) * n);
-    // córtex: polo frontal à esquerda, occipital à direita, lobo temporal embaixo com a ponta separada pelo sulco lateral
-    const CORTEX = curvaFechada([[.06, .46], [.075, .33], [.13, .21], [.23, .12], [.36, .065], [.5, .05], [.64, .065], [.76, .115],
-      [.86, .2], [.93, .31], [.955, .42], [.935, .52], [.88, .59], [.79, .62], [.7, .645], [.63, .7], [.55, .745], [.45, .765],
-      [.36, .745], [.3, .7], [.27, .645], [.255, .6], [.205, .595], [.13, .575], [.085, .53]]);
-    const CEREBELO = curvaFechada([[.63, .7], [.7, .655], [.8, .635], [.89, .655], [.93, .71], [.9, .775], [.81, .815], [.71, .81], [.645, .77]]);
-    const TRONCO = curvaFechada([[.55, .7], [.63, .69], [.66, .75], [.655, .81], [.64, .87], [.645, .985], [.592, .985], [.586, .88], [.565, .83], [.548, .77]]);   // com a ponte (volume na frente)
-    const LATERAL = curvaAberta([[.25, .6], [.33, .56], [.43, .515], [.53, .48], [.62, .44], [.66, .405]]);   // fissura de Sylvius
-    const CENTRAL = curvaAberta([[.53, .055], [.515, .14], [.5, .22], [.485, .3], [.47, .38], [.455, .47]]);   // sulco central
-    const FOLHAS = Array.from({ length: 16 }, (_, k) => Array.from({ length: 41 }, (_, i) => {   // lâminas do cerebelo: arcos empilhados
-      const x = .6 + i / 40 * .36, u = (x - .79) / .17;
-      return [x, .66 + k * .0105 + .05 * u * u - .004 * Math.sin(u * 9 + k)];
-    }));
-    const dentroDe = (poli, x, y) => {
-      let d = false;
-      for (let i = 0, j = poli.length - 1; i < poli.length; j = i++) {
-        const [xi, yi] = poli[i], [xj, yj] = poli[j];
-        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) d = !d;
+      return p;
+    }
+    const nrm = (v) => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    function particula() {   // cerebelo, tronco e volume (o córtex é feito antes, em trilhas)
+      const q = sorte();
+      if (q < .45) {   // cerebelo: lâminas horizontais
+        const d = direcao(); if (d[1] > .3 && sorte() < .7) return null;
+        const p = noElipsoide([.3, -.3, 0], [.17, .11, .3], d);
+        if (Math.sin(p[1] * 130 + p[0] * 25) < .1) return null;
+        return p;
       }
-      return d;
-    };
-    const NEURONIOS = [];
-    while (NEURONIOS.length < 150) { const x = sorte(), y = sorte(); if (dentroDe(CORTEX, x, y)) NEURONIOS.push([x, y, sorte() * TAU, .5 + sorte()]); }
-
-    // giros do córtex: reação-difusão (Gray-Scott) dentro do contorno dá o labirinto de dobras do cérebro.
-    // Calculado aos poucos (alguns passos por quadro) e guardado: o cérebro "se forma" na primeira abertura.
-    const GR = { W: 230, H: 190, x0: .03, y0: .02, passo: .0042 };   // grade cobre x .03–.996, y .02–.818
-    const pregas = (() => {
-      const { W, H } = GR, N = W * H, M = new Uint8Array(N);
-      const m = document.createElement('canvas'); m.width = W; m.height = H;
-      const g = m.getContext('2d'), em = (p) => [(p[0] - GR.x0) / GR.passo, (p[1] - GR.y0) / GR.passo];
-      g.fillStyle = '#fff'; g.beginPath(); CORTEX.forEach((p, i) => (i ? g.lineTo(...em(p)) : g.moveTo(...em(p)))); g.fill();
-      g.strokeStyle = '#000'; g.lineWidth = 2.2; g.lineCap = 'round';   // sulcos principais: as dobras se alinham a eles
-      for (const c of [LATERAL, CENTRAL]) { g.beginPath(); c.forEach((p, i) => (i ? g.lineTo(...em(p)) : g.moveTo(...em(p)))); g.stroke(); }
-      const px = g.getImageData(0, 0, W, H).data;
-      for (let i = 0; i < N; i++) M[i] = px[i * 4] > 128 ? 1 : 0;
-      let A = new Float32Array(N).fill(1), B = new Float32Array(N), A2 = new Float32Array(N).fill(1), B2 = new Float32Array(N);
-      for (let k = 0; k < 260; k++) {   // sementes em blocos (ponto solto some na difusão)
-        const cx = 2 + (sorte() * (W - 6) | 0), cy = 2 + (sorte() * (H - 6) | 0);
-        for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) { const i = (cy + dy) * W + cx + dx; if (M[i]) { B[i] = 1; A[i] = .5; } }
+      if (q < .65) {   // tronco, com a ponte mais larga em cima
+        const t = sorte(), a = sorte() * TAU, r = .05 * (1 + .45 * Math.max(0, 1 - t * 3.5));
+        return [.11 + .06 * t + Math.cos(a) * r * .8, -.22 - .4 * t, Math.sin(a) * r];
       }
-      const img = document.createElement('canvas'); img.width = W; img.height = H;
-      const ig = img.getContext('2d'), dados = ig.createImageData(W, H);
-      let feitos = 0; const TOTAL = 2400;
-      function pintar() {   // borda das dobras = linha branca; crista do giro = brilho leve
-        const d = dados.data;
-        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-          const i = y * W + x, o = i * 4;
-          if (!M[i]) { d[o + 3] = 0; continue; }
-          const gr = Math.abs(B[i + 1] - B[i - 1]) + Math.abs(B[i + W] - B[i - W]);
-          const a = Math.min(1, gr * 5.5) * .9 + Math.max(0, .22 - B[i]) * .6;
-          d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = Math.min(255, a * 255);
-        }
-        ig.putImageData(dados, 0, 0);
+      const d = direcao(), p = noElipsoide([0, .06, 0], [.42, .27, .34], d), k = Math.cbrt(sorte());   // volume
+      return [p[0] * k, p[1] * k, p[2] * k, 1];
+    }
+    let n = 0;
+    const guardar = (p) => { P[n * 3] = p[0]; P[n * 3 + 1] = p[1] + .12; P[n * 3 + 2] = p[2]; PV[n] = p[3] ? 1 : 0; n++; };   // +.12: centro em y=0
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    while (n < N * .72) {   // giros: trilhas que andam pela superfície virando um pouco a cada passo
+      const lado = sorte() < .5 ? -1 : 1;
+      let d = direcao(), t = nrm([-d[2], 0, d[0]]);
+      const passos = 30 + (sorte() * 50 | 0);
+      for (let k = 0; k < passos && n < N * .72; k++) {
+        const v = (sorte() - .5) * 1.25, c = [d[1] * t[2] - d[2] * t[1], d[2] * t[0] - d[0] * t[2], d[0] * t[1] - d[1] * t[0]];
+        t = nrm([t[0] * Math.cos(v) + c[0] * Math.sin(v), t[1] * Math.cos(v) + c[1] * Math.sin(v), t[2] * Math.cos(v) + c[2] * Math.sin(v)]);
+        d = nrm([d[0] + t[0] * .017, d[1] + t[1] * .017, d[2] + t[2] * .017]);
+        const td = dot(t, d); t = nrm([t[0] - d[0] * td, t[1] - d[1] * td, t[2] - d[2] * td]);
+        const p = corticePonto(d, lado);
+        if (p) guardar([p[0] + (sorte() - .5) * .006, p[1] + (sorte() - .5) * .006, p[2] + (sorte() - .5) * .006]);
       }
-      return {
-        img,
-        pronto: () => feitos >= TOTAL,
-        avancar(n) {
-          if (feitos >= TOTAL) return false;
-          for (let it = 0; it < n && feitos < TOTAL; it++, feitos++) {
-            for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-              const i = y * W + x;
-              if (!M[i]) { A2[i] = 1; B2[i] = 0; continue; }
-              const a = A[i], b = B[i];
-              const la = .2 * (A[i - 1] + A[i + 1] + A[i - W] + A[i + W]) + .05 * (A[i - W - 1] + A[i - W + 1] + A[i + W - 1] + A[i + W + 1]) - a;
-              const lb = .2 * (B[i - 1] + B[i + 1] + B[i - W] + B[i + W]) + .05 * (B[i - W - 1] + B[i - W + 1] + B[i + W - 1] + B[i + W + 1]) - b;
-              const abb = a * b * b;
-              A2[i] = a + la - abb + .055 * (1 - a); B2[i] = b + .5 * lb + abb - .117 * b;
-            }
-            [A, A2] = [A2, A]; [B, B2] = [B2, B];
-          }
-          pintar();
-          return true;
-        },
-      };
-    })();
-    const halos = new Map();
-    function halo(cor) {   // brilho pronto por cor (desenhar imagem é mais leve que shadowBlur em cada ponto)
-      if (halos.has(cor)) return halos.get(cor);
+    }
+    while (n < N) { const p = particula(); if (p) guardar(p); }
+    function naSuperficie(alvo, usados) {   // partícula de superfície mais perto do alvo (memória fica "presa" no cérebro)
+      let melhor = -1, dist = Infinity;
+      for (let i = 0; i < N; i++) {
+        if (PV[i] || usados?.has(i)) continue;
+        const d = (P[i * 3] - alvo[0]) ** 2 + (P[i * 3 + 1] - alvo[1]) ** 2 + (P[i * 3 + 2] - alvo[2]) ** 2;
+        if (d < dist) { dist = d; melhor = i; }
+      }
+      usados?.add(melhor);
+      return [P[melhor * 3], P[melhor * 3 + 1], P[melhor * 3 + 2]];
+    }
+    REG.forEach((g, k) => { g.p = naSuperficie([g.alvo[0], g.alvo[1] + .12, g.alvo[2]]); });
+    for (let i = 0; i < N; i++) {   // cada partícula de superfície pertence à região mais perto (para acender em bloco)
+      if (PV[i]) continue;
+      let m = 255, dm = .2 ** 2;
+      REG.forEach((g, k) => { const d = (P[i * 3] - g.p[0]) ** 2 + (P[i * 3 + 1] - g.p[1]) ** 2 + (P[i * 3 + 2] - g.p[2]) ** 2; if (d < dm) { dm = d; m = k; } });
+      PR[i] = m;
+    }
+    const brilho = (() => {   // halo branco pronto (imagem é bem mais leve que shadowBlur)
       const b = document.createElement('canvas'); b.width = b.height = 64;
       const g = b.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0, cor); gr.addColorStop(.3, cor + '55'); gr.addColorStop(1, cor + '00');
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); halos.set(cor, b); return b;
-    }
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return b;
+    })();
 
     // ── dados: memória, regras, atalhos, receitas, correções e rotina viram pontos ──
     const semAcento = (t) => t.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -1546,11 +1525,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     function dados() {
       const antes = new Map(pts.map((p) => [p.chave + '|' + p.texto, p]));
       pts = itens();
-      for (const g of REG) {   // espiral dentro da região: o mais antigo no centro
+      const usados = new Set();
+      for (const g of REG) {   // espiral em volta do centro da região, presa na superfície do cérebro
         const m = pts.filter((p) => p.reg === g.id);
         m.forEach((p, j) => {
-          const k = g.r * .92 * Math.sqrt((j + .5) / m.length), a = j * 2.39996 + g.c[0] * 9;
-          p.p = m.length === 1 ? g.c : [g.c[0] + Math.cos(a) * k, g.c[1] + Math.sin(a) * k * .82];
+          const k = g.r * Math.sqrt((j + .5) / Math.max(m.length, 1)), a = j * 2.39996;
+          p.p = m.length === 1 ? g.p : naSuperficie([g.p[0] + Math.cos(a) * k, g.p[1] + Math.sin(a) * k * .8, g.p[2]], usados);
           const v = antes.get(p.chave + '|' + p.texto); p.flash = v ? v.flash : 0;
           p.nova = memNovas.has(chaveMem(p.chave, p.texto));
         });
@@ -1595,8 +1575,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       achou = { pontos: new Set(achados), regioes: new Set(achados.map((p) => p.reg)), ate: performance.now() + 6000, termos };
       $('cb-busca').textContent = 'Procurando: ' + termos.join(', ') + ' → ' + (achados.length ? achados.length + (achados.length > 1 ? ' lembranças' : ' lembrança') : 'nada guardado sobre isso');
       if (calmo) setTimeout(pinta, 6100);
-      else if (achados.length) achados.forEach((p, k) => pulsos.push({ de: TALAMO, para: p, t: -k * .12, vel: 1.1, cor: DE[p.reg].cor, busca: true }));
-      else for (let k = 0; k < 6; k++) { const n = NEURONIOS[sorte() * NEURONIOS.length | 0]; pulsos.push({ de: TALAMO, para: { p: n }, t: -k * .08, vel: 1, cor: '#ffffff' }); }
+      else if (achados.length) achados.forEach((p, k) => pulsos.push({ de: CENTRO, para: p, t: -k * .12, vel: 1.1, busca: true }));
+      else for (let k = 0; k < 8; k++) { const i = sorte() * N | 0; pulsos.push({ de: CENTRO, para: { p: [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]] }, t: -k * .08, vel: 1 }); }
       pinta();
     }
     function eventos(novos) {
@@ -1605,152 +1585,150 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       }
     }
 
-    // ── vista ──
+    // ── vista: giro como o globo do mapa ──
     function medir() {
       const r = tela.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-      larg = r.width; alt = r.height; tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr); vista = null;
+      larg = r.width; alt = r.height; tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr); centro = null;
     }
-    function enquadrar(dt) {
+    function olharPara(p) {
+      alvoG = { yaw: Math.atan2(-p[0], p[2]), pitch: Math.max(-.6, Math.min(.6, Math.atan2(p[1], Math.hypot(p[0], p[2])) * .6)) };
+      mexeuEm = performance.now();
+    }
+    function mover(dt) {
+      const k = calmo || !dt ? 1 : Math.min(1, dt * 4);
+      if (alvoG) {
+        const d = ((alvoG.yaw - giro.yaw) % TAU + TAU * 1.5) % TAU - Math.PI;
+        giro.yaw += d * k; giro.pitch += (alvoG.pitch - giro.pitch) * k;
+        if (Math.abs(d) < .002 && Math.abs(alvoG.pitch - giro.pitch) < .002 && (sel || regSel)) alvoG = { ...giro };
+        else if (Math.abs(d) < .002) alvoG = null;
+      } else if (!calmo && !sel && !regSel && !gesto && performance.now() - mexeuEm > 3500) giro.yaw += dt * (pensando() ? .3 : .12);
+      z += (alvoZ - z) * k;
       const ficha = !$('cb-ficha').hidden, cel = larg < 700;
       const L = ficha && !cel ? larg - Math.min(larg * .36, 400) - 16 : larg, A = ficha && cel ? alt * .5 : alt;
-      const a = { cx: L / 2, cy: A / 2, s: Math.min(L / .92, A / .95) * alvoZ };
-      const k = !vista || calmo || !dt ? 1 : Math.min(1, dt * 6);
-      vista = vista ? { cx: vista.cx + (a.cx - vista.cx) * k, cy: vista.cy + (a.cy - vista.cy) * k, s: vista.s + (a.s - vista.s) * k } : a;
-      foco = [foco[0] + (alvoF[0] - foco[0]) * k, foco[1] + (alvoF[1] - foco[1]) * k];
+      const a = { x: L / 2, y: A / 2, s: Math.min(L / 1.15, A / 1.15) };
+      centro = !centro || calmo || !dt ? a : { x: centro.x + (a.x - centro.x) * k, y: centro.y + (a.y - centro.y) * k, s: centro.s + (a.s - centro.s) * k };
     }
-    const X = (p) => vista.cx + (p[0] - foco[0]) * vista.s, Y = (p) => vista.cy + (p[1] - foco[1]) * vista.s;
-    const trilha = (lista, fechar) => { ctx.beginPath(); lista.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)))); if (fechar) ctx.closePath(); };
-    const curva = (a, b, t) => {   // ligação: curva que sobe em direção ao meio do cérebro
-      const m = [(a[0] + b[0]) / 2 + (.5 - (a[0] + b[0]) / 2) * .25, (a[1] + b[1]) / 2 - .05];
-      const u = 1 - t; return [u * u * a[0] + 2 * u * t * m[0] + t * t * b[0], u * u * a[1] + 2 * u * t * m[1] + t * t * b[1]];
-    };
-    const raioP = (p) => Math.min(7, Math.max(3, vista.s / 220)) * (1 + Math.min(p.grau || 0, 4) * .08);
+    let T = null;
+    function proj(x, y, zz) {   // perspectiva leve: o que está na frente fica um pouco maior
+      const x1 = x * T.cy + zz * T.sy, z1 = -x * T.sy + zz * T.cy;
+      const y2 = y * T.cp - z1 * T.sp, z2 = y * T.sp + z1 * T.cp, k = 1 / (1 - z2 * .3);
+      return [centro.x + x1 * centro.s * z * k, centro.y - y2 * centro.s * z * k, z2];
+    }
+    const raioP = () => Math.min(6, Math.max(3, centro.s * z / 200));
 
     function efeitos(dt) {
-      for (const p of pts) p.flash = Math.max(0, p.flash - dt * (achou && achou.pontos.has(p) && achou.ate > performance.now() ? .15 : 1.4));
+      const agora = performance.now();
+      for (const p of pts) p.flash = Math.max(0, p.flash - dt * (achou && achou.pontos.has(p) && achou.ate > agora ? .15 : 1.4));
       const vivos = [];
       for (const q of pulsos) {
         q.t += q.vel * dt;
         if (q.t < 1) { vivos.push(q); continue; }
         if (q.para.texto != null) {
           q.para.flash = 1;
-          if (q.busca) for (const l of ligs) if (l.a === q.para || l.b === q.para) vivos.push({ de: q.para.p, para: l.a === q.para ? l.b : l.a, t: 0, vel: .9, cor: q.cor, curvo: true });
+          if (q.busca) for (const l of ligs) if (l.a === q.para || l.b === q.para) vivos.push({ de: q.para.p, para: l.a === q.para ? l.b : l.a, t: 0, vel: .9 });
         }
       }
-      pulsos = vivos.slice(-160);
-      acum += dt * (pensando() ? 2.6 : .9);
+      pulsos = vivos.slice(-120);
+      acum += dt * (pensando() ? 2.4 : .8);
       for (; acum >= 1; acum--) {
         const l = ligs[sorte() * ligs.length | 0];
-        if (l) { const ida = sorte() < .5; pulsos.push({ de: (ida ? l.a : l.b).p, para: ida ? l.b : l.a, t: 0, vel: .5 + sorte() * .4, cor: DE[(ida ? l.a : l.b).reg].cor, curvo: true }); }
-        else if (pts.length) { const p = pts[sorte() * pts.length | 0]; pulsos.push({ de: TALAMO, para: p, t: 0, vel: .6, cor: DE[p.reg].cor }); }
+        if (l) { const ida = sorte() < .5; pulsos.push({ de: (ida ? l.a : l.b).p, para: ida ? l.b : l.a, t: 0, vel: .5 + sorte() * .4 }); }
+        else if (pts.length) pulsos.push({ de: CENTRO, para: pts[sorte() * pts.length | 0], t: 0, vel: .6 });
       }
     }
 
     function desenhar(ts = performance.now()) {
-      if ($('cerebro').hidden || !vista) return;
-      const dpr = devicePixelRatio || 1, s = vista.s;
+      if ($('cerebro').hidden || $('cb-p-cerebro').hidden || !centro) return;
+      const dpr = devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, larg, alt);
+      T = { cy: Math.cos(giro.yaw), sy: Math.sin(giro.yaw), cp: Math.cos(giro.pitch), sp: Math.sin(giro.pitch) };
       const buscando = achou && achou.ate > ts, focoP = sel || sobre;
-      const perto = focoP ? new Set([focoP, ...ligs.filter((l) => l.a === focoP || l.b === focoP).map((l) => (l.a === focoP ? l.b : l.a))]) : null;
+      const acesas = new Set(); REG.forEach((g, k) => { if (regSel === g || (buscando && achou.regioes.has(g.id)) || (focoP && focoP.reg === g.id)) acesas.add(k); });
+      const pulso = calmo ? 1 : .8 + .2 * Math.sin(ts / 220);
 
-      // corpo do cérebro: volume cinza, dobras brancas e contorno que brilha (mesmo tema do núcleo e do mapa)
-      if (!pregas.pronto()) { pregas.avancar(calmo ? 2400 : 90); if (calmo) setTimeout(pinta, 0); }
-      const vol = ctx.createRadialGradient(X([.4, .28]), Y([.4, .28]), s * .03, X([.5, .42]), Y([.5, .42]), s * .55);
-      vol.addColorStop(0, 'rgba(60,60,60,.55)'); vol.addColorStop(.6, 'rgba(22,22,22,.6)'); vol.addColorStop(1, 'rgba(6,6,6,.7)');
-      const contorno = (forca) => { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 16; ctx.strokeStyle = `rgba(255,255,255,${forca})`; ctx.lineWidth = 1.5; ctx.stroke(); };
-      ctx.save();   // cerebelo e tronco ficam atrás do córtex: desenha só o que está fora dele
-      ctx.beginPath(); ctx.rect(0, 0, larg, alt); CORTEX.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)))); ctx.closePath(); ctx.clip('evenodd');
-      ctx.fillStyle = vol;
-      trilha(TRONCO, true); ctx.fill(); contorno(.6);
-      trilha(CEREBELO, true); ctx.fill(); contorno(.75);
-      ctx.save(); trilha(CEREBELO, true); ctx.clip();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.shadowBlur = 0;
-      FOLHAS.forEach((f, k) => { ctx.globalAlpha = k % 3 ? .22 : .42; trilha(f); ctx.stroke(); });
-      ctx.restore(); ctx.restore();
-      ctx.save(); ctx.fillStyle = vol; trilha(CORTEX, true); ctx.fill(); ctx.restore();
-      // dobras: a imagem pequena esticada vira linha suave; uma cópia maior e fraca faz o brilho
-      ctx.save(); trilha(CORTEX, true); ctx.clip();
-      ctx.imageSmoothingEnabled = true;
-      const gx = X([GR.x0, GR.y0]), gy = Y([GR.x0, GR.y0]), gw = GR.W * GR.passo * s, gh = GR.H * GR.passo * s;
-      ctx.globalAlpha = .25; ctx.filter !== undefined && (ctx.filter = 'blur(3px)'); ctx.drawImage(pregas.img, gx, gy, gw, gh);
-      ctx.filter !== undefined && (ctx.filter = 'none');
-      ctx.globalAlpha = (pensando() && !calmo ? .47 + .08 * Math.sin(ts / 300) : .4); ctx.drawImage(pregas.img, gx, gy, gw, gh);
-      // sombra perto da borda: dá volume de esfera
-      const borda = ctx.createRadialGradient(X([.5, .4]), Y([.5, .4]), s * .25, X([.5, .4]), Y([.5, .4]), s * .55);
-      borda.addColorStop(0, 'rgba(0,0,0,0)'); borda.addColorStop(1, 'rgba(0,0,0,.45)');
-      ctx.globalAlpha = 1; ctx.fillStyle = borda; ctx.fillRect(0, 0, larg, alt);
-      ctx.restore();
-      ctx.save(); trilha(CORTEX, true); contorno(.85); ctx.restore();
-      ctx.save(); ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';   // sulcos principais, mais fundos
-      for (const c of [LATERAL, CENTRAL]) { ctx.globalAlpha = .9; ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(0,0,0,.8)'; trilha(c); ctx.stroke();
-        ctx.globalAlpha = .55; ctx.lineWidth = 1.1; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
-      ctx.restore();
+      // brilho atrás do cérebro
+      const S = centro.s * z, aura = ctx.createRadialGradient(centro.x, centro.y, S * .1, centro.x, centro.y, S * .75);
+      aura.addColorStop(0, `rgba(255,255,255,${pensando() ? .09 : .06})`); aura.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = aura; ctx.fillRect(0, 0, larg, alt);
 
-      // regiões: brilho suave; acende na busca ou quando escolhida
-      for (const g of REG) {
-        const ativa = (buscando && achou.regioes.has(g.id)) || regSel === g || (focoP && focoP.reg === g.id);
-        const pulso = calmo ? 1 : .75 + .25 * Math.sin(ts / 260);
-        ctx.globalAlpha = ativa ? .45 * pulso : buscando && !achou.pontos.size ? .18 * pulso : 0;
-        const t = s * g.r * 2.6; if (ctx.globalAlpha) ctx.drawImage(halo('#ffffff'), X(g.c) - t, Y(g.c) - t, t * 2, t * 2);
-      }
-
-      // faíscas de fundo (decoração) piscando
+      // partículas: projeta uma vez e desenha em poucos lotes (por profundidade), como o globo do mapa
+      for (let i = 0; i < N; i++) { const q = proj(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); PX[i] = q[0]; PY[i] = q[1]; PZ[i] = q[2]; }
+      const tam = Math.max(1.1, Math.min(2, S / 480));
       ctx.fillStyle = '#ffffff';
-      for (const [x, y, f, v] of NEURONIOS) {
-        ctx.globalAlpha = calmo ? .2 : .08 + .3 * (.5 + .5 * Math.sin(ts / 700 * v + f)) * (pensando() ? 1.4 : 1);
-        ctx.fillRect(X([x, y]), Y([x, y]), 1.4, 1.4);
+      for (let b = 0; b < 4; b++) {
+        ctx.globalAlpha = [.1, .25, .55, .95][b] * (focoP || regSel ? .6 : 1);
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          if (acesas.has(PR[i])) continue;
+          const zb = PZ[i] < -.15 ? 0 : PZ[i] < .05 ? 1 : PZ[i] < .2 ? 2 : 3;
+          if ((PV[i] ? 0 : zb) !== b) continue;
+          ctx.rect(PX[i], PY[i], tam, tam);
+        }
+        ctx.fill();
+      }
+      if (acesas.size) {   // região ativa acende em bloco
+        ctx.globalAlpha = .95 * pulso; ctx.beginPath();
+        for (let i = 0; i < N; i++) if (acesas.has(PR[i]) && PZ[i] > -.2) ctx.rect(PX[i] - .3, PY[i] - .3, tam + .8, tam + .8);
+        ctx.fill();
+        ctx.globalAlpha = .22 * pulso;
+        for (let i = 0; i < N; i += 3) if (acesas.has(PR[i]) && PZ[i] > 0) { const h = 7 * tam; ctx.drawImage(brilho, PX[i] - h, PY[i] - h, h * 2, h * 2); }
       }
 
+      // memórias projetadas
+      for (const p of pts) { const q = proj(...p.p); p.X = q[0]; p.Y = q[1]; p.Z = q[2]; }
       // ligações
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
       for (const l of ligs) {
-        const destaque = (perto && perto.has(l.a) && perto.has(l.b) && (l.a === focoP || l.b === focoP)) || (buscando && (achou.pontos.has(l.a) || achou.pontos.has(l.b)));
-        ctx.globalAlpha = destaque ? .75 : focoP ? .06 : .2; ctx.strokeStyle = '#ffffff';
-        trilha(Array.from({ length: 13 }, (_, i) => curva(l.a.p, l.b.p, i / 12))); ctx.stroke();
+        const destaque = (focoP && (l.a === focoP || l.b === focoP)) || (buscando && (achou.pontos.has(l.a) || achou.pontos.has(l.b)));
+        ctx.globalAlpha = destaque ? .8 : focoP ? .05 : .16 * Math.min(1, .5 + (l.a.Z + l.b.Z));
+        ctx.beginPath(); ctx.moveTo(l.a.X, l.a.Y); ctx.lineTo(l.b.X, l.b.Y); ctx.stroke();
       }
-
       // impulsos com rastro
       for (const q of pulsos) {
         if (q.t < 0) continue;
         for (let k = 4; k >= 0; k--) {
           const t = q.t - k * .035; if (t < 0) continue;
-          const p = q.curvo ? curva(q.de, q.para.p, t) : [q.de[0] + (q.para.p[0] - q.de[0]) * t, q.de[1] + (q.para.p[1] - q.de[1]) * t];
-          const z = (q.busca ? 11 : 7) - k * 1.2;
-          ctx.globalAlpha = (1 - k / 5) * (q.busca ? 1 : .7); ctx.drawImage(halo(q.cor), X(p) - z, Y(p) - z, z * 2, z * 2);
+          const a = q.de, b = q.para.p, s = proj(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+          const h = (q.busca ? 10 : 6) - k * 1.1;
+          ctx.globalAlpha = (1 - k / 5) * (q.busca ? 1 : .6) * (s[2] > -.2 ? 1 : .4); ctx.drawImage(brilho, s[0] - h, s[1] - h, h * 2, h * 2);
         }
       }
-
-      // pontos: halo + núcleo; achados na busca, novos e escolhido com anel
-      for (const p of pts) {
-        const g = DE[p.reg], r = raioP(p), apagado = (perto && !perto.has(p)) || (regSel && regSel !== g) ? .3 : 1;
-        const aceso = buscando && achou.pontos.has(p), z = r * (3.2 + p.flash * 2.5 + (aceso ? 1.5 : 0));
-        ctx.globalAlpha = .85 * apagado; ctx.fillStyle = '#000000';   // fundo escuro separa o ponto das dobras
-        ctx.beginPath(); ctx.arc(X(p.p), Y(p.p), r + 3.5, 0, TAU); ctx.fill();
-        ctx.globalAlpha = Math.min(1, (.55 + p.flash * .45 + (aceso ? .4 : 0)) * apagado);
-        ctx.drawImage(halo(g.cor), X(p.p) - z, Y(p.p) - z, z * 2, z * 2);
-        ctx.globalAlpha = apagado; ctx.fillStyle = aceso || p === focoP ? '#ffffff' : g.cor;
-        ctx.beginPath(); ctx.arc(X(p.p), Y(p.p), r, 0, TAU); ctx.fill();
+      // pontos: os de trás mais fracos; achados, novos e escolhido com anel
+      const r = raioP();
+      for (const p of [...pts].sort((a, b) => a.Z - b.Z)) {
+        const fundo = p.Z < -.1 ? .35 : 1, aceso = buscando && achou.pontos.has(p);
+        const apagado = ((focoP && p !== focoP && !ligs.some((l) => (l.a === focoP && l.b === p) || (l.b === focoP && l.a === p))) || (regSel && regSel.id !== p.reg)) ? .35 : 1;
+        const h = r * (3 + p.flash * 2.5 + (aceso ? 1.8 : 0));
+        ctx.globalAlpha = Math.min(1, (.5 + p.flash * .5 + (aceso ? .4 : 0)) * apagado * fundo);
+        ctx.drawImage(brilho, p.X - h, p.Y - h, h * 2, h * 2);
+        ctx.globalAlpha = apagado * fundo; ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(p.X, p.Y, r * (p.Z > 0 ? 1 : .8), 0, TAU); ctx.fill();
         if (p === sel || aceso || p.nova) {
           ctx.strokeStyle = p.nova && !aceso && p !== sel ? '#ffd36b' : '#ffffff'; ctx.lineWidth = 1.3;
-          ctx.globalAlpha = p === sel ? 1 : .5 + .5 * (calmo ? 1 : Math.abs(Math.sin(ts / 300)));
-          ctx.beginPath(); ctx.arc(X(p.p), Y(p.p), r + 5, 0, TAU); ctx.stroke();
+          ctx.globalAlpha = (p === sel ? 1 : .5 + .5 * (calmo ? 1 : Math.abs(Math.sin(ts / 300)))) * fundo;
+          ctx.beginPath(); ctx.arc(p.X, p.Y, r + 5, 0, TAU); ctx.stroke();
         }
       }
-
-      // nomes das regiões (e a função quando há espaço)
-      ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-      for (const g of REG) {
-        const x = X(g.c), y = Y([g.c[0], g.c[1] - g.r * .95]) - 4, ativa = regSel === g || (buscando && achou.regioes.has(g.id));
-        ctx.font = '600 11px "SF Mono", Menlo, monospace'; ctx.textBaseline = 'bottom';
-        ctx.globalAlpha = ativa ? 1 : .8; ctx.lineWidth = 3; ctx.fillStyle = ativa ? '#ffffff' : '#d6d6d6';
-        ctx.strokeText(g.nome.toUpperCase(), x, y); ctx.fillText(g.nome.toUpperCase(), x, y);
-      }
-      // texto do ponto em foco (ou sob o mouse)
-      if (focoP) {
+      // rótulos das regiões (só as de frente), com um fio até o ponto, como nas referências
+      ctx.font = '600 11px "SF Mono", Menlo, monospace'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.textAlign = 'left';
+      const feitos = [];
+      REG.map((g, k) => ({ g, k, q: proj(...g.p) })).filter((o) => o.q[2] > -.05 && !(focoP && focoP.reg === o.g.id)).sort((a, b) => b.q[2] - a.q[2]).forEach(({ g, k, q }) => {
+        const n = pts.filter((p) => p.reg === g.id).length, txt = g.nome.toUpperCase() + ' · ' + n;
+        const w = ctx.measureText(txt).width, x = Math.min(larg - w - 8, q[0] + 18), y = q[1] - 16;
+        const caixa = [x - 3, y - 8, w + 6, 16];
+        if (feitos.some((o) => caixa[0] < o[0] + o[2] && o[0] < caixa[0] + caixa[2] && caixa[1] < o[1] + o[3] && o[1] < caixa[1] + caixa[3])) return;
+        feitos.push(caixa);
+        const ativa = acesas.has(k), a = Math.min(1, (q[2] + .05) * 4) * (ativa ? 1 : .8);
+        ctx.globalAlpha = a * .6; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(x - 4, y); ctx.stroke();
+        ctx.globalAlpha = a; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.strokeText(txt, x, y);
+        ctx.fillStyle = ativa ? '#ffffff' : '#d6d6d6'; ctx.fillText(txt, x, y);
+      });
+      if (focoP) {   // texto do ponto em foco
         const t = focoP.texto.length > 60 ? focoP.texto.slice(0, 59) + '…' : focoP.texto;
-        ctx.font = '12px "SF Mono", Menlo, monospace'; ctx.textBaseline = 'top'; ctx.globalAlpha = 1;
-        const x = Math.min(larg - ctx.measureText(t).width / 2 - 6, Math.max(ctx.measureText(t).width / 2 + 6, X(focoP.p))), y = Y(focoP.p) + raioP(focoP) + 8;
-        ctx.lineWidth = 3; ctx.strokeText(t, x, y); ctx.fillStyle = '#ffffff'; ctx.fillText(t, x, y);
+        ctx.font = '12px "SF Mono", Menlo, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.globalAlpha = 1;
+        const w = ctx.measureText(t).width / 2, x = Math.min(larg - w - 6, Math.max(w + 6, focoP.X)), y = focoP.Y + r + 9;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.strokeText(t, x, y); ctx.fillStyle = '#ffffff'; ctx.fillText(t, x, y);
       }
       ctx.globalAlpha = 1;
       if (!buscando && achou && $('cb-busca').textContent) $('cb-busca').textContent = '';
@@ -1758,14 +1736,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
     function ciclo(ts) {
       quadro = 0;
-      if ($('cerebro').hidden) return;
+      if ($('cerebro').hidden || $('cb-p-cerebro').hidden) return;   // fechado ou na aba LISTA: não gasta nada
       const dt = Math.min(.05, ultimo ? (ts - ultimo) / 1000 : .016); ultimo = ts;
-      enquadrar(dt); efeitos(dt); desenhar(ts);
+      mover(dt); efeitos(dt); desenhar(ts);
       quadro = requestAnimationFrame(ciclo);
     }
     function pinta() {
-      if ($('cerebro').hidden) return;
-      if (calmo) { enquadrar(0); desenhar(); }
+      if ($('cerebro').hidden || $('cb-p-cerebro').hidden) return;
+      if (calmo) { mover(0); desenhar(); }
       else if (!quadro) { ultimo = 0; quadro = requestAnimationFrame(ciclo); }
     }
 
@@ -1773,7 +1751,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     let modo = null;
     const corpo = () => $('cb-f-corpo');
     function mostrarFicha(titulo) { $('cb-f-tit').textContent = titulo; $('cb-ficha').hidden = false; corpo().replaceChildren(); corpo().scrollTop = 0; }
-    function fecharFicha() { $('cb-ficha').hidden = true; modo = null; sel = null; regSel = null; alvoZ = 1; alvoF = [.5, .53]; chips(); pinta(); }
+    function fecharFicha() { $('cb-ficha').hidden = true; modo = null; sel = null; regSel = null; alvoZ = 1; alvoG = null; mexeuEm = performance.now(); chips(); pinta(); }
     const campo = (rotulo, id, no) => { const l = el('label', 'rotulo', rotulo); l.htmlFor = id; no.id = id; return [l, no]; };
     function seletor(valor, comAuto) {
       const s = el('select');
@@ -1785,7 +1763,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       modo = 'ponto'; sel = p; regSel = null;
       const g = DE[p.reg]; mostrarFicha(g.nome.toUpperCase());
       const tag = el('span', 'tag', ({ memoria: 'MEMÓRIA', regras: 'REGRA', atalhos: 'ATALHO', receitas: 'RECEITA', correcoes: 'CORREÇÃO', rotina: 'ROTINA' })[p.chave]);
-      tag.style.color = g.cor; tag.style.borderColor = g.cor; corpo().append(tag);
+      corpo().append(tag);
       const edita = p.chave === 'memoria' || p.chave === 'regras';
       let txt = null, reg = null;
       if (edita) {
@@ -1815,9 +1793,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       const viz = ligs.filter((l) => l.a === p || l.b === p).map((l) => (l.a === p ? l.b : l.a));
       if (viz.length) {
         corpo().append(el('div', 'rotulo', 'LIGADA A (' + viz.length + ')'));
-        for (const v of viz) { const b = botao('', 'mlink', () => ficharPonto(v)); const i = el('i'); i.style.background = DE[v.reg].cor; b.append(i, v.texto, el('span', '', DE[v.reg].nome)); corpo().append(b); }
+        for (const v of viz) { const b = botao('', 'mlink', () => ficharPonto(v)); b.append(el('i'), v.texto, el('span', '', DE[v.reg].nome)); corpo().append(b); }
       }
-      alvoF = [p.p[0], p.p[1]]; alvoZ = Math.max(alvoZ, 1.25);
+      olharPara(p.p); alvoZ = Math.max(alvoZ, 1.25);
       if (!calmo) p.flash = 1;
       chips(); pinta();
       if (focar) (txt || $('cb-f-fechar')).focus({ preventScroll: true });
@@ -1828,8 +1806,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       corpo().append(el('div', 'mn-cam', g.desc));
       const m = pts.filter((p) => p.reg === g.id);
       if (!m.length) corpo().append(el('div', 'vazio', 'Nada aqui ainda.'));
-      for (const p of m) { const b = botao('', 'mlink', () => ficharPonto(p)); const i = el('i'); i.style.background = g.cor; b.append(i, p.texto); corpo().append(b); }
-      alvoF = [g.c[0], g.c[1]]; alvoZ = g.r < .06 ? 2.2 : 1.35;
+      for (const p of m) { const b = botao('', 'mlink', () => ficharPonto(p)); b.append(el('i'), p.texto); corpo().append(b); }
+      olharPara(g.p); alvoZ = g.r < .06 ? 1.9 : 1.45;
       chips(); pinta();
       $('cb-f-fechar').focus({ preventScroll: true });
     }
@@ -1861,6 +1839,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     function aba(qual) {
       const cer = qual === 'cerebro';
       $('cb-tab-cerebro').setAttribute('aria-selected', String(cer)); $('cb-tab-lista').setAttribute('aria-selected', String(!cer));
+      $('cb-tab-cerebro').tabIndex = cer ? 0 : -1; $('cb-tab-lista').tabIndex = cer ? -1 : 0;
       $('cb-p-cerebro').hidden = !cer; $('cb-p-lista').hidden = cer;
       if (cer) { medir(); pinta(); } else { desenharMemoria(); }
     }
@@ -1872,31 +1851,51 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     }
     function fechar() { $('cerebro').hidden = true; cancelAnimationFrame(quadro); quadro = 0; $('abre-cerebro').focus(); }
 
-    // ── toque e mouse: tocar abre o ponto; arrastar move quando aproximado; roda dá zoom ──
+    // ── toque e mouse: arrastar gira, pinça/roda dá zoom, tocar abre o ponto ──
     function pontoEm(px, py) {
-      let melhor = null, dist = Infinity;
-      for (const p of pts) { const d = Math.hypot(X(p.p) - px, Y(p.p) - py); if (d < Math.max(14, raioP(p) + 7) && d < dist) { melhor = p; dist = d; } }
+      let melhor = null, nota = Infinity;
+      for (const p of pts) {
+        if (p.X == null) continue;
+        const d = Math.hypot(p.X - px, p.Y - py);
+        if (d < Math.max(14, raioP() + 8) && d - p.Z * 20 < nota) { melhor = p; nota = d - p.Z * 20; }   // empate: o da frente
+      }
       return melhor;
     }
-    tela.addEventListener('pointerdown', (e) => { tela.setPointerCapture(e.pointerId); gesto = { x0: e.offsetX, y0: e.offsetY, f0: [...alvoF], moveu: false }; });
+    tela.addEventListener('pointerdown', (e) => {
+      tela.setPointerCapture(e.pointerId); toques.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); mexeuEm = performance.now();
+      if (toques.size === 2) { const [a, b] = [...toques.values()]; gesto = { pinca: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: alvoZ }; return; }
+      gesto = { x0: e.offsetX, y0: e.offsetY, yaw0: giro.yaw, pitch0: giro.pitch, moveu: false };
+    });
     tela.addEventListener('pointermove', (e) => {
-      if (!gesto) {
-        if (e.pointerType !== 'mouse' || !vista) return;
+      if (!toques.has(e.pointerId)) {
+        if (e.pointerType !== 'mouse' || !centro) return;
         const p = pontoEm(e.offsetX, e.offsetY); tela.classList.toggle('pega', !!p);
         if (p !== sobre) { sobre = p; pinta(); }
         return;
       }
+      toques.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      if (!gesto) return;
+      mexeuEm = performance.now();
+      if (gesto.pinca) { const [a, b] = [...toques.values()]; alvoZ = Math.min(3, Math.max(.6, gesto.z0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0)); pinta(); return; }
       if (Math.hypot(e.offsetX - gesto.x0, e.offsetY - gesto.y0) > 5) gesto.moveu = true;
-      if (gesto.moveu && vista) { alvoF = [gesto.f0[0] - (e.offsetX - gesto.x0) / vista.s, gesto.f0[1] - (e.offsetY - gesto.y0) / vista.s]; pinta(); }
+      if (!gesto.moveu || !centro) return;
+      alvoG = null;
+      giro.yaw = gesto.yaw0 + (e.offsetX - gesto.x0) / (centro.s * .6);
+      giro.pitch = Math.min(1.1, Math.max(-1.1, gesto.pitch0 + (e.offsetY - gesto.y0) / (centro.s * .6)));
+      pinta();
     });
     const soltar = (e) => {
-      if (gesto && !gesto.moveu && e.type === 'pointerup' && vista) { const p = pontoEm(e.offsetX, e.offsetY); if (p) ficharPonto(p); else if (modo === 'ponto') fecharFicha(); }
+      toques.delete(e.pointerId);
+      if (!gesto) return;
+      if (gesto.pinca) { if (!toques.size) gesto = null; return; }
+      if (!gesto.moveu && e.type === 'pointerup' && centro) { const p = pontoEm(e.offsetX, e.offsetY); if (p) ficharPonto(p); else if (modo === 'ponto') fecharFicha(); }
+      if (gesto.moveu && (sel || regSel)) alvoG = { ...giro };   // girou com a ficha aberta: fica onde ele deixou
       gesto = null;
     };
     tela.addEventListener('pointerup', soltar);
     tela.addEventListener('pointercancel', soltar);
     tela.addEventListener('pointerleave', () => { if (sobre) { sobre = null; pinta(); } });
-    tela.addEventListener('wheel', (e) => { e.preventDefault(); alvoZ = Math.min(4, Math.max(.7, alvoZ * Math.exp(-e.deltaY * .0015))); pinta(); }, { passive: false });
+    tela.addEventListener('wheel', (e) => { e.preventDefault(); alvoZ = Math.min(3, Math.max(.6, alvoZ * Math.exp(-e.deltaY * .0015))); mexeuEm = performance.now(); pinta(); }, { passive: false });
 
     $('abre-cerebro').onclick = abrir;
     $('cb-fechar').onclick = fechar;
@@ -1908,9 +1907,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const proxima = $('cb-p-lista').hidden ? 'lista' : 'cerebro'; aba(proxima); $(proxima === 'lista' ? 'cb-tab-lista' : 'cb-tab-cerebro').focus();
     };
-    $('cz-mais').onclick = () => { alvoZ = Math.min(4, alvoZ * 1.3); pinta(); };
-    $('cz-menos').onclick = () => { alvoZ = Math.max(.7, alvoZ / 1.3); pinta(); };
-    $('cz-ajustar').onclick = fecharFicha;
+    $('cz-mais').onclick = () => { alvoZ = Math.min(3, alvoZ * 1.3); pinta(); };
+    $('cz-menos').onclick = () => { alvoZ = Math.max(.6, alvoZ / 1.3); pinta(); };
+    $('cz-ajustar').onclick = () => { fecharFicha(); alvoG = { yaw: -.25, pitch: .12 }; };
     addEventListener('resize', () => { if (!$('cerebro').hidden && !$('cb-p-cerebro').hidden) { medir(); pinta(); } });
     return { dados, eventos, esc: () => (!$('cb-ficha').hidden ? fecharFicha() : fechar()) };
   })();
