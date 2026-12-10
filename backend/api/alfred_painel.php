@@ -10,7 +10,8 @@
  * POST ativar           → pede ao vigia do Mac para abrir o Alfred
  * GET  conversa         → últimos 30 pedidos e se o Mac está online
  * GET  memoria          → memória, regras, atalhos, identidade, rotina, sugestões (com versão)
- * POST memoria_editar {chave, versao_base, op} → apaga/edita memória ou regra, apaga atalho
+ * POST memoria_editar {chave, versao_base, op} → memória: edita/apaga/acrescenta/troca região; regra: edita/apaga;
+ *      atalho e receita: apaga; correção: acrescenta/apaga
  * GET  mapa             → notas do cofre do Obsidian e ligações [[...]] (mapa do cérebro)
  *
  * Só o dono (user_email de config/jarvis.php) usa; outra conta recebe 403.
