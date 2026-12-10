@@ -19,9 +19,10 @@ class AlfredService
     private const SEM_RESPOSTA = 'O Alfred não respondeu a tempo.';
     private const TTL_ENTRADA = 72 * 3600;
     private const PILHAS = ['voce', 'rascunho', 'ignorar'];
-    public const DOCUMENTOS = ['memoria', 'regras', 'identidade', 'rotina', 'atalhos', 'sugestoes'];
+    public const DOCUMENTOS = ['memoria', 'regras', 'identidade', 'rotina', 'atalhos', 'sugestoes', 'receitas', 'correcoes'];
+    public const REGIOES_MEMORIA = ['pessoas', 'preferencias', 'geral'];
     private const TIPOS_AO_VIVO = ['estado', 'voz', 'chamado', 'voce', 'alfred', 'acao', 'ignorado', 'info', 'erro',
-                                   'memoria', 'regra', 'cerebro', 'pedido', 'tarefa', 'convidado'];
+                                   'memoria', 'regra', 'cerebro', 'pedido', 'tarefa', 'convidado', 'lembranca'];
     private const CEREBRO_GUARDA_APAGADO = 86400 * 30;
 
     private PDO $pdo;
@@ -718,6 +719,11 @@ class AlfredService
                 array_splice($lista, $indice(), 1);
                 return $lista;
             case 'editar_indice':
+                if (array_key_exists('se_valor', $op)) {   // com guarda: só edita se o item ainda é o esperado
+                    $j = $op['indice'] ?? null;
+                    if (!is_int($j) || !array_key_exists($j, $lista)
+                        || self::campo($lista[$j], (string)($op['se_campo'] ?? '')) !== (string)$op['se_valor']) return $lista;
+                }
                 $i = $indice(); $texto = trim((string)($op['texto'] ?? ''));
                 if ($texto === '' || !is_string($op['campo'] ?? null)) throw new DomainException('Texto vazio.', 400);
                 if (is_object($lista[$i])) { $lista[$i] = clone $lista[$i]; $lista[$i]->{$op['campo']} = $texto; }
@@ -766,16 +772,44 @@ class AlfredService
         return $r;
     }
 
-    /** Painel: só apaga/edita memórias e regras e apaga atalhos. */
+    /** Painel: edita/apaga/acrescenta memórias (e troca a região), edita/apaga regras, apaga atalhos e receitas,
+     *  acrescenta/apaga correções. Os itens novos são montados aqui: nada além dos campos conhecidos entra. */
     public function editarMemoria(array $b): array
     {
         $chave = (string)($b['chave'] ?? '');
         $op = is_array($b['op'] ?? null) ? $b['op'] : [];
-        $permitidas = ['memoria' => ['remover_indice', 'editar_indice'], 'regras' => ['remover_indice', 'editar_indice'],
-                       'atalhos' => ['remover_chave']];
-        if (!in_array($op['op'] ?? '', $permitidas[$chave] ?? [], true)) throw new DomainException('Edição não permitida.', 400);
-        if ($chave !== 'atalhos') $op['campo'] = $chave === 'memoria' ? 'fato' : 'regra';
-        else $op['campo'] = 'nome';
+        $tipo = $op['op'] ?? '';
+        $permitidas = ['memoria' => ['remover_indice', 'editar_indice', 'acrescentar'], 'regras' => ['remover_indice', 'editar_indice'],
+                       'atalhos' => ['remover_chave'], 'receitas' => ['remover_chave'], 'correcoes' => ['remover_chave', 'acrescentar']];
+        if (!in_array($tipo, $permitidas[$chave] ?? [], true)) throw new DomainException('Edição não permitida.', 400);
+        $item = is_array($op['item'] ?? null) ? $op['item'] : [];
+        $txt = fn($v) => is_string($v) ? trim($v) : '';
+        if ($tipo === 'acrescentar' && $chave === 'memoria') {
+            $fato = $txt($item['fato'] ?? null);
+            if ($fato === '' || mb_strlen($fato) > 2000) throw new DomainException('Escreva a memória (até 2000 letras).', 400);
+            $novo = ['fato' => $fato, 'quando' => date('Y-m-d\TH:i', (int)$this->agora())];
+            $regiao = $txt($item['regiao'] ?? null);
+            if ($regiao !== '') {
+                if (!in_array($regiao, self::REGIOES_MEMORIA, true)) throw new DomainException('Região desconhecida.', 400);
+                $novo['regiao'] = $regiao;
+            }
+            $op = ['op' => 'acrescentar', 'item' => $novo];
+        } elseif ($tipo === 'acrescentar') {   // correções
+            $errado = $txt($item['errado'] ?? null); $certo = $txt($item['certo'] ?? null);
+            if (mb_strlen(preg_replace('/\W/u', '', $errado)) < 3 || mb_strlen($errado) > 60 || $certo === '' || mb_strlen($certo) > 60)
+                throw new DomainException('A palavra errada precisa de 3 a 60 letras e a certa até 60.', 400);
+            $op = ['op' => 'acrescentar', 'item' => ['errado' => $errado, 'certo' => $certo]];
+        } elseif ($tipo === 'editar_indice' && $chave === 'memoria' && ($op['campo'] ?? '') === 'regiao') {
+            if (!in_array($txt($op['texto'] ?? null), self::REGIOES_MEMORIA, true)) throw new DomainException('Região desconhecida.', 400);
+        } else {
+            $op['campo'] = ['memoria' => 'fato', 'regras' => 'regra', 'atalhos' => 'nome', 'receitas' => 'nome', 'correcoes' => 'errado'][$chave];
+        }
+        if ($tipo === 'editar_indice' && array_key_exists('se_valor', $op)) {   // painel: o item mudou de lugar? avisa em vez de editar outro
+            $op['se_campo'] = $chave === 'memoria' ? 'fato' : 'regra';
+            $lista = $this->documento($chave)['conteudo']; $j = $op['indice'] ?? null;
+            if (!is_array($lista) || !is_int($j) || !array_key_exists($j, $lista) || self::campo($lista[$j], $op['se_campo']) !== (string)$op['se_valor'])
+                throw new DomainException('Mudou enquanto você editava. Atualize e tente de novo.', 409);
+        }
         $r = $this->gravarDocumento($chave, (int)($b['versao_base'] ?? -1), $op, 'painel');
         if (!$r['ok']) throw new DomainException('Mudou enquanto você editava. Atualize e tente de novo.', 409);
         return $r;

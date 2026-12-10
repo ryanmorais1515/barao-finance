@@ -261,7 +261,7 @@ $s->gravarDocumento('atalhos', 0, ['op' => 'substituir_tudo', 'conteudo' => [['n
 $r = $s->gravarDocumento('atalhos', 1, ['op' => 'remover_chave', 'campo' => 'nome', 'valor' => 'cinema'], 'mac');
 ok(json_encode($r['conteudo']) === json_encode([['nome' => 'foco']]), 'remover_chave');
 ok(codigo(fn() => $s->editarMemoria(['chave' => 'identidade', 'versao_base' => 0, 'op' => ['op' => 'substituir_tudo', 'conteudo' => []]])) === 400, 'painel não edita identidade');
-ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => 'x']]])) === 400, 'painel não acrescenta');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => '  ']]])) === 400, 'painel não acrescenta fato vazio');
 ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 1, 'op' => ['op' => 'remover_indice', 'indice' => 0]])) === 409, 'painel com base velha → 409');
 ok(($s->editarMemoria(['chave' => 'memoria', 'versao_base' => 4, 'op' => ['op' => 'remover_indice', 'indice' => 0]])['versao'] ?? 0) === 5, 'painel apaga memória');
 $docs = $s->documentos(0);
@@ -273,6 +273,41 @@ $r = $s2->gravarDocumento('regras', 0, ['op' => 'acrescentar', 'item' => ['regra
 ok($r['ok'] === true && $r['versao'] === 1 && count($r['conteudo']) === 1, 'reenvio do mesmo id não duplica');
 $m = $s->memoria();
 ok($m['memoria']['versao'] === 5 && $m['regras']['versao'] === 0 && $m['regras']['conteudo'] === [], 'memoria() para o painel');
+
+// ── Cérebro da memória: painel acrescenta, troca região, apaga receita e correção ──
+$s = new AlfredService(banco(), null, $relogio);
+$r = $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 0, 'op' => ['op' => 'acrescentar',
+    'item' => ['fato' => '  Bruno é colega  ', 'regiao' => 'pessoas', 'extra' => 'x', 'quando' => 'ontem']]]);
+$it = (array)$r['conteudo'][0];
+ok($r['versao'] === 1 && $it['fato'] === 'Bruno é colega' && $it['regiao'] === 'pessoas' && !isset($it['extra'])
+   && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d$/', $it['quando']), 'painel acrescenta memória (só fato, quando, região)');
+$r = $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 1, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => 'sem região']]]);
+ok(!isset(((array)$r['conteudo'][1])['regiao']), 'sem região: o Alfred escolhe');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 2, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => 'x', 'regiao' => 'senhas']]])) === 400, 'região inválida → 400');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 2, 'op' => ['op' => 'acrescentar', 'item' => ['fato' => str_repeat('a', 2001)]]])) === 400, 'fato longo → 400');
+$r = $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 2, 'op' => ['op' => 'editar_indice', 'indice' => 1, 'campo' => 'regiao', 'texto' => 'preferencias']]);
+ok(((array)$r['conteudo'][1])['regiao'] === 'preferencias' && ((array)$r['conteudo'][1])['fato'] === 'sem região', 'painel troca a região');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 3, 'op' => ['op' => 'editar_indice', 'indice' => 1, 'campo' => 'regiao', 'texto' => 'x']])) === 400, 'troca para região inválida → 400');
+$r = $s->editarMemoria(['chave' => 'memoria', 'versao_base' => 3, 'op' => ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'quando', 'texto' => 'Bruno é amigo']]);
+ok(((array)$r['conteudo'][0])['fato'] === 'Bruno é amigo' && ((array)$r['conteudo'][0])['quando'] !== 'Bruno é amigo', 'outro campo vira edição do fato');
+$s->gravarDocumento('receitas', 0, ['op' => 'substituir_tudo', 'conteudo' => [['nome' => 'PIX'], ['nome' => 'iFood']]], 'mac');
+$r = $s->editarMemoria(['chave' => 'receitas', 'versao_base' => 1, 'op' => ['op' => 'remover_chave', 'valor' => 'PIX']]);
+ok(json_encode($r['conteudo']) === json_encode([['nome' => 'iFood']]), 'painel apaga receita pelo nome');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'receitas', 'versao_base' => 2, 'op' => ['op' => 'acrescentar', 'item' => ['nome' => 'x']]])) === 400, 'painel não cria receita');
+$r = $s->editarMemoria(['chave' => 'correcoes', 'versao_base' => 0, 'op' => ['op' => 'acrescentar', 'item' => ['errado' => 'Data Force', 'certo' => 'Delta Force', 'x' => 1]]]);
+ok(json_encode($r['conteudo']) === json_encode([['errado' => 'Data Force', 'certo' => 'Delta Force']]), 'painel acrescenta correção');
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'correcoes', 'versao_base' => 1, 'op' => ['op' => 'acrescentar', 'item' => ['errado' => 'ab', 'certo' => 'x']]])) === 400, 'correção curta → 400');
+$r = $s->editarMemoria(['chave' => 'correcoes', 'versao_base' => 1, 'op' => ['op' => 'remover_chave', 'valor' => 'Data Force']]);
+ok($r['conteudo'] === [], 'painel apaga correção');
+$m = $s->memoria();
+ok(isset($m['receitas'], $m['correcoes']), 'memoria() traz receitas e correções');
+$g = ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'regiao', 'texto' => 'geral', 'se_campo' => 'fato', 'se_valor' => 'outro'];
+ok(json_encode(AlfredService::aplicarOperacao([['fato' => 'a']], $g)) === json_encode([['fato' => 'a']]), 'guarda: item trocado não é editado');
+ok(json_encode(AlfredService::aplicarOperacao([['fato' => 'a']], ['indice' => 7] + $g)) === json_encode([['fato' => 'a']]), 'guarda: índice fora não dá erro');
+$v = $s->memoria()['memoria']['versao'];
+ok(codigo(fn() => $s->editarMemoria(['chave' => 'memoria', 'versao_base' => $v, 'op' => ['op' => 'editar_indice', 'indice' => 0, 'campo' => 'regiao', 'texto' => 'geral', 'se_valor' => 'não é este']])) === 409, 'painel: fato mudou de lugar → 409');
+$s->gravarAoVivo([['tipo' => 'lembranca', 'texto' => '{"termos":["corte"],"memoria":[0]}']]);
+ok(($s->tela(0)['eventos'][0]['tipo'] ?? '') === 'lembranca', 'ao vivo aceita lembranca');
 
 // ── Backup do cofre do Obsidian ──
 $t = 1_800_000_000;
