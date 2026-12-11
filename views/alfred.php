@@ -2,9 +2,9 @@
 /*
  * VIEW — alfred.php (tela cheia do Alfred, fora do iframe do Barão)
  *
- * Monitor (≥ 1100 px): núcleo no centro, ao vivo à esquerda, Mac, mensagens, solicitações e "trabalhando"
- * à direita; MAPA e MEMÓRIA (cérebro + lista) abrem por cima. Celular: núcleo pequeno, "precisa de você",
- * solicitações e comando fixo.
+ * Monitor (≥ 1100 px): núcleo no centro, ao vivo à esquerda, Mac e solicitações à direita; MAPA e MEMÓRIA
+ * (cérebro + lista) abrem por cima. Celular: núcleo pequeno, solicitações e comando fixo.
+ * Mensagens e "trabalhando" ficam ocultos (hidden): o JS continua preenchendo, mas não aparecem.
  * Dados: backend/api/alfred_painel.php (só o dono; 401/403 voltam para o login).
  * Todo texto do servidor entra com textContent.
  */
@@ -31,13 +31,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
     .hud { position: relative; height: 100vh; height: 100dvh; display: grid; gap: 1.1vh 1%; padding: 1.2vh 1%;
            grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr 1fr auto;
-           grid-template-areas: "viv tit mac" "viv nuc msg" "viv nuc his" "viv nuc his" "viv cmd trb";
+           grid-template-areas: "viv tit mac" "viv nuc his" "viv nuc his" "viv nuc his" "viv cmd his";
            background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 55%, #000000 100%); }
-    .hud::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-                   background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
-                   background-size: 3% 5.33%; }
     .a-tit { grid-area: tit; } .a-nuc { grid-area: nuc; } .a-mac { grid-area: mac; }
-    .a-msg { grid-area: msg; } .a-his { grid-area: his; } .a-viv { grid-area: viv; } .a-cmd { grid-area: cmd; } .a-trb { grid-area: trb; }
+    .a-msg { display: none; } .a-his { grid-area: his; } .a-viv { grid-area: viv; } .a-cmd { grid-area: cmd; } .a-trb { display: none; }
 
     .hud > * { min-width: 0; }   /* nenhum painel estica a grade */
     .p { position: relative; border: 1px solid #ffffff38; background: linear-gradient(180deg, rgba(22, 22, 22, .6), rgba(8, 8, 8, .6));
@@ -127,8 +124,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     /* comando */
     .cmd { display: flex; align-items: center; gap: .6em; border: 1px solid #ffffff; padding: .45em .6em .45em .8em;
            background: rgba(0, 0, 0, .92); box-shadow: 0 0 14px #ffffff22; color: #b3b3b3; position: relative; }
-    .cmd input[type=text] { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #ffffff; padding: .4em 0; }
-    .cmd input::placeholder { color: #8c8c8c; }
+    .cmd textarea { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #ffffff; padding: .4em 0;
+                    resize: none; line-height: 1.35; max-height: 8em; overflow-y: auto; overflow-wrap: anywhere; field-sizing: content; }
+    .cmd textarea::placeholder { color: #8c8c8c; }
     .offline-alt { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5em .7em; color: #ffd2d8; font-size: .85em; }
     .offline-alt[hidden] { display: none; }
     .offline-alt #offline-txt { flex: 1 1 14em; }
@@ -165,8 +163,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .toast[hidden] { display: none; }
 
     /* mapa do cérebro (gráfico do Obsidian) */
-    .abre { position: absolute; top: .4em; right: .4em; z-index: 2; display: flex; gap: .4em; }
-    .abre-mapa { letter-spacing: .15em; }
+    .abre { position: absolute; top: .4em; right: .4em; z-index: 2; display: flex; gap: .9em; }
+    .abre-mapa { background: none; border: 0; padding: 0; color: #d6d6d6; display: flex; flex-direction: column; align-items: center;
+                 gap: .35em; font-size: .68em; letter-spacing: .18em; }
+    .abre-mapa .ico { width: 46px; height: 46px; border-radius: 50%; border: 1px solid #ffffff80; background: rgba(0, 0, 0, .65);
+                      display: grid; place-items: center; box-shadow: 0 0 10px #ffffff26; transition: box-shadow .2s, border-color .2s; }
+    .abre-mapa svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .abre-mapa:hover, .abre-mapa:focus-visible { color: #ffffff; }
+    .abre-mapa:hover .ico, .abre-mapa:focus-visible .ico { border-color: #ffffff; box-shadow: 0 0 16px #ffffff66; }
     .mapa { position: fixed; z-index: 25; inset: 1.2vh 1%; border-color: #ffffff; box-shadow: 0 0 40px #000c;
             background: radial-gradient(ellipse at 50% 45%, #141414 0%, #060606 60%, #000000 100%); }
     .mapa[hidden] { display: none; }
@@ -187,9 +191,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .chip:hover { border-color: #ffffff; }
     .chip i, .mlink i, .mapa-achados i { width: .5em; height: .5em; border-radius: 50%; flex: none; background: #ffffff; box-shadow: 0 0 6px #ffffff; }
     .mlink span { margin-left: auto; color: #8c8c8c; font-size: .8em; white-space: nowrap; }
-    .mapa-area { position: relative; flex: 1; min-height: 0; border: 1px solid #262626; overflow: hidden;
-                 background-image: linear-gradient(#ffffff0d 1px, transparent 1px), linear-gradient(90deg, #ffffff0d 1px, transparent 1px);
-                 background-size: 40px 40px; }
+    .mapa-area { position: relative; flex: 1; min-height: 0; border: 1px solid #262626; overflow: hidden; }
     .mapa-area canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
     .mapa-area canvas.pega { cursor: pointer; }
     .mapa-zoom { position: absolute; left: .5em; bottom: .5em; display: flex; gap: .3em; }
@@ -240,14 +242,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .so-cel { display: inline; }
       .so-cel-bloco { display: block; }
       .so-mon { display: none; }
-      .a-msg { order: 2; flex: none; max-height: 34vh; }
       .a-his { order: 3; flex: 1; }
       .a-cmd { order: 4; flex: none; }
       .painel { inset: 0; width: auto; top: 0; bottom: 0; right: 0; clip-path: none; padding: max(14px, env(safe-area-inset-top)) 14px 14px; }
       .aviso { width: calc(100% - 20px); max-height: 60vh; }
       .ler span { display: none; }
       .nucleo .abre { position: static; margin-left: auto; }
-      .nucleo .abre-mapa { min-height: 44px; }
       .cb-busca { max-width: 92%; top: auto; bottom: .6em; }
       input, textarea, select { font-size: 16px !important; }   /* menos de 16 px faz o iPhone dar zoom ao tocar no campo */
       .mapa { inset: 0; clip-path: none; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
@@ -284,8 +284,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     </svg>
     <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small></div>
     <div class="abre">
-      <button type="button" class="btn s abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa">MAPA</button>
-      <button type="button" class="btn s abre-mapa" id="abre-cerebro" aria-haspopup="dialog" aria-controls="cerebro">MEMÓRIA</button>
+      <button type="button" class="abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg></span>MAPA</button>
+      <button type="button" class="abre-mapa" id="abre-cerebro" aria-haspopup="dialog" aria-controls="cerebro"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0-1 5 3 3 0 0 0 2 5 3 3 0 0 0 4 2.5A3 3 0 0 0 12 19z"/><path d="M12 5a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 1 5 3 3 0 0 1-2 5 3 3 0 0 1-4 2.5A3 3 0 0 1 12 19z"/><path d="M12 5v14M8 9.5c1 0 2 .7 2 2M16 9.5c-1 0-2 .7-2 2M7.5 15c1.2 0 2 .6 2.5 1.5M16.5 15c-1.2 0-2 .6-2.5 1.5"/></svg></span>MEMÓRIA</button>
     </div>
   </div>
 
@@ -294,7 +294,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     <div class="gauges" id="gauges"></div>
   </section>
 
-  <section class="p a-msg" aria-labelledby="h-msg">
+  <section class="p a-msg" aria-labelledby="h-msg" hidden>
     <h2 id="h-msg"><span><span class="so-mon">MENSAGENS</span><span class="so-cel">PRECISA DE VOCÊ</span></span> <small id="msg-sub"></small></h2>
     <div class="rola" id="msg-lista"></div>
   </section>
@@ -318,13 +318,13 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     </div>
     <span aria-hidden="true">›</span>
     <label class="sr" for="cmd-txt">Pedido para o Alfred</label>
-    <input type="text" id="cmd-txt" maxlength="2000" placeholder="Fale ou digite um pedido…" enterkeyhint="send" />
+    <textarea id="cmd-txt" rows="1" maxlength="2000" placeholder="Fale ou digite um pedido…" enterkeyhint="send"></textarea>
     <label class="ler" title="Ler a resposta em voz alta"><input type="checkbox" id="ler" /><span>ler</span></label>
     <button type="button" class="mic" id="mic" aria-label="Falar o pedido" aria-pressed="false" hidden>🎙</button>
     <button type="submit" class="enviar" id="enviar">ENVIAR</button>
   </form>
 
-  <section class="p a-trb" aria-labelledby="h-trb">
+  <section class="p a-trb" aria-labelledby="h-trb" hidden>
     <h2 id="h-trb">TRABALHANDO <small id="trb-sub"></small></h2>
     <div id="trab"></div>
   </section>
@@ -909,6 +909,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       speechSynthesis.speak(u);
     }
   }
+  const cmdTxt = $('cmd-txt');
+  const ajustarAltura = () => { cmdTxt.style.height = 'auto'; cmdTxt.style.height = cmdTxt.scrollHeight + 'px'; };
+  cmdTxt.addEventListener('input', ajustarAltura);
+  cmdTxt.addEventListener('keydown', (e) => {   // Enter envia; Shift+Enter pula linha
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('cmd').requestSubmit(); }
+  });
   $('cmd').addEventListener('submit', async (e) => {
     e.preventDefault();
     const txt = $('cmd-txt').value.trim();
@@ -916,7 +922,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     if (lerOn()) speechSynthesis.speak(new SpeechSynthesisUtterance(''));   // destrava a voz no iPhone (precisa de toque)
     $('enviar').disabled = true;
     try {
-      const r = await api('pedir', { texto: txt }); meusPedidos.add(r.id); $('cmd-txt').value = '';
+      const r = await api('pedir', { texto: txt }); meusPedidos.add(r.id); $('cmd-txt').value = ''; ajustarAltura();
       if (r.na_fila) toast('Mac offline: o pedido ficou na fila e roda quando o Alfred voltar (até 12 h).');
     }
     catch (err) { toast(err.message); }
@@ -938,7 +944,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       rec.onresult = (e) => {
         let parcial = '';
         for (const r of e.results) (r.isFinal ? (final = r[0].transcript) : (parcial += r[0].transcript));
-        $('cmd-txt').value = final || parcial;
+        $('cmd-txt').value = final || parcial; ajustarAltura();
       };
       rec.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Não consegui ouvir (' + e.error + ').'); };
       rec.onend = () => { rec = null; mic.setAttribute('aria-pressed', 'false'); if (final.trim()) $('cmd').requestSubmit(); };
