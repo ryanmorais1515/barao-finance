@@ -40,6 +40,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .p { position: relative; border: 1px solid #ffffff38; background: linear-gradient(180deg, rgba(22, 22, 22, .6), rgba(8, 8, 8, .6));
          padding: .8em .9em; min-height: 0; display: flex; flex-direction: column;
          clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+    .p[hidden] { display: none; }   /* o display: flex do .p anularia o hidden */
     .p::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: #ffffff; box-shadow: 0 0 8px #ffffff; }
     .p h2 { margin: 0 0 .6em; font-size: .78em; letter-spacing: .22em; color: #f2f2f2; font-weight: 600;
             display: flex; justify-content: space-between; gap: 1em; flex: none; }
