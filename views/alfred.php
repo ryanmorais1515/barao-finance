@@ -249,7 +249,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .nucleo .abre { position: static; margin-left: auto; }
       .nucleo .abre-mapa { min-height: 44px; }
       .cb-busca { max-width: 92%; top: auto; bottom: .6em; }
-      .cb-ficha textarea, .cb-ficha select { font-size: 16px; }   /* menos de 16 px faz o iPhone dar zoom */
+      input, textarea, select { font-size: 16px !important; }   /* menos de 16 px faz o iPhone dar zoom ao tocar no campo */
       .mapa { inset: 0; clip-path: none; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
       .mapa-busca { flex: 1 1 100%; }
       .mapa-pastas { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
