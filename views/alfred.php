@@ -3,7 +3,7 @@
  * VIEW — alfred.php (tela cheia do Alfred, fora do iframe do Barão)
  *
  * Monitor (≥ 1100 px): núcleo no centro, ao vivo à esquerda, Mac e solicitações à direita; MAPA e MEMÓRIA
- * (cérebro + lista) abrem por cima. Celular: núcleo pequeno, solicitações e comando fixo.
+ * (cérebro + lista) abrem por cima. Celular: topo de uma linha, conversa de ponta a ponta e comando fixo.
  * Mensagens e "trabalhando" ficam ocultos (hidden): o JS continua preenchendo, mas não aparecem.
  * Dados: backend/api/alfred_painel.php (só o dono; 401/403 voltam para o login).
  * Todo texto do servidor entra com textContent.
@@ -141,6 +141,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .mic, .enviar { width: 2.4em; height: 2.4em; border-radius: 50%; border: 1px solid #ffffff; background: none; display: grid; place-items: center;
                     color: #f2f2f2; box-shadow: 0 0 10px #ffffff55; flex: none; padding: 0; }
     .mic[aria-pressed=true] { background: #7a1f2e; border-color: #ff6b7d; box-shadow: 0 0 14px #ff6b7d; }
+    .mic[hidden], .offline-alt .btn[hidden] { display: none; }   /* o display das classes anularia o hidden */
     .enviar { border-radius: 2px; width: auto; padding: 0 .8em; height: 2.4em; letter-spacing: .1em; font-size: .85em; }
 
     /* painel de mensagem e aviso */
@@ -229,40 +230,103 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
     /* ── Celular / telas estreitas ── */
     @media (max-width: 1099px) {
-      body { font-size: 14px; overflow: hidden; }
-      .hud { display: flex; flex-direction: column; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); }
-      .a-viv, .a-mac, .a-trb { display: none; }
-      .titulo { order: 0; display: flex; align-items: center; justify-content: space-between; padding: 0; text-align: left; }
-      .titulo h1 { font-size: 1em; letter-spacing: .35em; }
-      .titulo p { margin: 0; font-size: .68em; letter-spacing: .12em; }
-      .voltar { position: static; }
-      .nucleo { order: 1; display: flex; align-items: center; gap: 12px; flex: none; overflow: visible; }
-      .nucleo svg { height: 64px; width: 64px; }
-      .estado { position: static; text-align: left; font-size: .95em; letter-spacing: .25em; }
-      .estado small { letter-spacing: .05em; }
+      body { --letra: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; background: #060606; }
       .so-cel { display: inline; }
       .so-cel-bloco { display: block; }
       .so-mon { display: none; }
-      .a-his { order: 3; flex: 1; }
-      .a-cmd { order: 4; flex: none; }
-      .painel { inset: 0; width: auto; top: 0; bottom: 0; right: 0; clip-path: none; padding: max(14px, env(safe-area-inset-top)) 14px 14px; }
-      .aviso { width: calc(100% - 20px); max-height: 60vh; }
-      .ler span { display: none; }
-      .nucleo .abre { position: static; margin-left: auto; }
-      .cb-busca { max-width: 92%; top: auto; bottom: .6em; }
+      .a-viv, .a-mac, .a-trb { display: none; }
       input, textarea, select { font-size: 16px !important; }   /* menos de 16 px faz o iPhone dar zoom ao tocar no campo */
-      .mapa { inset: 0; clip-path: none; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+
+      /* topo de uma linha: título e núcleo entram na mesma grade */
+      .hud { gap: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+             grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
+             grid-template-areas: "vol nuc tit abr" "vol nuc est abr" "his his his his" "cmd cmd cmd cmd"; }
+      .titulo, .nucleo { display: contents; }
+      .titulo p { display: none; }   /* o estado ao lado do núcleo já diz se o Mac está online */
+      .voltar { grid-area: vol; position: static; align-self: center; display: grid; place-items: center; width: 44px; height: 44px;
+                margin: 6px 0 6px 4px; border: 0; padding: 0; font-size: 1.5em; }
+      .nucleo > svg { grid-area: nuc; align-self: center; width: 44px; height: 44px; margin-right: 10px; }
+      .titulo h1 { grid-area: tit; align-self: end; text-align: left; font-size: 1em; letter-spacing: .3em; line-height: 1.4; }
+      .estado { grid-area: est; position: static; align-self: start; min-width: 0; text-align: left; font-size: .8em; letter-spacing: 0;
+                line-height: 1.4; text-shadow: none; color: #b3b3b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .est-offline .estado { color: #ff8a98; }
+      .estado small { display: inline; font-size: 1em; letter-spacing: 0; margin: 0; }
+      .est-offline .estado .so-cel { display: none; }   /* bateria de antes de cair já não vale */
+      .est-offline .abre svg, .est-pausado .abre svg { filter: none; }
+      .estado small:not(:empty)::before { content: ' · '; }
+      .abre { grid-area: abr; position: static; align-self: center; gap: 0; margin-right: 6px; }
+      .abre-mapa { gap: 0; font-size: 0; min-width: 44px; min-height: 44px; justify-content: center; }   /* só o ícone; o nome segue para leitores de tela */
+      .abre-mapa .ico { width: 44px; height: 44px; border: 0; background: none; box-shadow: none; }
+
+      /* conversa de ponta a ponta */
+      .a-his { padding: 0; border: 0; border-top: 1px solid #262626; background: none; clip-path: none; }
+      .a-his::after { display: none; }
+      .a-his h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .bolhas { padding: 14px; overscroll-behavior: contain; font-family: var(--letra); }
+      .bolha { max-width: min(94%, 42em); margin: 0 0 18px; padding: 0; border: 0; background: none; font-size: 16px; line-height: 1.45; color: #ececec; }
+      .bolha.eu { max-width: min(82%, 34em); margin-bottom: 10px; padding: 9px 13px; background: #262626; border-radius: 16px 16px 4px 16px; }
+      .bolha small { font-size: 12px; margin-top: 3px; }
+      .bolha.esp { color: #ffd36b; } .bolha.erro { color: #ff8a98; }
+
+      /* comando: microfone com o campo vazio, enviar quando há texto */
+      .cmd { gap: 2px; align-items: flex-end; margin: 6px 10px 10px; padding: 4px; border-color: #4a4a4a; border-radius: 26px; background: #141414; box-shadow: none; }
+      .cmd:focus-within { border-color: #b3b3b3; }
+      .cmd > .seta { display: none; }
+      .cmd textarea { font-family: var(--letra); padding: 11px 6px 11px 14px; line-height: 22px; max-height: 132px; }
+      .cmd .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      .ler { position: relative; flex: none; width: 44px; height: 44px; justify-content: center; border-radius: 50%; }
+      .ler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+      .ler:has(:focus-visible) { outline: 2px solid #ffd36b; }
+      .ler .som { display: none; }
+      .ler input:checked ~ .ico { color: #ffffff; }
+      .ler input:checked ~ .ico .som { display: inline; }
+      .ler input:checked ~ .ico .mudo { display: none; }
+      .mic, .enviar { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #ececec; color: #0a0a0a; box-shadow: none; }
+      .mic[aria-pressed=true] { background: #7a1f2e; color: #ffffff; }
+      .cmd:not(.tem-texto) .mic:not([hidden]) ~ .enviar, .mic[aria-pressed=true] ~ .enviar, .cmd.tem-texto .mic[aria-pressed=false] { display: none; }
+
+      /* offline: faixa curta; o resto abre ao tocar */
+      .cmd.off .offline-alt { padding: 0 0 4px; margin-bottom: 4px; border-bottom: 1px solid #333333; gap: 6px; }
+      .offline-mais { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; background: none; border: 0;
+                      text-align: left; font-family: var(--letra); font-size: 14px; color: #ffd2d8; }
+      .offline-mais::after { content: ''; flex: none; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+      .offline-mais[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
+      .offline-alt .btn { border-radius: 22px; padding: 0 14px; font-size: 12px; }
+      .offline-alt #offline-txt { order: 1; flex: 1 1 100%; padding: 0 14px 4px; font-family: var(--letra); font-size: 14px; line-height: 1.45; }
+      .offline-alt a.btn { order: 2; margin-left: 6px; }
+      .offline-mais[aria-expanded=false] ~ #offline-txt, .offline-mais[aria-expanded=false] ~ a.btn { display: none; }
+
+      /* o que abre por cima */
+      .painel { inset: 0; width: auto; clip-path: none; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+      .aviso { width: calc(100% - 20px); max-height: 60vh; }
+      .toast { bottom: calc(80px + env(safe-area-inset-bottom)); width: max-content; border-radius: 12px; font-family: var(--letra); }
+      .fechar { flex: none; width: 44px; height: 44px; padding: 0; border: 0; font-size: 22px; font-weight: 400; }
+      .mapa { inset: 0; border: 0; clip-path: none; padding: env(safe-area-inset-top) 12px max(12px, env(safe-area-inset-bottom)); }
+      .mapa::after { display: none; }
+      .mapa h2 { align-items: center; margin: 0 -8px 4px 0; font-size: 13px; }
+      .mapa-barra { gap: 8px; }
       .mapa-busca { flex: 1 1 100%; }
-      .mapa-pastas { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .mapa-busca input, .mapa-achados button, .mlink { min-height: 44px; }
+      .mapa-pastas { order: 1; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .mapa .chip, .mapa .btn, .mapa-zoom button { min-height: 44px; }
+      .mapa .chip { padding: 0 14px; border-radius: 22px; }
+      .mapa .btn { padding: 0 14px; }
+      .mapa-zoom button { min-width: 44px; }
       .mapa-zoom { top: .5em; bottom: auto; }
+      #cb-novo { margin-left: auto; border-radius: 22px; }
       .mapa-nota { top: auto; left: .5em; right: .5em; bottom: .5em; width: auto; max-height: 50%; }
+      .cb-busca { max-width: 92%; top: auto; bottom: .6em; }
+      .cb-lista { border: 0; padding: 0; font-family: var(--letra); font-size: 15px; line-height: 1.4; }
+      .cb-lista .linha { padding: 2px 0; }
+      .cb-lista .mtxt { padding: 10px 0; overflow-wrap: anywhere; }
+      .cb-lista .x { width: 44px; height: 44px; border: 0; font-size: 20px; }
     }
   </style>
 </head>
 <body>
 <main class="hud" id="hud">
   <header class="titulo a-tit">
-    <a class="voltar" href="home.php" aria-label="Voltar ao Barão Finance">← Barão</a>
+    <a class="voltar" href="home.php" aria-label="Voltar ao Barão Finance">←<span class="so-mon"> Barão</span></a>
     <h1>ALFRED</h1>
     <p id="tit-sub">SISTEMA PESSOAL · CONECTANDO…</p>
   </header>
@@ -312,17 +376,19 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
   <form class="cmd a-cmd" id="cmd" autocomplete="off">
     <div class="offline-alt" id="offline-alt" role="status" hidden>
+      <button type="button" class="offline-mais so-cel" id="offline-mais" aria-expanded="false" aria-controls="offline-txt"></button>
       <span id="offline-txt">Mac offline.</span>
       <button type="button" class="btn alt-pri" id="alt-ligar">LIGAR O ALFRED</button>
       <a class="btn" id="alt-whats" href="#" target="_blank" rel="noopener" hidden>WHATSAPP</a>
       <a class="btn" href="home.php">BARÃO NA WEB</a>
     </div>
-    <span aria-hidden="true">›</span>
+    <span class="seta" aria-hidden="true">›</span>
     <label class="sr" for="cmd-txt">Pedido para o Alfred</label>
     <textarea id="cmd-txt" rows="1" maxlength="2000" placeholder="Fale ou digite um pedido…" enterkeyhint="send"></textarea>
-    <label class="ler" title="Ler a resposta em voz alta"><input type="checkbox" id="ler" /><span>ler</span></label>
-    <button type="button" class="mic" id="mic" aria-label="Falar o pedido" aria-pressed="false" hidden>🎙</button>
-    <button type="submit" class="enviar" id="enviar">ENVIAR</button>
+    <label class="ler" title="Ler a resposta em voz alta"><input type="checkbox" id="ler" aria-label="Ler a resposta em voz alta" /><span class="so-mon">ler</span>
+      <svg class="ico so-cel" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="som" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></label>
+    <button type="button" class="mic" id="mic" aria-label="Falar o pedido" aria-pressed="false" hidden><span class="so-mon">🎙</span><svg class="ico so-cel" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+    <button type="submit" class="enviar" id="enviar" aria-label="Enviar"><span class="so-mon">ENVIAR</span><svg class="ico so-cel" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
   </form>
 
   <section class="p a-trb" aria-labelledby="h-trb" hidden>
@@ -415,6 +481,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const celular = matchMedia('(max-width: 1099px)');   // mesmo corte do CSS
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const botao = (txt, cls, fn, rotulo) => { const b = el('button', cls, txt); b.type = 'button'; if (rotulo) b.setAttribute('aria-label', rotulo); b.onclick = fn; return b; };
   const hora = (q, seg) => new Date(q * 1000).toLocaleTimeString('pt-BR', seg ? undefined : { hour: '2-digit', minute: '2-digit' });
@@ -545,7 +612,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     // Offline continua aceitando pedido (texto ou voz): fica na fila e o Mac executa quando o Alfred voltar.
     $('cmd-txt').disabled = $('enviar').disabled = $('mic').disabled = semRede;
     desenharAlternativa(online);
-    $('cmd-txt').placeholder = online ? 'Fale ou digite um pedido…' : 'Mac offline: o pedido fica na fila e roda quando ele voltar';
+    $('cmd-txt').placeholder = celular.matches ? (online ? 'Peça algo ao Alfred…' : 'Deixe um pedido na fila…')
+      : online ? 'Fale ou digite um pedido…' : 'Mac offline: o pedido fica na fila e roda quando ele voltar';
   }
   // Mac offline: em vez de só desabilitar, diz desde quando e mostra o caminho que funciona (WhatsApp ou web).
   let numeroRobo;   // undefined = ainda não buscou; null = sem robô para esta conta
@@ -564,6 +632,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     if (mac?.ativar_pedido_em) partes.push('Pedido de ligar enviado às ' + new Date(mac.ativar_pedido_em * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.');
     if (mac?.fila) partes.push(mac.fila === 1 ? '1 pedido na fila.' : mac.fila + ' pedidos na fila.');
     $('offline-txt').textContent = partes.join(' ');
+    $('offline-mais').textContent = (acordado ? 'O Mac está acordado' : mac?.vigia_ha_s != null ? 'O Mac está dormindo' : 'Sem sinal do Mac')
+      + (mac?.fila ? ` · ${mac.fila} na fila` : '');
     $('alt-ligar').disabled = !!mac?.ativar_pedido_em;
     $('alt-ligar').textContent = mac?.ativar_pedido_em ? 'LIGANDO…' : 'LIGAR O ALFRED';
     if (numeroRobo === undefined) {
@@ -911,7 +981,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     }
   }
   const cmdTxt = $('cmd-txt');
-  const ajustarAltura = () => { cmdTxt.style.height = 'auto'; cmdTxt.style.height = cmdTxt.scrollHeight + 'px'; };
+  const ajustarAltura = () => { cmdTxt.style.height = 'auto'; cmdTxt.style.height = cmdTxt.scrollHeight + 'px';
+    $('cmd').classList.toggle('tem-texto', !!cmdTxt.value.trim()); };
   cmdTxt.addEventListener('input', ajustarAltura);
   cmdTxt.addEventListener('keydown', (e) => {   // Enter envia; Shift+Enter pula linha
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('cmd').requestSubmit(); }
@@ -929,6 +1000,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     catch (err) { toast(err.message); }
     $('enviar').disabled = semRede;
   });
+  // Celular: campo que cresce, aviso aberto ou teclado encolhem a conversa; quem estava no fim continua no fim.
+  const hist = $('hist'); let noFim = true;
+  hist.addEventListener('scroll', () => { noFim = pertoDoFim(hist); }, { passive: true });
+  new ResizeObserver(() => { if (celular.matches && noFim) hist.scrollTop = hist.scrollHeight; }).observe(hist);
+  $('offline-mais').onclick = (e) => { const b = e.currentTarget; b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')); };
   $('alt-ligar').addEventListener('click', async () => {
     $('alt-ligar').disabled = true;
     try { mac = Object.assign({}, mac, await api('ativar', {})); desenharNucleo(null); toast('Pedido enviado: o vigia do Mac abre o Alfred em até 1 min.'); }
@@ -1567,7 +1643,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       const box = $('cb-regioes'); box.replaceChildren();
       for (const g of REG) {
         const n = pts.filter((p) => p.reg === g.id).length;
-        const b = botao('', 'chip' + (regSel === g ? ' ativa' : ''), () => ficharRegiao(g), `Região ${g.nome}: ${g.desc}, ${n} itens`);
+        const b = botao('', 'chip' + (regSel === g ? ' ativa' : ''), () => { aba('cerebro'); ficharRegiao(g); }, `Região ${g.nome}: ${g.desc}, ${n} itens`);
         b.style.setProperty('--c', g.cor); b.append(el('i'), g.nome, el('span', '', String(n)));
         box.append(b);
       }
@@ -1850,8 +1926,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       $('cb-p-cerebro').hidden = !cer; $('cb-p-lista').hidden = cer;
       if (cer) { medir(); pinta(); } else { desenharMemoria(); }
     }
+    let abriu = false;
     function abrir() {
       $('cerebro').hidden = false;
+      if (!abriu && celular.matches) aba('lista');   // no celular a lista é mais fácil de ler; depois vale a última aba
+      abriu = true;
       if (!docsMem) carregarMemoria(); else dados();
       aba($('cb-p-lista').hidden ? 'cerebro' : 'lista');
       (($('cb-p-lista').hidden ? $('cb-tab-cerebro') : $('cb-tab-lista'))).focus({ preventScroll: true });
