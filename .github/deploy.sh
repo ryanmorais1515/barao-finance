@@ -15,13 +15,17 @@ SERVER=$(printf %s "$FTP_SERVER" | tr -d "[:space:]"); SERVER="${SERVER#ftp://}"
 BASE="ftp://$SERVER/"; [ "$REMOTE" != "." ] && BASE="$BASE$REMOTE/"
 export BASE
 
+# Pasta temporária só desta execução: com nome fixo em /tmp, duas publicações ao mesmo tempo (de sistemas
+# diferentes) liam a lista uma da outra. Some no fim, junto com as credenciais.
+TMP=$(mktemp -d); export TMP; trap 'rm -rf "$TMP"' EXIT
+
 # credenciais num arquivo de config do curl (não aparecem no log)
-python3 - > /tmp/curl-auth.cfg <<'PY'
+python3 - > "$TMP/curl-auth.cfg" <<'PY'
 import os
 q=lambda s:'"'+s.replace('\\','\\\\').replace('"','\\"')+'"'
 print("user = "+q(os.environ["FTP_USERNAME"].strip()+":"+os.environ["FTP_PASSWORD"].strip()))
 PY
-chmod 600 /tmp/curl-auth.cfg
+chmod 600 "$TMP/curl-auth.cfg"
 CURL=(curl -sS --disable-epsv --ftp-create-dirs --retry 2 --connect-timeout 20)
 # FTPS (FTP com TLS): a KingHost só libera as pastas para conexões de fora do Brasil (GitHub) por FTPS.
 if [ "${FTP_TLS:-}" = "1" ]; then
@@ -29,22 +33,22 @@ if [ "${FTP_TLS:-}" = "1" ]; then
   # O servidor da KingHost não envia o certificado intermediário (GlobalSign GCC R46 AlphaSSL CA 2025):
   # soma-se o intermediário (versionado em .github/) às autoridades do sistema. A verificação continua ligada.
   if [ -n "${FTP_CA_EXTRA:-}" ] && [ -f "$FTP_CA_EXTRA" ]; then
-    cat /etc/ssl/certs/ca-certificates.crt "$FTP_CA_EXTRA" > /tmp/ftp-ca.pem
-    CURL+=(--cacert /tmp/ftp-ca.pem)
+    cat /etc/ssl/certs/ca-certificates.crt "$FTP_CA_EXTRA" > "$TMP/ftp-ca.pem"
+    CURL+=(--cacert "$TMP/ftp-ca.pem")
   fi
 fi
 
 if [ "${DEPLOY_TUDO:-}" = "1" ]; then
   echo "Enviando a pasta $LOCAL inteira para $REMOTE"
-  (cd "$LOCAL" && find . -type f | sed 's|^\./||') > /tmp/lista
+  (cd "$LOCAL" && find . -type f | sed 's|^\./||') > "$TMP/lista"
 else
-  PREV=$("${CURL[@]}" -K /tmp/curl-auth.cfg "${BASE}.deploy-sha" 2>/dev/null | tr -d '[:space:]' || true)
+  PREV=$("${CURL[@]}" -K "$TMP/curl-auth.cfg" "${BASE}.deploy-sha" 2>/dev/null | tr -d '[:space:]' || true)
   if [ -n "$PREV" ] && git cat-file -e "$PREV^{commit}" 2>/dev/null; then
     echo "Último deploy: $PREV — enviando só o que mudou"
-    git diff --name-only --diff-filter=ACMRT "$PREV" HEAD -- "$LOCAL" > /tmp/lista
+    git diff --name-only --diff-filter=ACMRT "$PREV" HEAD -- "$LOCAL" > "$TMP/lista"
   else
     echo "Primeiro deploy nesta pasta — enviando todos os arquivos do repositório"
-    git ls-files -- "$LOCAL" > /tmp/lista
+    git ls-files -- "$LOCAL" > "$TMP/lista"
   fi
 fi
 
@@ -53,8 +57,8 @@ import os, re, sys, urllib.parse
 local=os.environ["LOCAL"]; base=os.environ["BASE"]; tudo=os.environ.get("DEPLOY_TUDO")=="1"
 excl=re.compile(os.environ["EXCL"])
 q=lambda s:'"'+s.replace('\\','\\\\').replace('"','\\"')+'"'
-out=open("/tmp/uploads.tsv","w"); n=0
-for f in open("/tmp/lista", encoding="utf-8").read().splitlines():
+out=open(os.environ["TMP"]+"/uploads.tsv","w"); n=0
+for f in open(os.environ["TMP"]+"/lista", encoding="utf-8").read().splitlines():
     if not f: continue
     if tudo: src=os.path.join(local,f); rel=f
     else:
@@ -70,13 +74,13 @@ echo "Total: $N arquivo(s) para $REMOTE"
 # uma conexão por arquivo: o servidor não deixa voltar para a raiz ao reaproveitar a conexão
 FALHAS=0
 while IFS=$'\t' read -r SRC URL; do
-  if ! "${CURL[@]}" -K /tmp/curl-auth.cfg -T "$SRC" "$URL"; then
+  if ! "${CURL[@]}" -K "$TMP/curl-auth.cfg" -T "$SRC" "$URL"; then
     echo "  FALHOU: $SRC"; FALHAS=$((FALHAS+1))
   fi
-done < /tmp/uploads.tsv
+done < "$TMP/uploads.tsv"
 if [ "$FALHAS" -gt 0 ]; then echo "$FALHAS arquivo(s) falharam"; exit 1; fi
 if [ "${DEPLOY_TUDO:-}" != "1" ]; then
-  git rev-parse HEAD > /tmp/deploy-sha
-  "${CURL[@]}" -K /tmp/curl-auth.cfg -T /tmp/deploy-sha "${BASE}.deploy-sha"
+  git rev-parse HEAD > "$TMP/deploy-sha"
+  "${CURL[@]}" -K "$TMP/curl-auth.cfg" -T "$TMP/deploy-sha" "${BASE}.deploy-sha"
 fi
 echo "Deploy concluído."
