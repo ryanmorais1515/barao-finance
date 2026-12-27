@@ -51,6 +51,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .linha { display: flex; justify-content: space-between; gap: .6em; padding: .38em 0; border-bottom: 1px solid #262626; align-items: center; }
     .linha:last-child { border-bottom: 0; }
     .linha.nova { background: #3a2f0a55; }
+    .ign { padding: .38em 0; border-bottom: 1px solid #262626; color: #8c8c8c; } .ign:last-child { border-bottom: 0; }
+    .ign summary { cursor: pointer; } .ign div { padding: .3em 0 0 1em; font-size: .92em; overflow-wrap: anywhere; }
     .x { color: #ff6b7d; background: none; border: 1px solid #5a2030; padding: 0 .45em; font-size: .85em; flex: none; }
     .tag { font-size: .72em; padding: .1em .45em; border: 1px solid; border-radius: 2px; letter-spacing: .08em; margin-right: .4em; white-space: nowrap; }
     .t-mem { color: #ffffff; border-color: #5c5c5c; } .t-cer { color: #cfcfcf; border-color: #474747; }
@@ -84,11 +86,22 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .est-pensando .gira { animation-duration: 3s; } .est-pensando .gira2 { animation-duration: 1.6s; } .est-pensando .gira3 { animation-duration: 8s; }
     .est-ouvindo .pulsa { animation-duration: .9s; }
     .est-falando .onda { animation: onda 1.6s ease-out infinite; } .est-falando .onda.o2 { animation-delay: .8s; }
+    /* gravata-borboleta e barras: cada estado mexe de um jeito */
+    .barra { transform-origin: 200px 116px; }
+    .gravata { transform-origin: 200px 190px; animation: gravata 4s ease-in-out infinite; }
+    .est-ouvindo .barra { animation: barra .8s ease-in-out var(--a) infinite alternate; } .est-ouvindo .gravata { animation: gravata .9s ease-in-out infinite; }
+    .est-falando .barra { animation: barra .38s ease-in-out var(--b) infinite alternate; } .est-falando .gravata { animation: fala .38s ease-in-out infinite alternate; }
+    .est-pensando .barras { animation: gira 5s linear infinite; } .est-pensando .gravata { animation: ajeita 1.6s ease-in-out infinite; }
+    .barras { transform-origin: 200px 200px; }
+    @keyframes barra { from { transform: scaleY(.5); } to { transform: scaleY(2.1); } }
+    @keyframes gravata { 50% { transform: scale(1.07); } }
+    @keyframes fala { from { transform: scale(.92, 1.05); } to { transform: scale(1.08, .97); } }
+    @keyframes ajeita { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
     .est-pausado svg { filter: grayscale(1) brightness(.6); } .est-pausado svg * { animation-play-state: paused !important; }
     .est-offline svg { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.45); }
     .est-offline svg * { animation-play-state: paused !important; }
     .estado { position: absolute; bottom: 3%; left: 0; right: 0; text-align: center; letter-spacing: .35em; color: #f2f2f2; font-size: 1.05em; text-shadow: 0 0 8px #ffffff; }
-    .estado small { display: block; letter-spacing: .12em; color: #8c8c8c; font-size: .75em; margin-top: .3em; }
+    .estado small { display: block; letter-spacing: .12em; color: #a6a6a6; font-size: .75em; margin-top: .3em; text-shadow: none; }
     .est-offline .estado { color: #ff8a98; text-shadow: none; }
     .so-cel { display: none; }
     .so-cel-bloco { display: none; }
@@ -121,6 +134,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .bolha.eu { margin-left: auto; border-color: #ffffff; background: #262626; color: #ffffff; }
     .bolha.esp { color: #ffd36b; } .bolha.erro { color: #ff8a98; border-color: #5a2030; }
     .bolha small { display: block; color: #8c8c8c; font-size: .8em; margin-top: .2em; }
+    .dia { align-self: center; margin: .9em 0 .4em; color: #a6a6a6; font-size: .8em; letter-spacing: .14em; text-transform: uppercase; }
 
     /* comando */
     .cmd { display: flex; align-items: center; gap: .6em; border: 1px solid #ffffff; padding: .45em .6em .45em .8em;
@@ -251,7 +265,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .cb-ficha .acoes .btn { min-height: 36px; }
     .cb-leitura { white-space: pre-wrap; overflow-wrap: anywhere; color: #d6d6d6; margin: .5em 0; }
     @media (prefers-reduced-motion: reduce) {
-      .gira, .gira2, .gira3, .pulsa, .onda { animation: none !important; }
+      .gira, .gira2, .gira3, .pulsa, .onda, .barra, .barras, .gravata { animation: none !important; }
     }
 
     /* ── Celular / telas estreitas ── */
@@ -271,12 +285,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .titulo p { display: none; }   /* o estado ao lado do núcleo já diz se o Mac está online */
       .voltar { grid-area: vol; position: static; align-self: center; display: grid; place-items: center; width: 44px; height: 44px;
                 margin: 6px 0 6px 4px; border: 0; padding: 0; font-size: 1.5em; }
-      .nucleo > svg { grid-area: nuc; align-self: center; width: 44px; height: 44px; margin-right: 10px; }
+      .nucleo > svg { grid-area: nuc; align-self: center; width: 44px; height: 44px; margin-right: 6px; }
+      .nucleo > svg .so-grande { display: none; } .gravata-tam { transform-origin: 200px 190px; transform: translateY(10px) scale(2.3); }
       .titulo h1 { grid-area: tit; align-self: end; text-align: left; font-size: 1em; letter-spacing: .3em; line-height: 1.4; }
-      .estado { grid-area: est; position: static; align-self: start; min-width: 0; text-align: left; font-size: .8em; letter-spacing: 0;
+      .estado { grid-area: est; position: static; align-self: start; min-width: 0; text-align: left; font-size: .76em; letter-spacing: 0;
                 line-height: 1.4; text-shadow: none; color: #b3b3b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .est-offline .estado { color: #ff8a98; }
       .estado small { display: inline; font-size: 1em; letter-spacing: 0; margin: 0; }
+      .estado .so-mon { display: none; }
       .est-offline .estado .so-cel { display: none; }   /* bateria de antes de cair já não vale */
       .est-offline .abre svg, .est-pausado .abre svg { filter: none; }
       .estado small:not(:empty)::before { content: ' · '; }
@@ -369,15 +385,19 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       <g class="gira"><circle cx="200" cy="200" r="145" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="120 40 20 40" opacity=".9"/></g>
       <g class="gira2"><circle cx="200" cy="200" r="118" fill="none" stroke="#e6e6e6" stroke-width="1.5" stroke-dasharray="4 8"/>
         <path d="M200 82 A118 118 0 0 1 318 200" fill="none" stroke="#f2f2f2" stroke-width="4"/></g>
-      <g class="gira"><circle cx="200" cy="200" r="92" fill="none" stroke="#ffffff" stroke-width="10" stroke-dasharray="2 6" opacity=".6"/></g>
+      <g class="barras so-grande" id="barras" opacity=".7"></g>
       <circle class="onda" cx="200" cy="200" r="150" fill="none" stroke="#e6e6e6" stroke-width="2"/>
       <circle class="onda o2" cx="200" cy="200" r="150" fill="none" stroke="#e6e6e6" stroke-width="2"/>
-      <circle cx="200" cy="200" r="70" fill="none" stroke="#ffffff" stroke-width="2"/>
+      <circle class="so-grande" cx="200" cy="200" r="70" fill="none" stroke="#ffffff" stroke-width="2"/>
       <g class="pulsa"><circle id="miolo" cx="200" cy="200" r="58" fill="url(#g)"/></g>
-      <text x="200" y="196" text-anchor="middle" fill="#ffffff" stroke="#000000" stroke-opacity=".55" stroke-width="3" paint-order="stroke" font-size="22" letter-spacing="4" font-family="Menlo">A</text>
-      <text id="relogio" x="200" y="218" text-anchor="middle" fill="#ffffff" stroke="#000000" stroke-opacity=".55" stroke-width="2.5" paint-order="stroke" font-size="9" letter-spacing="2" font-family="Menlo"></text>
+      <g class="gravata-tam"><g class="gravata" fill="#ffffff" stroke="#0a0a0a" stroke-width="2.5" stroke-linejoin="round">
+        <path d="M195 187 Q176 170 157 167 Q151 166 151 173 Q154 190 151 207 Q151 214 157 213 Q176 210 195 193 Z"/>
+        <path d="M205 187 Q224 170 243 167 Q249 166 249 173 Q246 190 249 207 Q249 214 243 213 Q224 210 205 193 Z"/>
+        <path d="M190 187 L174 182 M190 193 L174 198 M210 187 L226 182 M210 193 L226 198" fill="none" stroke-width="2" stroke-linecap="round"/>
+        <rect x="190" y="180" width="20" height="20" rx="6"/></g></g>
+      <text id="relogio" class="so-grande" x="200" y="236" text-anchor="middle" fill="#ffffff" stroke="#000000" stroke-opacity=".55" stroke-width="2.5" paint-order="stroke" font-size="11" letter-spacing="2" font-family="Menlo"></text>
     </svg>
-    <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small></div>
+    <div class="estado" id="estado" aria-live="polite"><span id="estado-nome">CONECTANDO</span><small id="estado-sub"></small><small id="estado-ia" class="so-mon"></small></div>
     <div class="abre">
       <button type="button" class="abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg></span>MAPA</button>
       <button type="button" class="abre-mapa" id="abre-cerebro" aria-haspopup="dialog" aria-controls="cerebro"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0-1 5 3 3 0 0 0 2 5 3 3 0 0 0 4 2.5A3 3 0 0 0 12 19z"/><path d="M12 5a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 1 5 3 3 0 0 1-2 5 3 3 0 0 1-4 2.5A3 3 0 0 1 12 19z"/><path d="M12 5v14M8 9.5c1 0 2 .7 2 2M16 9.5c-1 0-2 .7-2 2M7.5 15c1.2 0 2 .6 2.5 1.5M16.5 15c-1.2 0-2 .6-2.5 1.5"/></svg></span>MEMÓRIA</button>
@@ -551,6 +571,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .forEach(([k, v]) => l.setAttribute(k, v));
     $('marcas').appendChild(l);
   }
+  // barras em volta da gravata: paradas viram um anel; ouvindo e falando, sobem e descem
+  for (let i = 0; i < 72; i++) {
+    const g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'line');
+    g.setAttribute('transform', `rotate(${i * 5} 200 200)`);
+    Object.entries({ class: 'barra', x1: 200, x2: 200, y1: 116, y2: 104, stroke: '#ffffff', 'stroke-width': 2.4 }).forEach(([k, v]) => l.setAttribute(k, v));
+    l.style.setProperty('--a', -((i * 37) % 16) / 10 + 's'); l.style.setProperty('--b', -(Math.abs(i % 24 - 12) * .06).toFixed(2) + 's');
+    g.appendChild(l); $('barras').appendChild(g);
+  }
   const relogio = () => ($('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
   relogio(); setInterval(relogio, 15000);
 
@@ -575,7 +603,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const t = { origem: { pedido: 'pedido do celular', convidado: 'convidado' }[eventos[ini].tipo] || 'voz', texto: eventos[ini].texto,
                 quando: eventos[ini].quando, passos: [], fim: null };
     for (const e of eventos.slice(ini + 1)) {
-      if (e.tipo === 'acao') t.passos.push({ nome: e.texto.replace(/ · passo .*$/, ''), quando: e.quando });
+      if (e.tipo === 'acao') t.passos.push({ nome: nomeAcao(e.texto), quando: e.quando });
       else if (e.tipo === 'alfred' || e.tipo === 'erro') { t.fim = e; break; }
     }
     // sem resposta em 3 min: dá por encerrado (o Mac pode ter caído no meio)
@@ -628,6 +656,13 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   }
 
   // ── Núcleo ──
+  function iaAgora() {   // quem pensa e o que sobra do limite mais apertado
+    if (!ias) return '';
+    const agora = Date.now() / 1000, p = { plano: ias.claude, chatgpt: ias.chatgpt }[ias.em_uso];
+    const j = agora - ias.quando > 3600 ? null : (p?.janelas || [])
+      .map((x) => ({ nome: x.nome, resta: x.renova_em && x.renova_em <= agora ? 100 : 100 - x.pct })).sort((a, b) => a.resta - b.resta)[0];
+    return (QUEM_PENSA[ias.em_uso] || QUEM_PENSA.api) + (j ? ` · ${j.resta}% livre ${j.nome === '5h' ? 'nas 5 horas' : 'na semana'}` : '');
+  }
   function desenharNucleo(t) {
     const online = !!mac?.online;
     const est = online ? (estadoVoz?.estado || mac?.estado || 'aguardando') : 'offline';
@@ -644,7 +679,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     }
     const tel = mac?.telemetria;
     const sm = $('estado-sub'); sm.replaceChildren(document.createTextNode(sub.join(' · ')));
-    if (tel?.bateria != null) sm.appendChild(el('span', 'so-cel', (sub.length ? ' · ' : '') + '🔋 ' + Math.round(tel.bateria) + '%'));
+    if (tel?.bateria != null) sm.appendChild(el('span', 'so-cel', (sub.length ? ' · ' : '') + '🔋' + Math.round(tel.bateria) + '%'));
+    $('estado-ia').textContent = online ? iaAgora() : '';
     const tit = $('tit-sub');
     tit.textContent = 'SISTEMA PESSOAL · ' + (online ? 'MAC ONLINE' : 'MAC OFFLINE');
     tit.classList.toggle('off', !online);
@@ -689,14 +725,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   const haQuanto = (s) => s < 60 ? 'menos de 1 min' : s < 3600 ? Math.floor(s / 60) + ' min' : s < 86400 ? Math.floor(s / 3600) + ' h' : Math.floor(s / 86400) + ' dias';
 
   // ── Mac: medidores ──
-  function gauge(nome, valor, texto) {
+  function gauge(nome, valor, texto, alerta = valor > 85) {
     const g = el('div', 'gauge');
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 60 60'); svg.setAttribute('aria-hidden', 'true');
     const c1 = document.createElementNS(NS, 'circle'), c2 = document.createElementNS(NS, 'circle');
     [['cx', 30], ['cy', 30], ['r', 24], ['fill', 'none'], ['stroke-width', 5]].forEach(([k, v]) => { c1.setAttribute(k, v); c2.setAttribute(k, v); });
     c1.setAttribute('stroke', '#262626');
     const v = valor == null ? 0 : Math.max(0, Math.min(100, valor));
-    c2.setAttribute('stroke', valor == null ? '#262626' : v > 85 ? '#ff6b7d' : '#ffffff');
+    c2.setAttribute('stroke', valor == null ? '#262626' : alerta ? '#ff6b7d' : '#ffffff');
     c2.setAttribute('stroke-dasharray', (v * 1.508).toFixed(1) + ' 151'); c2.setAttribute('transform', 'rotate(-90 30 30)');
     svg.append(c1, c2);
     g.append(svg, el('b', null, texto), el('span', null, nome));
@@ -709,9 +745,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     $('gauges').replaceChildren(
       gauge('CPU', tel?.cpu, pct(tel?.cpu)),
       gauge('RAM', tel?.ram, pct(tel?.ram)),
-      gauge(tel?.na_tomada ? 'BATERIA ⚡' : 'BATERIA', tel?.bateria, pct(tel?.bateria)),
+      gauge(tel?.na_tomada ? 'BATERIA ⚡' : 'BATERIA', tel?.bateria, pct(tel?.bateria), tel?.bateria <= 20 && !tel?.na_tomada),
       gauge('REDE', tel?.latencia_ms == null ? null : Math.min(100, tel.latencia_ms / 10), tel?.latencia_ms == null ? '—' : Math.round(tel.latencia_ms) + ' ms'));
-    $('mac-sub').textContent = semRede ? 'sem conexão' : !mac ? '' : !mac.online ? 'offline' : !tel ? 'aguardando medidores…' : ('alfred-mac ' + (mac.versao || '')).trim();
+    $('mac-sub').textContent = semRede ? 'sem conexão' : !mac ? '' : !mac.online ? 'offline' : !tel ? 'aguardando medidores…' : mac.versao || 'alfred-mac';
   }
 
   // ── Ao vivo ──
@@ -733,26 +769,72 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     return String(tf.objetivo || 'tarefa') + ' · ' + (tf.fim ? String(tf.fim) : tf.aguardando ? 'aguardando você'
       : 'passo ' + Math.min(f + 1, Math.max(n, 1)) + (n ? '/' + n : ''));
   }
+  // no gerúndio: a linha aparece quando a ação começa, antes de saber se deu certo
+  const ACOES = Object.fromEntries(`abrir_app:Abrindo um app|abrir_site:Abrindo um site|abrir_ifood:Abrindo o iFood|abrir_barbearia:Abrindo a barbearia
+abrir_no_vscode:Abrindo no VS Code|fechar_app:Fechando um app|ajustar_volume:Ajustando o volume|volume_youtube:Ajustando o volume do YouTube
+ajustar_voz_jarvis:Ajustando a voz|anotar_melhoria:Anotando uma melhoria|anotar_no_cerebro:Anotando no cérebro|consultar_cerebro:Consultando o cérebro
+apagar_tela:Apagando a tela|aprender_correcao:Aprendendo um nome|aprender_regra:Aprendendo uma regra|esquecer_regra:Esquecendo uma regra|listar_regras:Vendo as regras
+lembrar_fato:Guardando na memória|esquecer_fato:Esquecendo um fato|guardar_receita:Guardando uma receita|esquecer_receita:Esquecendo uma receita|ver_receita:Vendo uma receita
+atualizar_jarvis:Atualizando o Alfred|programar_funcao:Programando uma função|propor_funcao:Propondo uma função|buscar_no_codigo:Buscando no código
+atualizar_tarefa:Atualizando a tarefa|concluir_tarefa:Concluindo a tarefa|cancelar_tarefa:Cancelando a tarefa|pedir_confirmacao:Pedindo sua confirmação
+confirmar_comando:Rodando o que você aprovou|confirmar_envio:Enviando o que você aprovou|clique_final:Dando o clique final
+avisos_recentes:Olhando os avisos|mensagens_recebidas:Olhando as mensagens|whatsapp_abrir_conversa:Abrindo o WhatsApp
+ver_agenda:Olhando a agenda|horarios_livres:Procurando horários livres|criar_evento:Criando um compromisso|criar_lembrete:Criando um lembrete|criar_nota:Criando uma nota
+ver_rotina_trabalho:Vendo sua rotina|registrar_excecao_trabalho:Anotando uma mudança na rotina|data_hora:Vendo a hora|ver_clima:Vendo o clima
+perguntar_ao_barao:Perguntando ao Barão|perguntar_ao_claude:Perguntando ao Claude|ver_sites_no_ar:Conferindo os sites
+controlar_musica:Controlando a música|tocar_no_youtube:Tocando no YouTube|falar_em_voz_alta:Falando em voz alta|modo_espera:Entrando em espera|mudar_nome:Mudando o nome
+remover_apelido:Tirando um apelido|criar_palavra_atalho:Criando um atalho|apagar_palavra_atalho:Apagando um atalho|listar_palavras_atalho:Vendo os atalhos
+listar_atalhos:Vendo os atalhos do Mac|executar_atalho:Rodando um atalho|executar_terminal:Usando o Terminal|executar_applescript:Controlando o Mac
+listar_menus_do_app:Vendo os menus do app|menu_do_app:Usando um menu do app|localizar_pasta:Procurando uma pasta|listar_senhas_salvas:Vendo os logins salvos
+preencher_login:Preenchendo um login|monitor_entrada:Trocando a entrada do monitor|status_bateria:Vendo a bateria
+ligar_pc:Ligando o PC|pc_desligar:Desligando o PC|pc_cancelar_desligar:Cancelando o desligamento|pc_status:Vendo o estado do PC|pc_abrir_steam:Abrindo a Steam
+pc_abrir_discord:Abrindo o Discord|pc_abrir_jogo:Abrindo um jogo|pc_instalar_jogo:Instalando um jogo|pc_listar_jogos:Vendo os jogos
+ver_tela:Olhando a tela|screenshot:Olhando a tela|zoom:Olhando a tela de perto|wait:Esperando a tela|mouse_move:Movendo o mouse|clicar:Clicando|left_click:Clicando
+right_click:Clicando|middle_click:Clicando|double_click:Clicando|triple_click:Clicando|left_click_drag:Arrastando|digitar:Digitando|type:Digitando
+pressionar_teclas:Usando o teclado|key:Usando o teclado|rolar:Rolando a tela|scroll:Rolando a tela`.split(/[|\n]/).map((x) => x.split(':')));
+  const nomeAcao = (texto) => { const n = texto.replace(/ · passo .*$/, ''); return ACOES[n] || n.replaceAll('_', ' '); };
   function linhaEvento(e) {
+    if (e.tipo === 'ignorado') {
+      const d = el('details', 'ign'), s = el('summary'); d.dataset.tipo = 'ignorado';
+      s.append(el('span', 'hora', hora(e.quando, true)), el('span')); d.appendChild(s); return maisIgnorado(d, e);
+    }
     const [nome, cls] = TAG[e.tipo] || [e.tipo.toUpperCase(), 't-dim'];
     const l = el('div', 'linha'); const s = el('span');
-    const texto = e.tipo === 'tarefa' ? resumoTarefa(lerTarefa(e.texto)) : e.tipo === 'lembranca' ? resumoLembranca(lerLembranca(e.texto)) : e.texto;
+    const texto = e.tipo === 'tarefa' ? resumoTarefa(lerTarefa(e.texto)) : e.tipo === 'lembranca' ? resumoLembranca(lerLembranca(e.texto)) : e.tipo === 'acao' ? nomeAcao(e.texto) : e.texto;
     s.append(el('span', 'hora', hora(e.quando, true)), el('span', 'tag ' + cls, nome), document.createTextNode(texto));
-    l.appendChild(s); return l;
+    l.appendChild(s); l.dataset.tipo = e.tipo; l.dataset.fim = e.quando; return l;
+  }
+  function maisIgnorado(d, e) {   // ruídos seguidos ficam numa linha só; tocar mostra quais foram
+    d.appendChild(el('div', null, hora(e.quando, true) + ' ' + e.texto));
+    const n = d.dataset.n = Number(d.dataset.n || 0) + 1;
+    d.querySelector('summary > :last-child').textContent = n + (n > 1 ? ' ruídos ignorados' : ' ruído ignorado');
+    if (n > 40) d.children[1].remove();
+    return d;
+  }
+  function porEvento(box, e) {
+    const u = box.lastElementChild;
+    if (e.tipo === 'ignorado' && u?.dataset.tipo === 'ignorado') maisIgnorado(u, e);
+    else if (e.tipo === 'alfred' && u?.dataset.tipo === 'alfred' && e.quando - u.dataset.fim < 30) {   // frases da mesma resposta
+      u.firstChild.append(' ' + e.texto); u.dataset.fim = e.quando;
+    } else box.appendChild(linhaEvento(e));
   }
   function desenharVivo(novos) {
     const box = $('vivo'), fim = pertoDoFim(box);
     const visiveis = novos.filter((e) => e.tipo !== 'estado' && e.tipo !== 'voz' && (e.tipo !== 'tarefa' || lerTarefa(e.texto))
-      && (e.tipo !== 'lembranca' || lerLembranca(e.texto)));
+      && (e.tipo !== 'lembranca' || lerLembranca(e.texto)) && !(e.tipo === 'ignorado' && /:\s*$/.test(e.texto)));
     if (!visiveis.length && box.childElementCount) return;
     box.querySelector('.vazio')?.remove();
-    visiveis.forEach((e) => box.appendChild(linhaEvento(e)));
+    visiveis.forEach((e) => porEvento(box, e));
     while (box.childElementCount > 60) box.firstChild.remove();
     if (!box.childElementCount) box.appendChild(el('div', 'vazio', 'Nada ainda. Fale com o Alfred no Mac ou faça um pedido.'));
     if (fim || primeira) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
   }
 
   // ── Minhas solicitações: pedidos do celular + falas por voz ──
+  function diaDe(q) {
+    const d = new Date(q * 1000), dias = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    return dias <= 0 ? 'Hoje' : dias === 1 ? 'Ontem' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  }
   function desenharHistorico() {
     const itens = pedidos.map((p) => ({ q: p.criado_em, eu: p.texto, via: 'celular', resp: p.resposta, rq: p.respondido_em,
                                         espera: p.estado === 'novo' || p.estado === 'pegou', erro: p.estado === 'erro' }));
@@ -760,7 +842,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     for (const e of eventos) {
       if (e.tipo === 'pedido') { ultimoInicio = 'pedido'; atual = null; }
       else if (e.tipo === 'voce' || e.tipo === 'chamado' || e.tipo === 'convidado') { ultimoInicio = 'voz'; atual = { q: e.quando, eu: e.texto, via: 'voz', convidado: e.tipo === 'convidado', resp: null, chamado: e.tipo === 'chamado' }; itens.push(atual); }
-      else if (e.tipo === 'alfred' && ultimoInicio === 'voz' && atual && atual.resp == null) { atual.resp = e.texto; atual.rq = e.quando; }
+      else if (e.tipo === 'estado') { if (atual?.resp != null && /^(ouvindo|aguardando)/.test(e.texto)) atual = null; }   // terminou de responder
+      else if (e.tipo === 'alfred' && ultimoInicio === 'voz' && atual) { atual.resp = atual.resp == null ? e.texto : atual.resp + ' ' + e.texto; atual.rq ??= e.quando; }
     }
     // "Alfred?" sozinho não tem resposta: some quando vem outra fala ou depois de 3 min
     const falas = itens.filter((i) => i.via === 'voz');
@@ -774,7 +857,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     box.replaceChildren();
     if (!itens.length) box.appendChild(el('div', 'vazio', 'Seus pedidos por voz e pelo celular aparecem aqui.'));
     const t = trabalhoAtual();
+    let dia = '';
     for (const i of itens.slice(-40)) {
+      if (diaDe(i.q) !== dia) { dia = diaDe(i.q); box.appendChild(el('div', 'dia', dia)); }
       const eu = el('div', 'bolha eu', i.eu); eu.appendChild(el('small', null, hora(i.q) + ' · ' + i.via + (i.convidado ? ' · convidado' : ''))); box.appendChild(eu);
       if (i.resp) { const r = el('div', 'bolha' + (i.erro ? ' erro' : ''), i.resp); r.appendChild(el('small', null, hora(i.rq || i.q))); box.appendChild(r); }
       else if (i.espera || (i.via === 'voz' && t && !t.fim && t.quando === i.q)) {
@@ -1648,8 +1733,8 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       { id: 'receitas', nome: 'Receitas', desc: 'passo a passo que ele aprendeu', alvo: [.3, .2, .3], r: .08, lobo: 'parietal' },
       { id: 'atalhos', nome: 'Atalhos', desc: 'sequências salvas', alvo: [.46, .02, .25], r: .07, lobo: 'occipital' },
       { id: 'regras', nome: 'Regras', desc: 'como você ensinou a agir', alvo: [-.05, -.2, .35], r: .09, lobo: 'temporal' },
-      { id: 'correcoes', nome: 'Correções', desc: 'nomes que ele ouvia errado', alvo: [.32, -.33, .3], r: .07, lobo: 'cerebelo' },
-      { id: 'rotina', nome: 'Rotina', desc: 'seus horários', alvo: [.16, -.52, .1], r: .04, lobo: 'tronco' },
+      { id: 'correcoes', nome: 'Correções', desc: 'nomes que ele ouvia errado', alvo: [.33, -.2, .26], r: .07, lobo: 'cerebelo' },
+      { id: 'rotina', nome: 'Rotina', desc: 'seus horários', alvo: [.17, -.02, .36], r: .06, lobo: 'temporal' },
     ];
     REG.forEach((g) => (g.cor = '#ffffff'));
     const DE = Object.fromEntries(REG.map((g) => [g.id, g]));
@@ -1665,57 +1750,57 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     let sel = null, regSel = null, sobre = null, gesto = null, achou = null;
     const toques = new Map();
 
-    // ── a nuvem: superfície dos dois hemisférios com as dobras, cerebelo em lâminas, tronco e um pouco de volume ──
+    // ── a nuvem: o córtex numa peça só, com as dobras, o cerebelo encaixado atrás e um pouco de volume.
+    // Sem tronco e sem hemisférios soltos: de frente ou de baixo, a silhueta antiga lembrava outra coisa ──
     const sorte = ((s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(7);
-    const N = matchMedia('(max-width: 700px)').matches ? 4500 : 9000;
+    const N = matchMedia('(max-width: 700px)').matches ? 6000 : 13000;
     const P = new Float32Array(N * 3), PX = new Float32Array(N), PY = new Float32Array(N), PZ = new Float32Array(N);
     const PR = new Uint8Array(N).fill(255), PV = new Uint8Array(N);   // região da partícula; 1 = volume (mais fraca)
     const direcao = () => { const u = sorte() * 2 - 1, t = sorte() * TAU, r = Math.sqrt(1 - u * u); return [r * Math.cos(t), u, r * Math.sin(t)]; };
     const noElipsoide = (c, R, d) => { const k = 1 / Math.hypot(d[0] / R[0], d[1] / R[1], d[2] / R[2]); return [c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k]; };
-    function corticePonto(d, lado) {   // direção → ponto na superfície de um hemisfério (ou null nas fissuras)
-      if (d[2] * lado < -.35) return null;   // face de dentro (entre os hemisférios) fica vazia
-      const p = noElipsoide([0, .06, lado * .17], [.5, d[1] < 0 ? .27 : .36, .23], d);
-      const temporal = Math.exp(-(((p[0] + .05) / .32) ** 2)) * Math.max(0, -d[1]) * Math.max(0, d[2] * lado);
-      p[1] -= .1 * temporal;   // o lobo temporal desce na lateral
-      if (d[2] * lado > .25) {   // fissura lateral (Sylvius) e sulco central: faixas vazias na face de fora
-        if (p[0] > -.26 && p[0] < .2 && Math.abs(p[1] - (-.08 + .32 * (p[0] + .24))) < .02) return null;
-        if (p[1] > -.05 && Math.abs(p[0] - (-.02 - .22 * (.36 - p[1]))) < .016) return null;
-      }
-      return p;
+    function cortice(d) {   // direção → [ponto, altura na dobra (0 = fundo do sulco), vão]
+      const p = noElipsoide([0, .06, 0], [.5, d[1] < 0 ? .2 : .33, .4 - .1 * Math.max(0, -d[0])], d);
+      const temporal = Math.exp(-(((p[0] + .1) / .24) ** 2)) * Math.max(0, -d[1]) * Math.abs(d[2]);
+      p[1] -= .13 * temporal + .018 * Math.exp(-((p[2] / .03) ** 2)) * Math.max(0, d[1]);   // lobo temporal desce; em cima, só um sulco raso
+      const lado = Math.abs(p[2]), k = 30;
+      const x = p[0] * k + 1.3 * Math.sin(p[1] * 13 + 1), y = p[1] * k + 1.3 * Math.sin(p[2] * 14), z = p[2] * k + 1.3 * Math.sin(p[0] * 12 + 2);
+      const dobra = Math.abs(Math.sin(x) * Math.cos(y) + Math.sin(y) * Math.cos(z) + Math.sin(z) * Math.cos(x));
+      const e = .97 + .03 * Math.min(1, dobra); p[0] *= e; p[1] = .06 + (p[1] - .06) * e; p[2] *= e;
+      const vao = (lado < .008 && d[1] > 0)   // entre os hemisférios e a fissura lateral
+        || (lado > .18 && p[0] > -.3 && p[0] < .18 && Math.abs(p[1] - (-.03 + .26 * (p[0] + .24))) < .016);
+      return [p, dobra, vao];
     }
     const nrm = (v) => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-    function particula() {   // cerebelo, tronco e volume (o córtex é feito antes, em trilhas)
-      const q = sorte();
-      if (q < .45) {   // cerebelo: lâminas horizontais
-        const d = direcao(); if (d[1] > .3 && sorte() < .7) return null;
-        const p = noElipsoide([.3, -.3, 0], [.17, .11, .3], d);
-        if (Math.sin(p[1] * 130 + p[0] * 25) < .1) return null;
-        return p;
-      }
-      if (q < .65) {   // tronco, com a ponte mais larga em cima
-        const t = sorte(), a = sorte() * TAU, r = .05 * (1 + .45 * Math.max(0, 1 - t * 3.5));
-        return [.11 + .06 * t + Math.cos(a) * r * .8, -.22 - .4 * t, Math.sin(a) * r];
-      }
-      const d = direcao(), p = noElipsoide([0, .06, 0], [.42, .27, .34], d), k = Math.cbrt(sorte());   // volume
-      return [p[0] * k, p[1] * k, p[2] * k, 1];
-    }
+    const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const anda = (d, u, a, v, b) => nrm([d[0] + u[0] * a + v[0] * b, d[1] + u[1] * a + v[1] * b, d[2] + u[2] * a + v[2] * b]);
+    const SOBE = -.05;   // centro da peça em y = 0
     let n = 0;
-    const guardar = (p) => { P[n * 3] = p[0]; P[n * 3 + 1] = p[1] + .12; P[n * 3 + 2] = p[2]; PV[n] = p[3] ? 1 : 0; n++; };   // +.12: centro em y=0
-    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    while (n < N * .72) {   // giros: trilhas que andam pela superfície virando um pouco a cada passo
-      const lado = sorte() < .5 ? -1 : 1;
-      let d = direcao(), t = nrm([-d[2], 0, d[0]]);
-      const passos = 30 + (sorte() * 50 | 0);
-      for (let k = 0; k < passos && n < N * .72; k++) {
-        const v = (sorte() - .5) * 1.25, c = [d[1] * t[2] - d[2] * t[1], d[2] * t[0] - d[0] * t[2], d[0] * t[1] - d[1] * t[0]];
-        t = nrm([t[0] * Math.cos(v) + c[0] * Math.sin(v), t[1] * Math.cos(v) + c[1] * Math.sin(v), t[2] * Math.cos(v) + c[2] * Math.sin(v)]);
-        d = nrm([d[0] + t[0] * .017, d[1] + t[1] * .017, d[2] + t[2] * .017]);
-        const td = dot(t, d); t = nrm([t[0] - d[0] * td, t[1] - d[1] * td, t[2] - d[2] * td]);
-        const p = corticePonto(d, lado);
-        if (p) guardar([p[0] + (sorte() - .5) * .006, p[1] + (sorte() - .5) * .006, p[2] + (sorte() - .5) * .006]);
+    const guardar = (p, volume) => { P[n * 3] = p[0]; P[n * 3 + 1] = p[1] + SOBE; P[n * 3 + 2] = p[2]; PV[n] = volume ? 1 : 0; n++; };
+    const cheias = new Map(), casa = (p) => p.map((v) => Math.round(v / .011)).join();
+    for (let tr = 0; tr < 6000 && n < N * .8; tr++) {   // cada trilha contorna uma dobra; para ao encontrar outra trilha
+      let d = direcao(), ini = null; const antes = n;
+      if (cheias.has(casa(cortice(d)[0]))) continue;
+      for (let k = 0; k < 160 && n < N * .8; k++) {
+        const u = nrm(cruz(d, Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), v = cruz(d, u), h = .004, f = cortice(d)[1];
+        const gu = (cortice(anda(d, u, h, v, 0))[1] - f) / h, gv = (cortice(anda(d, u, 0, v, h))[1] - f) / h, g = Math.hypot(gu, gv);
+        if (g < .4) break;
+        const volta = Math.max(-.03, Math.min(.03, (.34 - f) / g));   // volta para a borda da dobra
+        d = anda(d, u, (gu * volta - gv * .012) / g, v, (gv * volta + gu * .012) / g);
+        const [p, , vao] = cortice(d), c = casa(p);
+        if (k < 4) continue;   // primeiros passos: ainda chegando na borda
+        if (cheias.has(c) && cheias.get(c) !== tr) break;
+        ini ??= p;
+        if (k > 14 && Math.hypot(p[0] - ini[0], p[1] - ini[1], p[2] - ini[2]) < .008) { if (k < 90) n = antes; break; }   // oval pequeno fechado: fora
+        cheias.set(c, tr); if (!vao) guardar(p);
       }
     }
-    while (n < N) { const p = particula(); if (p) guardar(p); }
+    while (n < N * .87) { const [p, dobra, vao] = cortice(direcao()); if (!vao && dobra > .45) guardar(p); }   // alto das dobras, salpicado
+    while (n < N * .96) {   // cerebelo: lâminas horizontais, baixo e largo, debaixo da parte de trás
+      const d = direcao(); if (d[1] > .45) continue;
+      const p = noElipsoide([.27, -.12, 0], [.19, .12, .28], d);
+      if (Math.sin(p[1] * 190 + p[0] * 30) > .3) guardar(p);
+    }
+    while (n < N) { const p = noElipsoide([0, .06, 0], [.42, .22, .33], direcao()), k = Math.cbrt(sorte()); guardar(p.map((v) => v * k), true); }
     function naSuperficie(alvo, usados) {   // partícula de superfície mais perto do alvo (memória fica "presa" no cérebro)
       let melhor = -1, dist = Infinity;
       for (let i = 0; i < N; i++) {
@@ -1726,7 +1811,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       usados?.add(melhor);
       return [P[melhor * 3], P[melhor * 3 + 1], P[melhor * 3 + 2]];
     }
-    REG.forEach((g, k) => { g.p = naSuperficie([g.alvo[0], g.alvo[1] + .12, g.alvo[2]]); });
+    REG.forEach((g, k) => { g.p = naSuperficie([g.alvo[0], g.alvo[1] + SOBE, g.alvo[2]]); });
     for (let i = 0; i < N; i++) {   // cada partícula de superfície pertence à região mais perto (para acender em bloco)
       if (PV[i]) continue;
       let m = 255, dm = .2 ** 2;
@@ -1832,7 +1917,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       larg = r.width; alt = r.height; tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr); centro = null;
     }
     function olharPara(p) {
-      alvoG = { yaw: Math.atan2(-p[0], p[2]), pitch: Math.max(-.6, Math.min(.6, Math.atan2(p[1], Math.hypot(p[0], p[2])) * .6)) };
+      alvoG = { yaw: Math.atan2(-p[0], p[2]), pitch: Math.max(-.45, Math.min(.6, Math.atan2(p[1], Math.hypot(p[0], p[2])) * .6)) };
       mexeuEm = performance.now();
     }
     function mover(dt) {
@@ -1846,7 +1931,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       z += (alvoZ - z) * k;
       const ficha = !$('cb-ficha').hidden, cel = larg < 700;
       const L = ficha && !cel ? larg - Math.min(larg * .36, 400) - 16 : larg, A = ficha && cel ? alt * .5 : alt;
-      const a = { x: L / 2, y: A / 2, s: Math.min(L / 1.15, A / 1.15) };
+      const a = { x: L / 2, y: A / 2, s: Math.min(L / 1.15, A / .95) };
       centro = !centro || calmo || !dt ? a : { x: centro.x + (a.x - centro.x) * k, y: centro.y + (a.y - centro.y) * k, s: centro.s + (a.s - centro.s) * k };
     }
     let T = null;
@@ -2125,7 +2210,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       if (!gesto.moveu || !centro) return;
       alvoG = null;
       giro.yaw = gesto.yaw0 + (e.offsetX - gesto.x0) / (centro.s * .6);
-      giro.pitch = Math.min(1.1, Math.max(-1.1, gesto.pitch0 + (e.offsetY - gesto.y0) / (centro.s * .6)));
+      giro.pitch = Math.min(1.1, Math.max(-.45, gesto.pitch0 + (e.offsetY - gesto.y0) / (centro.s * .6)));   // por baixo não há o que ver
       pinta();
     });
     const soltar = (e) => {
