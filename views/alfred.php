@@ -165,8 +165,17 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .toast[hidden] { display: none; }
 
     /* área das IAs: planos e APIs */
-    .ia-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; align-content: start; }
+    #ias:not([hidden]) { inset: 0; border: 0; clip-path: none; background: #000000cc; padding: 24px; align-items: center; justify-content: center; }
+    #ias::after { display: none; }
+    .ias-caixa { width: min(920px, 100%); max-height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 20px 22px 22px;
+                 border: 1px solid #ffffff; background: #0a0a0a; font-size: 15px; }
+    .ias-caixa h2 { align-items: center; margin-bottom: 8px; font-size: 13px; }
+    .ias-caixa .fechar { width: 36px; height: 36px; padding: 0; font-size: 18px; }
+    .ias-resumo { margin: 0 0 18px; font-size: 1.2em; line-height: 1.4; color: #ffffff; }
+    .ia-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-content: start; }
     .ia { border: 1px solid #3d3d3d; background: #0d0d0d; padding: 1em; }
+    .ia.uso { border-color: #ffffff; }
+    .ia-uso { margin-left: .2em; padding: .1em .5em; background: #ffffff; color: #000000; font-size: .75em; font-weight: 600; }
     .ia-topo { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; flex-wrap: wrap; }
     .ia h3 { margin: 0; font-size: 1.05em; font-weight: 600; color: #ffffff; }
     .ia p { margin: .2em 0 1em; color: #a3a3a3; }
@@ -174,7 +183,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     .ia dt, .ia dd { display: inline; margin: 0; } .ia dd { float: right; color: #ffffff; }
     .ia-barra { height: 6px; background: #2b2b2b; margin: .4em 0; }
     .ia-barra i { display: block; height: 100%; background: #ffffff; } .ia-barra.alto i { background: #ffd36b; } .ia-barra.cheio i { background: #ff6b7d; }
-    .ia small, .ia-nota { color: #a3a3a3; }
+    .ia small, .ia-nota { font-size: 13px; color: #a3a3a3; }
+    .ia .btn { min-height: 40px; padding: 0 14px; }
+    .ia-saldo { display: grid; gap: 8px; } .ia-saldo > div { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ia-saldo input { flex: 1 1 7em; min-width: 0; min-height: 40px; background: #000000; border: 1px solid #6b6b6b; padding: 0 10px; color: #ffffff; }
     .s-ok { color: #6bffb8; } .s-at { color: #ffd36b; } .s-mal { color: #ff8a98; } .s-nd { color: #a3a3a3; }
 
     /* mapa do cérebro (gráfico do Obsidian) */
@@ -316,6 +328,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       .fechar { flex: none; width: 44px; height: 44px; padding: 0; border: 0; font-size: 22px; font-weight: 400; }
       .mapa { inset: 0; border: 0; clip-path: none; padding: env(safe-area-inset-top) 12px max(12px, env(safe-area-inset-bottom)); }
       .mapa::after { display: none; }
+      #ias:not([hidden]) { background: #000000; display: block; padding: env(safe-area-inset-top) 12px max(12px, env(safe-area-inset-bottom)); }
+      .ias-caixa { height: 100%; padding: 0; border: 0; background: none; font-size: 14px; }
+      .ias-caixa .fechar { width: 44px; height: 44px; font-size: 22px; }
+      .ias-resumo { margin-bottom: 12px; }
       .mapa h2 { align-items: center; margin: 0 -8px 4px 0; font-size: 13px; }
       .mapa-barra { gap: 8px; }
       .mapa-busca { flex: 1 1 100%; }
@@ -462,8 +478,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 </section>
 
 <section class="p mapa" id="ias" role="dialog" aria-modal="true" aria-labelledby="h-ias" hidden>
-  <h2 id="h-ias">IAS <small id="ias-sub"></small> <button type="button" class="fechar" id="ias-fechar" aria-label="Fechar área das IAs">×</button></h2>
-  <div class="rola" id="ias-corpo" tabindex="0" role="region" aria-labelledby="h-ias"><div class="ia-grade" id="ias-grade"></div></div>
+  <div class="ias-caixa">
+    <h2 id="h-ias">IAS <small id="ias-sub"></small> <button type="button" class="fechar" id="ias-fechar" aria-label="Fechar área das IAs">×</button></h2>
+    <p class="ias-resumo" id="ias-resumo" role="status"></p>
+    <div class="rola" id="ias-corpo" tabindex="0" role="region" aria-labelledby="h-ias"><div class="ia-grade" id="ias-grade"></div></div>
+  </div>
 </section>
 
 <section class="p mapa cerebro" id="cerebro" role="dialog" aria-modal="true" aria-labelledby="h-cerebro" hidden>
@@ -882,21 +901,28 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   });
 
   // ── Área das IAs: planos (medidos no Mac) e APIs (créditos conferidos pelo Barão) ──
-  let ias = null, creditos = null, erroCreditos = '', iasDesenho = '';
+  let ias = null, creditos = null, erroCreditos = '', iasDesenho = '', saldoDe = null;   // saldoDe: provedor com o campo de saldo aberto
   const quandoFoi = (q) => { const d = new Date(q * 1000), hoje = d.toDateString() === new Date().toDateString();
     return (hoje ? 'hoje às ' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ') + hora(q); };
+  const faltam = (q) => {
+    const m = Math.ceil((q - Date.now() / 1000) / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    const dois = (a, b) => (b ? a + ' ' + b : a);
+    return m < 60 ? m + ' min' : h < 24 ? dois(h + ' h', m % 60 && m % 60 + ' min') : dois(d + (d > 1 ? ' dias' : ' dia'), h % 24 && 'e ' + h % 24 + ' h');
+  };
   const usd = (v) => 'US$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  function cartaoIa(nome, uso, [cls, situacao], linhas, nota) {
-    const c = el('article', 'ia'), topo = el('div', 'ia-topo'), dl = el('dl');
-    topo.append(el('h3', null, nome), el('span', cls, '● ' + situacao));
+  function cartaoIa(nome, uso, [cls, situacao], linhas, nota, extra) {
+    const emUso = !!ias && nome === (ias.em_uso === 'plano' ? 'Claude' : 'API do Claude');
+    const c = el('article', 'ia' + (emUso ? ' uso' : '')), topo = el('div', 'ia-topo'), dl = el('dl');
+    const tit = el('h3', null, nome); if (emUso) tit.append(' ', el('span', 'ia-uso', 'em uso'));
+    topo.append(tit, el('span', cls, '● ' + situacao));
     for (const l of linhas) {
       const d = el('div'); d.append(el('dt', null, l.nome), el('dd', null, l.valor));
       if (l.pct != null) { const b = el('div', 'ia-barra' + (l.pct >= 100 ? ' cheio' : l.pct >= 80 ? ' alto' : '')), i = el('i'); i.style.width = l.pct + '%'; b.setAttribute('aria-hidden', 'true'); b.appendChild(i); d.appendChild(b); }
       if (l.nota) d.appendChild(el('small', null, l.nota));
       dl.appendChild(d);
     }
-    c.append(topo, el('p', null, uso), dl); if (nota) c.appendChild(el('div', 'ia-nota', nota));
-    return c;
+    c.append(topo, el('p', null, uso), dl); if (nota) c.appendChild(el('div', 'ia-nota', nota)); if (extra) c.appendChild(extra);
+    return { c, nome, cls, situacao, emUso, semSaldo: !!extra };
   }
   function cartaoPlano(nome, p, uso) {
     if (!ias) return cartaoIa(nome, uso, ['s-nd', 'Sem medição'], [], 'O uso aparece quando o Alfred estiver ligado no Mac.');
@@ -906,7 +932,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const linhas = p.janelas.map((j) => {
       const renovou = j.renova_em && j.renova_em <= agora;   // medição antiga: a janela já virou
       return { nome: j.nome === '5h' ? 'Limite de 5 horas' : 'Limite da semana', valor: renovou ? 'renovado' : j.pct + '%', pct: renovou ? 0 : j.pct,
-               nota: j.renova_em ? (renovou ? 'Renovou ' : 'Renova ') + quandoFoi(j.renova_em) : '' };
+               nota: j.renova_em ? (renovou ? 'Renovou ' : 'Renova em ' + faltam(j.renova_em) + ' · ') + quandoFoi(j.renova_em) : '' };
     });
     const maior = Math.max(-1, ...linhas.map((l) => l.pct));
     return cartaoIa(nome, (p.plano ? 'Plano ' + p.plano[0].toUpperCase() + p.plano.slice(1) + ' · ' : '') + uso,
@@ -919,30 +945,71 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     if (c.mede_gasto && c.recarga_em) linhas.push({ nome: 'Gasto desde a recarga', valor: usd(c.gasto) });
     const baixo = c.restante != null && c.restante < creditos.alerta_usd;
     return cartaoIa(nome, uso, c.esgotado ? ['s-mal', 'Sem crédito'] : baixo ? ['s-at', 'Saldo baixo'] : c.consultado_em ? ['s-ok', 'Ativa'] : ['s-nd', 'Ainda não conferida'],
-      linhas, c.erro ? 'Não consegui conferir o gasto agora.' : c.restante != null && !c.mede_gasto ? 'Saldo da última recarga: o gasto desta API não é medido.' : '');
+      linhas, c.erro ? 'Não consegui conferir o gasto agora.' : c.restante != null && !c.mede_gasto ? 'Saldo da última recarga: o gasto desta API não é medido.' : '',
+      c.restante == null ? campoSaldo(nome, provedor) : null);
   }
-  function desenharIas() {
+  function campoSaldo(nome, provedor) {
+    if (saldoDe !== provedor) {
+      const b = botao('Informar saldo', 'btn', () => { saldoDe = provedor; desenharIas(true); $('ia-saldo').focus(); }, 'Informar saldo da ' + nome);
+      b.id = 'saldo-' + provedor; return b;
+    }
+    const f = el('form', 'ia-saldo'), rot = el('label', null, 'Saldo atual na conta, em dólar'), linha = el('div'), inp = el('input');
+    rot.htmlFor = inp.id = 'ia-saldo'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.placeholder = 'Ex.: 12,50';
+    const salvar = el('button', 'btn', 'Salvar'); salvar.type = 'submit';
+    linha.append(inp, salvar, botao('Cancelar', 'btn s', () => { saldoDe = null; desenharIas(true); $('saldo-' + provedor)?.focus(); }));
+    f.append(rot, linha);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = inp.value.trim();
+      if (!/^\d{1,6}([.,]\d{1,2})?$/.test(v)) { toast('Digite só o valor, por exemplo 12,50.'); inp.focus(); return; }
+      salvar.disabled = true;
+      try {
+        creditos = await pedirCreditos({ provedor, saldo: v.replace(',', '.') });
+        saldoDe = null; desenharIas(true); $('ias-fechar').focus(); toast('Saldo registrado.');
+      } catch (erro) { salvar.disabled = false; toast(erro.message || 'Não consegui registrar o saldo.'); }
+    };
+    return f;
+  }
+  function resumoIas(cartoes) {
+    if (!creditos && !erroCreditos) return 'Conferindo…';
+    const usada = cartoes.find((c) => c.emUso), lista = (f, t) => cartoes.filter(f).map(t).join('; ');
+    const mal = lista((c) => c.cls === 's-mal' || c.cls === 's-at', (c) => c.nome + ', ' + c.situacao[0].toLowerCase() + c.situacao.slice(1));
+    const nd = lista((c) => c.cls === 's-nd', (c) => c.nome), sem = lista((c) => c.semSaldo, (c) => c.nome);
+    return [mal ? 'Atenção: ' + mal + '.' : nd ? '' : 'Tudo certo.', nd && 'Sem conferir: ' + nd + '.',
+      usada && (mac?.online ? 'O Alfred está usando ' : 'O Alfred está desligado. Quando ligado, usa ') + (usada.nome === 'Claude' ? 'o plano do Claude' : 'a API do Claude') + '.',
+      sem && 'Falta informar o saldo: ' + sem + '.'].filter(Boolean).join(' ');
+  }
+  function desenharIas(jaPedido = false) {
+    if (saldoDe && !jaPedido) return;   // campo de saldo aberto: não apaga o que ele digita
     const noPlano = ias?.em_uso === 'plano';
     const chave = JSON.stringify([ias, creditos, erroCreditos, mac?.online, Math.floor(Date.now() / 60000)]);
-    if (chave === iasDesenho) return;   // sem mudança: não mexe na tela a cada 1,5 s
+    if (chave === iasDesenho && !jaPedido) return;   // sem mudança: não mexe na tela a cada 1,5 s
     iasDesenho = chave;
     $('ias-sub').textContent = !ias ? '' : (mac?.online ? '' : 'Mac offline · ') + 'planos medidos ' + quandoFoi(ias.quando);
-    $('ias-grade').replaceChildren(
+    const foco = $('ias-grade').contains(document.activeElement) ? document.activeElement.id : '';
+    const cartoes = [
       cartaoPlano('Claude', ias?.claude, !ias ? 'plano ligado ao Mac' : noPlano ? 'o Alfred pensa por aqui' : 'o Alfred não está usando'),
       cartaoPlano('ChatGPT', ias?.chatgpt, 'ainda sem uso no Alfred'),
       cartaoApi('API do Claude', 'anthropic', (ias && !noPlano ? 'Alfred e assistente do Barão' : 'Assistente do Barão')),
-      cartaoApi('API da OpenAI', 'openai', 'Áudios do WhatsApp'));
+      cartaoApi('API da OpenAI', 'openai', 'Áudios do WhatsApp')];
+    $('ias-grade').replaceChildren(...cartoes.map((c) => c.c));
+    if (foco) $(foco)?.focus();
+    const resumo = resumoIas(cartoes); if ($('ias-resumo').textContent !== resumo) $('ias-resumo').textContent = resumo;
+  }
+  async function pedirCreditos(corpo) {
+    const r = await fetch(API.replace('alfred_painel.php', 'creditos_ia.php'), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
+      ...(corpo && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }) });
+    const j = await r.json();
+    if (!j.success) throw new Error(j.message);
+    return j.data;
   }
   async function carregarCreditos() {
     try {
-      const r = await fetch(API.replace('alfred_painel.php', 'creditos_ia.php'), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined });
-      const j = await r.json();
-      if (!j.success) throw new Error(j.message);
-      creditos = j.data; erroCreditos = '';
+      creditos = await pedirCreditos(); erroCreditos = '';
     } catch (e) { erroCreditos = /dono/.test(e?.message || '') ? e.message : 'Tente abrir de novo em instantes.'; }
     if (!$('ias').hidden) desenharIas();
   }
-  function abrirIas() { $('ias').hidden = false; iasDesenho = ''; desenharIas(); $('ias-fechar').focus(); carregarCreditos(); }
+  function abrirIas() { $('ias').hidden = false; iasDesenho = ''; saldoDe = null; desenharIas(); $('ias-fechar').focus(); carregarCreditos(); }
   function fecharIas() { $('ias').hidden = true; $('abre-ias').focus(); }
   $('abre-ias').onclick = abrirIas;
   $('ias-fechar').onclick = fecharIas;
