@@ -114,10 +114,20 @@ window.Abertura = (() => {
     });
   }
 
+  // Ao achar um campo de login, mesmo transparente, o navegador dá o foco e oferece a senha salva por cima da abertura.
+  // Desligados, os campos só entram nisso com a tela pronta.
+  const campos = [...document.querySelectorAll('.form-input')];
+  function libera() {
+    if (!campos[0].disabled) return;
+    campos.forEach((el) => { el.disabled = false; });
+    campos[0].focus({ preventScroll: true });
+  }
+
   function termina() {
     delete html.dataset.abertura;
     tracos.forEach((p) => { p.removeAttribute('pathLength'); p.removeAttribute('style'); });
     [logo, nome, ...partes].forEach((el) => el.removeAttribute('style'));
+    libera();
   }
 
   /* ── Relógio ── */
@@ -146,6 +156,8 @@ window.Abertura = (() => {
   const pula = () => { delete html.dataset.abertura; };
   if (abrindo) {
     medeMarca();
+    campos.forEach((el) => { el.disabled = true; });
+    setTimeout(termina, 4000); // se a animação parar no meio, o login aparece assim mesmo
     ['pointerdown', 'keydown', 'resize'].forEach((ev) => addEventListener(ev, pula, { once: true }));
   }
   ajustaTela();
