@@ -391,6 +391,10 @@ $ias = $s->tela(0)['ias'];
 ok($ias['claude'] === ['conectado' => true, 'plano' => 'pro', 'janelas' => [['nome' => '5h', 'pct' => 100, 'renova_em' => $t - 90000 + 60]]],
     'IAs: só campos conhecidos, dentro dos limites');
 ok($ias['em_uso'] === 'plano' && $ias['chatgpt'] === null && $ias['quando'] === $t - 90000, 'IAs: último valor fica com a hora da medição');
+$s->ias(['em_uso' => 'chatgpt']);
+ok($s->tela(0)['ias']['em_uso'] === 'chatgpt', 'IAs: ChatGPT na reserva');
+$s->ias(['em_uso' => ['x']]);
+ok($s->tela(0)['ias']['em_uso'] === 'api', 'IAs: em_uso desconhecido vira api');
 $t += 100;
 ok($s->telaAberta() === false, 'tela fechada sem consulta');
 $s->tela(0);

@@ -167,6 +167,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     /* área das IAs: planos e APIs */
     #ias:not([hidden]) { inset: 0; border: 0; clip-path: none; background: #000000cc; padding: 24px; align-items: center; justify-content: center; }
     #ias::after { display: none; }
+    #ias:focus { outline: 0; }   /* recebe o foco ao abrir, sem marcar o botão de fechar */
     .ias-caixa { width: min(920px, 100%); max-height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 20px 22px 22px;
                  border: 1px solid #ffffff; background: #0a0a0a; font-size: 15px; }
     .ias-caixa h2 { align-items: center; margin-bottom: 8px; font-size: 13px; }
@@ -477,7 +478,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
   </div>
 </section>
 
-<section class="p mapa" id="ias" role="dialog" aria-modal="true" aria-labelledby="h-ias" hidden>
+<section class="p mapa" id="ias" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="h-ias" hidden>
   <div class="ias-caixa">
     <h2 id="h-ias">IAS <small id="ias-sub"></small> <button type="button" class="fechar" id="ias-fechar" aria-label="Fechar área das IAs">×</button></h2>
     <p class="ias-resumo" id="ias-resumo" role="status"></p>
@@ -910,8 +911,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     return m < 60 ? m + ' min' : h < 24 ? dois(h + ' h', m % 60 && m % 60 + ' min') : dois(d + (d > 1 ? ' dias' : ' dia'), h % 24 && 'e ' + h % 24 + ' h');
   };
   const usd = (v) => 'US$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const QUEM_PENSA = { api: 'API do Claude', plano: 'Claude', chatgpt: 'ChatGPT' };
   function cartaoIa(nome, uso, [cls, situacao], linhas, nota, extra) {
-    const emUso = !!ias && nome === (ias.em_uso === 'plano' ? 'Claude' : 'API do Claude');
+    const emUso = !!ias && nome === (QUEM_PENSA[ias.em_uso] || QUEM_PENSA.api);
     const c = el('article', 'ia' + (emUso ? ' uso' : '')), topo = el('div', 'ia-topo'), dl = el('dl');
     const tit = el('h3', null, nome); if (emUso) tit.append(' ', el('span', 'ia-uso', 'em uso'));
     topo.append(tit, el('span', cls, '● ' + situacao));
@@ -924,7 +926,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     c.append(topo, el('p', null, uso), dl); if (nota) c.appendChild(el('div', 'ia-nota', nota)); if (extra) c.appendChild(extra);
     return { c, nome, cls, situacao, emUso, semSaldo: !!extra };
   }
-  function cartaoPlano(nome, p, uso) {
+  function cartaoPlano(nome, p, uso, nota) {
     if (!ias) return cartaoIa(nome, uso, ['s-nd', 'Sem medição'], [], 'O uso aparece quando o Alfred estiver ligado no Mac.');
     if (!p) return cartaoIa(nome, uso, ['s-nd', 'Não consegui conferir'], []);
     if (!p.conectado) return cartaoIa(nome, uso, ['s-mal', 'Sem login no Mac'], []);
@@ -936,7 +938,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     });
     const maior = Math.max(-1, ...linhas.map((l) => l.pct));
     return cartaoIa(nome, (p.plano ? 'Plano ' + p.plano[0].toUpperCase() + p.plano.slice(1) + ' · ' : '') + uso,
-      maior < 0 ? ['s-nd', 'Uso não informado'] : maior >= 100 ? ['s-mal', 'Limite atingido'] : maior >= 80 ? ['s-at', 'Perto do limite'] : ['s-ok', 'Disponível'], linhas);
+      maior < 0 ? ['s-nd', 'Uso não informado'] : maior >= 100 ? ['s-mal', 'Limite atingido'] : maior >= 80 ? ['s-at', 'Perto do limite'] : ['s-ok', 'Disponível'], linhas, nota);
   }
   function cartaoApi(nome, provedor, uso) {
     const c = creditos?.provedores?.find((x) => x.provedor === provedor);
@@ -965,7 +967,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       salvar.disabled = true;
       try {
         creditos = await pedirCreditos({ provedor, saldo: v.replace(',', '.') });
-        saldoDe = null; desenharIas(true); $('ias-fechar').focus(); toast('Saldo registrado.');
+        saldoDe = null; desenharIas(true); $('ias').focus(); toast('Saldo registrado.');
       } catch (erro) { salvar.disabled = false; toast(erro.message || 'Não consegui registrar o saldo.'); }
     };
     return f;
@@ -976,21 +978,23 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     const mal = lista((c) => c.cls === 's-mal' || c.cls === 's-at', (c) => c.nome + ', ' + c.situacao[0].toLowerCase() + c.situacao.slice(1));
     const nd = lista((c) => c.cls === 's-nd', (c) => c.nome), sem = lista((c) => c.semSaldo, (c) => c.nome);
     return [mal ? 'Atenção: ' + mal + '.' : nd ? '' : 'Tudo certo.', nd && 'Sem conferir: ' + nd + '.',
-      usada && (mac?.online ? 'O Alfred está usando ' : 'O Alfred está desligado. Quando ligado, usa ') + (usada.nome === 'Claude' ? 'o plano do Claude' : 'a API do Claude') + '.',
+      usada && (mac?.online ? 'O Alfred está usando ' : 'O Alfred está desligado. Quando ligado, usa ') + (usada.nome === 'API do Claude' ? 'a API do Claude' : 'o plano do ' + usada.nome) + '.',
       sem && 'Falta informar o saldo: ' + sem + '.'].filter(Boolean).join(' ');
   }
   function desenharIas(jaPedido = false) {
     if (saldoDe && !jaPedido) return;   // campo de saldo aberto: não apaga o que ele digita
-    const noPlano = ias?.em_uso === 'plano';
+    const usa = ias?.em_uso;
     const chave = JSON.stringify([ias, creditos, erroCreditos, mac?.online, Math.floor(Date.now() / 60000)]);
     if (chave === iasDesenho && !jaPedido) return;   // sem mudança: não mexe na tela a cada 1,5 s
     iasDesenho = chave;
     $('ias-sub').textContent = !ias ? '' : (mac?.online ? '' : 'Mac offline · ') + 'planos medidos ' + quandoFoi(ias.quando);
     const foco = $('ias-grade').contains(document.activeElement) ? document.activeElement.id : '';
     const cartoes = [
-      cartaoPlano('Claude', ias?.claude, !ias ? 'plano ligado ao Mac' : noPlano ? 'o Alfred pensa por aqui' : 'o Alfred não está usando'),
-      cartaoPlano('ChatGPT', ias?.chatgpt, 'ainda sem uso no Alfred'),
-      cartaoApi('API do Claude', 'anthropic', (ias && !noPlano ? 'Alfred e assistente do Barão' : 'Assistente do Barão')),
+      cartaoPlano('Claude', ias?.claude, !ias ? 'plano ligado ao Mac' : usa === 'plano' ? 'o Alfred pensa por aqui'
+        : usa === 'chatgpt' ? 'o Alfred volta quando o limite renovar' : 'o Alfred não está usando',
+        usa === 'api' ? 'Para o Alfred usar: no Mac, clique no ícone dele na barra de cima e marque “Usar meu plano do Claude (teste)”.' : ''),
+      cartaoPlano('ChatGPT', ias?.chatgpt, usa === 'chatgpt' ? 'o Alfred pensa por aqui' : 'reserva quando o limite do Claude acaba'),
+      cartaoApi('API do Claude', 'anthropic', (usa === 'api' ? 'Alfred e assistente do Barão' : 'Assistente do Barão')),
       cartaoApi('API da OpenAI', 'openai', 'Áudios do WhatsApp')];
     $('ias-grade').replaceChildren(...cartoes.map((c) => c.c));
     if (foco) $(foco)?.focus();
@@ -1009,7 +1013,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     } catch (e) { erroCreditos = /dono/.test(e?.message || '') ? e.message : 'Tente abrir de novo em instantes.'; }
     if (!$('ias').hidden) desenharIas();
   }
-  function abrirIas() { $('ias').hidden = false; iasDesenho = ''; saldoDe = null; desenharIas(); $('ias-fechar').focus(); carregarCreditos(); }
+  function abrirIas() { $('ias').hidden = false; iasDesenho = ''; saldoDe = null; desenharIas(); $('ias').focus(); carregarCreditos(); }
   function fecharIas() { $('ias').hidden = true; $('abre-ias').focus(); }
   $('abre-ias').onclick = abrirIas;
   $('ias-fechar').onclick = fecharIas;

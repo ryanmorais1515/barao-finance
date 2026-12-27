@@ -516,7 +516,7 @@ class AlfredService
             return ['conectado' => !empty($p['conectado']), 'plano' => self::limpar($p['plano'] ?? '', 20), 'janelas' => $janelas];
         };
         $this->estadoSalvar('ias', [
-            'em_uso'  => ($b['em_uso'] ?? '') === 'plano' ? 'plano' : 'api',
+            'em_uso'  => in_array($b['em_uso'] ?? '', ['plano', 'chatgpt'], true) ? $b['em_uso'] : 'api',   // plano = Claude; chatgpt = reserva
             'claude'  => $plano($b['claude'] ?? null),
             'chatgpt' => $plano($b['chatgpt'] ?? null),
         ]);
