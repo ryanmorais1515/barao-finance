@@ -164,6 +164,19 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
              color: #ffffff; padding: .6em 1em; max-width: 90vw; }
     .toast[hidden] { display: none; }
 
+    /* área das IAs: planos e APIs */
+    .ia-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; align-content: start; }
+    .ia { border: 1px solid #3d3d3d; background: #0d0d0d; padding: 1em; }
+    .ia-topo { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; flex-wrap: wrap; }
+    .ia h3 { margin: 0; font-size: 1.05em; font-weight: 600; color: #ffffff; }
+    .ia p { margin: .2em 0 1em; color: #a3a3a3; }
+    .ia dl { margin: 0; } .ia dl > div { margin-bottom: .8em; }
+    .ia dt, .ia dd { display: inline; margin: 0; } .ia dd { float: right; color: #ffffff; }
+    .ia-barra { height: 6px; background: #2b2b2b; margin: .4em 0; }
+    .ia-barra i { display: block; height: 100%; background: #ffffff; } .ia-barra.alto i { background: #ffd36b; } .ia-barra.cheio i { background: #ff6b7d; }
+    .ia small, .ia-nota { color: #a3a3a3; }
+    .s-ok { color: #6bffb8; } .s-at { color: #ffd36b; } .s-mal { color: #ff8a98; } .s-nd { color: #a3a3a3; }
+
     /* mapa do cérebro (gráfico do Obsidian) */
     .abre { position: absolute; top: .4em; right: .4em; z-index: 2; display: flex; gap: .9em; }
     .abre-mapa { background: none; border: 0; padding: 0; color: #d6d6d6; display: flex; flex-direction: column; align-items: center;
@@ -351,6 +364,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     <div class="abre">
       <button type="button" class="abre-mapa" id="abre-mapa" aria-haspopup="dialog" aria-controls="mapa"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg></span>MAPA</button>
       <button type="button" class="abre-mapa" id="abre-cerebro" aria-haspopup="dialog" aria-controls="cerebro"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0-1 5 3 3 0 0 0 2 5 3 3 0 0 0 4 2.5A3 3 0 0 0 12 19z"/><path d="M12 5a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 1 5 3 3 0 0 1-2 5 3 3 0 0 1-4 2.5A3 3 0 0 1 12 19z"/><path d="M12 5v14M8 9.5c1 0 2 .7 2 2M16 9.5c-1 0-2 .7-2 2M7.5 15c1.2 0 2 .6 2.5 1.5M16.5 15c-1.2 0-2 .6-2.5 1.5"/></svg></span>MEMÓRIA</button>
+      <button type="button" class="abre-mapa" id="abre-ias" aria-haspopup="dialog" aria-controls="ias"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18a8.5 8.5 0 1 1 16 0M12 15l4-5"/><circle cx="12" cy="15.5" r="1.2"/></svg></span>IAS</button>
     </div>
   </div>
 
@@ -445,6 +459,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       </div>
     </div>
   </div>
+</section>
+
+<section class="p mapa" id="ias" role="dialog" aria-modal="true" aria-labelledby="h-ias" hidden>
+  <h2 id="h-ias">IAS <small id="ias-sub"></small> <button type="button" class="fechar" id="ias-fechar" aria-label="Fechar área das IAs">×</button></h2>
+  <div class="rola" id="ias-corpo" tabindex="0" role="region" aria-labelledby="h-ias"><div class="ia-grade" id="ias-grade"></div></div>
 </section>
 
 <section class="p mapa cerebro" id="cerebro" role="dialog" aria-modal="true" aria-labelledby="h-cerebro" hidden>
@@ -846,9 +865,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
       return;
     }
-    // Tab também não sai da tela de memória
-    if (e.key === 'Tab' && !$('cerebro').hidden) {
-      const f = [...$('cerebro').querySelectorAll('button, textarea, select, input')].filter((x) => !x.disabled && x.offsetParent !== null);
+    // Tab também não sai da tela de memória nem da área das IAs
+    if (e.key === 'Tab' && (!$('cerebro').hidden || !$('ias').hidden)) {
+      const f = [...$($('ias').hidden ? 'cerebro' : 'ias').querySelectorAll('button, textarea, select, input, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
       if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); }
@@ -857,9 +876,76 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     }
     if (e.key !== 'Escape') return;
     if (!$('mapa').hidden) mapa.esc();
+    else if (!$('ias').hidden) fecharIas();
     else if (!$('cerebro').hidden) mente.esc();
     else if (!$('painel').hidden) fecharPainel(); else if (!$('aviso').hidden) fecharAviso();
   });
+
+  // ── Área das IAs: planos (medidos no Mac) e APIs (créditos conferidos pelo Barão) ──
+  let ias = null, creditos = null, erroCreditos = '', iasDesenho = '';
+  const quandoFoi = (q) => { const d = new Date(q * 1000), hoje = d.toDateString() === new Date().toDateString();
+    return (hoje ? 'hoje às ' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ') + hora(q); };
+  const usd = (v) => 'US$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function cartaoIa(nome, uso, [cls, situacao], linhas, nota) {
+    const c = el('article', 'ia'), topo = el('div', 'ia-topo'), dl = el('dl');
+    topo.append(el('h3', null, nome), el('span', cls, '● ' + situacao));
+    for (const l of linhas) {
+      const d = el('div'); d.append(el('dt', null, l.nome), el('dd', null, l.valor));
+      if (l.pct != null) { const b = el('div', 'ia-barra' + (l.pct >= 100 ? ' cheio' : l.pct >= 80 ? ' alto' : '')), i = el('i'); i.style.width = l.pct + '%'; b.setAttribute('aria-hidden', 'true'); b.appendChild(i); d.appendChild(b); }
+      if (l.nota) d.appendChild(el('small', null, l.nota));
+      dl.appendChild(d);
+    }
+    c.append(topo, el('p', null, uso), dl); if (nota) c.appendChild(el('div', 'ia-nota', nota));
+    return c;
+  }
+  function cartaoPlano(nome, p, uso) {
+    if (!ias) return cartaoIa(nome, uso, ['s-nd', 'Sem medição'], [], 'O uso aparece quando o Alfred estiver ligado no Mac.');
+    if (!p) return cartaoIa(nome, uso, ['s-nd', 'Não consegui conferir'], []);
+    if (!p.conectado) return cartaoIa(nome, uso, ['s-mal', 'Sem login no Mac'], []);
+    const agora = Date.now() / 1000;
+    const linhas = p.janelas.map((j) => {
+      const renovou = j.renova_em && j.renova_em <= agora;   // medição antiga: a janela já virou
+      return { nome: j.nome === '5h' ? 'Limite de 5 horas' : 'Limite da semana', valor: renovou ? 'renovado' : j.pct + '%', pct: renovou ? 0 : j.pct,
+               nota: j.renova_em ? (renovou ? 'Renovou ' : 'Renova ') + quandoFoi(j.renova_em) : '' };
+    });
+    const maior = Math.max(-1, ...linhas.map((l) => l.pct));
+    return cartaoIa(nome, (p.plano ? 'Plano ' + p.plano[0].toUpperCase() + p.plano.slice(1) + ' · ' : '') + uso,
+      maior < 0 ? ['s-nd', 'Uso não informado'] : maior >= 100 ? ['s-mal', 'Limite atingido'] : maior >= 80 ? ['s-at', 'Perto do limite'] : ['s-ok', 'Disponível'], linhas);
+  }
+  function cartaoApi(nome, provedor, uso) {
+    const c = creditos?.provedores?.find((x) => x.provedor === provedor);
+    if (!c) return cartaoIa(nome, uso, ['s-nd', erroCreditos ? 'Não consegui conferir' : 'Conferindo…'], [], erroCreditos);
+    const linhas = [{ nome: 'Resta cerca de', valor: c.restante != null ? usd(c.restante) : 'saldo não informado' }];
+    if (c.mede_gasto && c.recarga_em) linhas.push({ nome: 'Gasto desde a recarga', valor: usd(c.gasto) });
+    const baixo = c.restante != null && c.restante < creditos.alerta_usd;
+    return cartaoIa(nome, uso, c.esgotado ? ['s-mal', 'Sem crédito'] : baixo ? ['s-at', 'Saldo baixo'] : c.consultado_em ? ['s-ok', 'Ativa'] : ['s-nd', 'Ainda não conferida'],
+      linhas, c.erro ? 'Não consegui conferir o gasto agora.' : c.restante != null && !c.mede_gasto ? 'Saldo da última recarga: o gasto desta API não é medido.' : '');
+  }
+  function desenharIas() {
+    const noPlano = ias?.em_uso === 'plano';
+    const chave = JSON.stringify([ias, creditos, erroCreditos, mac?.online, Math.floor(Date.now() / 60000)]);
+    if (chave === iasDesenho) return;   // sem mudança: não mexe na tela a cada 1,5 s
+    iasDesenho = chave;
+    $('ias-sub').textContent = !ias ? '' : (mac?.online ? '' : 'Mac offline · ') + 'planos medidos ' + quandoFoi(ias.quando);
+    $('ias-grade').replaceChildren(
+      cartaoPlano('Claude', ias?.claude, !ias ? 'plano ligado ao Mac' : noPlano ? 'o Alfred pensa por aqui' : 'o Alfred não está usando'),
+      cartaoPlano('ChatGPT', ias?.chatgpt, 'ainda sem uso no Alfred'),
+      cartaoApi('API do Claude', 'anthropic', (ias && !noPlano ? 'Alfred e assistente do Barão' : 'Assistente do Barão')),
+      cartaoApi('API da OpenAI', 'openai', 'Áudios do WhatsApp'));
+  }
+  async function carregarCreditos() {
+    try {
+      const r = await fetch(API.replace('alfred_painel.php', 'creditos_ia.php'), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      creditos = j.data; erroCreditos = '';
+    } catch (e) { erroCreditos = /dono/.test(e?.message || '') ? e.message : 'Tente abrir de novo em instantes.'; }
+    if (!$('ias').hidden) desenharIas();
+  }
+  function abrirIas() { $('ias').hidden = false; iasDesenho = ''; desenharIas(); $('ias-fechar').focus(); carregarCreditos(); }
+  function fecharIas() { $('ias').hidden = true; $('abre-ias').focus(); }
+  $('abre-ias').onclick = abrirIas;
+  $('ias-fechar').onclick = fecharIas;
 
   // ── Memória ──
   let versoesMem = null, docsMem = null, memVistos = null;
@@ -937,7 +1023,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
     let espera = document.visibilityState === 'visible' ? 1500 : 5000;
     try {
       const d = await api('tela', null, '&desde=' + ultimoEvento);
-      mac = d.mac; estadoVoz = d.estado;
+      mac = d.mac; estadoVoz = d.estado; ias = d.ias || null;
       const novos = d.eventos || [];
       if (novos.length) { ultimoEvento = novos.at(-1).id; eventos.push(...novos); eventos.splice(0, Math.max(0, eventos.length - 300)); }
       pedidos = d.pedidos || [];
@@ -955,6 +1041,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
       const t = trabalhoAtual();
       desenharNucleo(t); desenharMac(); desenharVivo(novos); mente.eventos(novos); desenharTrabalho(t); desenharHistorico(); desenharMensagens();
       lerRespostas();
+      if (!$('ias').hidden) desenharIas();
       primeira = false; semRede = false; ultimoOk = Date.now();
     } catch (e) {
       if (e.message === 'sem acesso') return;

@@ -502,6 +502,26 @@ class AlfredService
         ]);
     }
 
+    /** Uso dos planos de IA medido no Mac. Fica guardado: com o Mac desligado, a tela mostra o último valor e a hora. */
+    public function ias(array $b): void
+    {
+        $plano = static function ($p): ?array {
+            if (!is_array($p)) return null;   // o Mac não conseguiu conferir
+            $janelas = [];
+            foreach (array_slice((array)($p['janelas'] ?? []), 0, 4) as $j) {
+                if (!is_array($j) || !in_array($j['nome'] ?? '', ['5h', 'semana'], true) || !is_numeric($j['pct'] ?? null)) continue;
+                $janelas[] = ['nome' => $j['nome'], 'pct' => (int)max(0, min(100, $j['pct'])),
+                              'renova_em' => is_numeric($j['renova_em'] ?? null) ? (int)$j['renova_em'] : null];
+            }
+            return ['conectado' => !empty($p['conectado']), 'plano' => self::limpar($p['plano'] ?? '', 20), 'janelas' => $janelas];
+        };
+        $this->estadoSalvar('ias', [
+            'em_uso'  => ($b['em_uso'] ?? '') === 'plano' ? 'plano' : 'api',
+            'claude'  => $plano($b['claude'] ?? null),
+            'chatgpt' => $plano($b['chatgpt'] ?? null),
+        ]);
+    }
+
     public function telaAberta(): bool
     {
         $q = $this->estadoLer('tela')['quando'] ?? null;
@@ -534,6 +554,7 @@ class AlfredService
         foreach ($this->pdo->query('SELECT chave, versao FROM alfred_documentos') as $r)
             if (isset($versoes[$r['chave']])) $versoes[$r['chave']] = (int)$r['versao'];
         $vivo = $this->aoVivo($desde);
+        $ias = $this->estadoLer('ias');
         return [
             'agora'          => $this->agora(),
             'mac'            => $this->saude() + ['telemetria' => $telemetria],
@@ -542,6 +563,7 @@ class AlfredService
             'pedidos'        => $this->conversa(),
             'mensagens'      => $msgs,
             'memoria_versao' => $versoes,
+            'ias'            => $ias ? $ias['valor'] + ['quando' => $ias['quando']] : null,
         ];
     }
 

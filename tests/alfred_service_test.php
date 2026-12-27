@@ -383,6 +383,14 @@ $s->telemetria(['cpu' => 22.5, 'ram' => 61, 'bateria' => 84, 'na_tomada' => fals
 ok(($s->tela(0)['mac']['telemetria']['cpu'] ?? null) === 22.5, 'telemetria aparece na tela');
 $t += 31;
 ok($s->tela(0)['mac']['telemetria'] === null, 'telemetria velha some');
+ok($s->tela(0)['ias'] === null, 'IAs: nada medido ainda');
+$s->ias(['em_uso' => 'plano', 'chatgpt' => null, 'claude' => ['conectado' => true, 'plano' => 'pro', 'email' => 'a@b.c', 'janelas' => [
+    ['nome' => '5h', 'pct' => 142, 'renova_em' => $t + 60], ['nome' => '<b>', 'pct' => 1], ['nome' => 'semana', 'pct' => 'x'], 'lixo']]]);
+$t += 90000;
+$ias = $s->tela(0)['ias'];
+ok($ias['claude'] === ['conectado' => true, 'plano' => 'pro', 'janelas' => [['nome' => '5h', 'pct' => 100, 'renova_em' => $t - 90000 + 60]]],
+    'IAs: só campos conhecidos, dentro dos limites');
+ok($ias['em_uso'] === 'plano' && $ias['chatgpt'] === null && $ias['quando'] === $t - 90000, 'IAs: último valor fica com a hora da medição');
 $t += 100;
 ok($s->telaAberta() === false, 'tela fechada sem consulta');
 $s->tela(0);
