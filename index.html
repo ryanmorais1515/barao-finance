@@ -10,12 +10,21 @@
       try { t = localStorage.getItem('bf_tema'); } catch (_) {}
       if (t !== 'claro' && t !== 'escuro') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
       document.documentElement.setAttribute('data-tema', t);
+      // Abertura animada (js/abertura.js): uma vez por abertura do app. Aos 4 s o login aparece de qualquer jeito.
+      try {
+        if (!sessionStorage.getItem('bf_abertura') && !sessionStorage.getItem('baraofinance_session')
+          && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          sessionStorage.setItem('bf_abertura', '1');
+          document.documentElement.dataset.abertura = '';
+          setTimeout(function () { delete document.documentElement.dataset.abertura; }, 4000);
+        }
+      } catch (_) {}
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg?v=5" />
   <link rel="apple-touch-icon" href="assets/icons/icon-180.svg?v=5" />
-  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="theme-color" content="#1F3A68" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -115,13 +124,6 @@
 
     </form>
 
-    <div class="auth-divider">ou</div>
-
-    <p class="auth-redirect">
-      Não tem uma conta?
-      <a href="views/register.html">Criar conta</a>
-    </p>
-
     <footer class="auth-footer">
       &copy; 2026 Barão Finance. Todos os direitos reservados.
     </footer>
@@ -129,6 +131,7 @@
   </div>
 </div>
 
+<script src="js/abertura.js"></script>
 <script src="js/pwa.js"></script>
 <script src="js/models/User.js"></script>
 <script src="js/controllers/AuthController.js"></script>

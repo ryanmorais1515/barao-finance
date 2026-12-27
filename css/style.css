@@ -94,12 +94,15 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
+  position: relative;
+  overflow: hidden;
   background-image:
     radial-gradient(900px 480px at 15% -10%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%),
     radial-gradient(700px 420px at 100% 110%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 60%);
 }
 
 .auth-card {
+  position: relative;
   width: 100%;
   max-width: 440px;
   background: var(--bg-card);
@@ -450,3 +453,50 @@ html, body {
 .auth-esqueci { display: inline-block; margin-top: .5rem; padding: .35rem 0; font-size: .85rem; font-weight: 600; color: var(--primary, #1F3A68); text-decoration: none; }
 .auth-esqueci:hover { text-decoration: underline; }
 .form-input.sem-icone { padding-left: 1rem; }
+
+/* ══════════════════════════════════════════
+   Ondas do topo e abertura (js/abertura.js)
+══════════════════════════════════════════ */
+
+/* --topo: altura da área azul. No desenho, a folha dos campos começa a 42% da altura (por isso o 100 / 42). */
+.auth-wrapper { --topo: max(42vh, 200px); --topo: max(42svh, 200px); --folha: var(--bg-page); }
+.auth-ondas { position: absolute; top: 0; left: 0; width: 100%; height: calc(var(--topo) * 100 / 42); background: var(--folha); transition: background .4s; }
+
+/* Celular: marca e título sobre as ondas, campos logo abaixo, sem cartão. */
+@media (max-width: 760px) {
+  .auth-wrapper {
+    --folha: var(--bg-card);
+    align-items: flex-start;
+    padding: 0;
+    background: linear-gradient(#1F3A68, #0E1D3A) 0 0 / 100% var(--topo) no-repeat var(--bg-card);
+  }
+  .auth-wrapper.auth-curta { --topo: max(25svh, 190px); }
+  .auth-card { max-width: none; padding: calc(var(--topo) + 18px) 24px calc(18px + env(safe-area-inset-bottom)); background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .auth-logo { position: absolute; left: 20px; top: max(calc(var(--topo) * .1), calc(env(safe-area-inset-top) + 12px)); margin: 0; gap: 6px; }
+  .auth-logo svg { width: 48px; height: 48px; }
+  .auth-logo rect { display: none; }
+  .auth-logo-name, .auth-logo-name span { color: #fff; }
+  .auth-form-header { position: absolute; top: 0; left: 24px; right: 24px; height: calc(var(--topo) * .88); margin: 0; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; }
+  .auth-form-header h1 { color: #fff; margin-bottom: .15rem; }
+  .auth-form-header p { color: #DCE6F5; }
+  /* Área de toque de 44 px, sem mudar o tamanho visível */
+  .btn-toggle-password { right: 0; width: 44px; height: 44px; justify-content: center; }
+  .auth-esqueci { margin: 0; padding: 12px 0; line-height: 20px; }
+  .auth-redirect a { display: inline-block; padding: 12px 0; line-height: 20px; }
+  .btn-primary { margin-top: 0; }
+  .auth-divider { margin: .7rem 0 0; }
+  .auth-footer { margin-top: 1.4rem; padding-top: .9rem; }
+}
+
+/* Antes e durante a abertura: só o azul e a marca. */
+html[data-abertura] { background: #1F3A68; }
+html[data-abertura] :is(.auth-logo, .auth-form-header, .form-group, .btn-primary, .auth-divider, .auth-redirect, .auth-footer) { opacity: 0; }
+html[data-abertura] .auth-logo { transform-origin: 0 0; white-space: nowrap; }
+.auth-card { transition: background .45s, border-color .45s, box-shadow .45s; }
+.auth-logo-name, .auth-logo-name span { transition: color .35s; }
+html[data-abertura=""] .auth-card { background: none; border-color: transparent; box-shadow: none; }
+html[data-abertura=""] :is(.auth-logo-name, .auth-logo-name span) { color: #fff; }
+
+/* Login aceito: a onda sobe e cobre a tela. */
+html[data-saindo] .auth-ondas { background: var(--bg-page); }
+html[data-saindo] .auth-card { opacity: 0; transition: opacity .2s; }

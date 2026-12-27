@@ -13,12 +13,29 @@
       document.documentElement.setAttribute('data-tema', t);
     })();
   </script>
+  <meta name="theme-color" content="#1F3A68" />
   <link rel="icon" type="image/svg+xml" href="../assets/icons/icon.svg?v=5" />
   <link rel="stylesheet" href="../css/style.css" />
 </head>
 <body>
-<div class="auth-wrapper">
+<div class="auth-wrapper auth-curta">
   <div class="auth-card">
+
+    <!-- Logo -->
+    <div class="auth-logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="150 160 940 940" aria-hidden="true">
+        <rect x="150" y="160" width="940" height="940" rx="220" fill="#1F3A68"/>
+        <g fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M713 352 C726 420 724 490 690 528 C660 560 600 562 562 538 C520 510 520 455 548 410 C575 365 610 315 645 288 C690 258 760 262 810 285 C845 302 860 330 885 345 C905 357 930 352 950 355 C978 360 980 400 968 435 C955 470 920 488 870 492 C815 497 785 525 778 565 C772 605 800 625 808 670 C818 735 785 800 782 860 C780 900 795 908 830 922 C862 935 868 975 830 982 L470 982 C390 975 320 940 295 860 C270 780 330 700 420 658"/>
+          <path d="M660 568 C620 630 520 660 455 720 C395 775 375 860 405 930 C420 962 440 975 470 980"/>
+          <path d="M524 785 C590 762 655 768 677 820 C697 868 665 905 612 938"/>
+          <path d="M680 910 C712 918 732 942 725 968"/>
+          <path d="M776 404 C790 380 822 378 838 398"/>
+        </g>
+      </svg>
+      <span class="auth-logo-name">Barão <span>Finance</span></span>
+    </div>
+
     <div class="auth-form-header">
       <h1 id="titulo">Esqueci a senha</h1>
       <p id="subtitulo">Informe o e-mail da conta e enviaremos um link para criar uma nova senha.</p>
@@ -51,6 +68,7 @@
     <p class="auth-redirect" style="margin-top:1.25rem"><a href="../index.html">Voltar para o login</a></p>
   </div>
 </div>
+<script src="../js/abertura.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const token = new URLSearchParams(location.search).get('t') || '';

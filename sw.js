@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bf-pwa-v11';
+const CACHE_VERSION = 'bf-pwa-v12';
 const CORE_CACHE = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const CORE_CACHE = [
   './css/style.css',
   './css/app.css',
   './js/pwa.js',
+  './js/abertura.js',
   './js/models/User.js',
   './js/controllers/AuthController.js',
   './manifest.webmanifest',

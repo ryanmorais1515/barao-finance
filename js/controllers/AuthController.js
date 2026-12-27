@@ -107,14 +107,14 @@ const AuthController = (() => {
 
       const result = await UserModel.login(data);
 
-      _setButtonLoading(submitBtn, false);
-
       if (!result.success) {
+        _setButtonLoading(submitBtn, false);
         _showAlert(alertEl, result.errors.general || 'Erro ao fazer login.');
         return;
       }
 
-      // Login bem-sucedido → redireciona para home
+      // Login bem-sucedido → a onda cobre a tela e segue para a home
+      if (window.Abertura) await window.Abertura.sair();
       window.location.href = 'views/home.php';
     });
   }
