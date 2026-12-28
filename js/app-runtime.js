@@ -14,6 +14,8 @@
   window.addEventListener('storage', function (e) {
     if (e.key === 'bf_tema') raiz.setAttribute('data-tema', preferido());
   });
+  // Voltar no navegador pode trazer a tela guardada, que não recebeu o "storage".
+  window.addEventListener('pageshow', function (e) { if (e.persisted) raiz.setAttribute('data-tema', preferido()); });
   window.BFTema = {
     atual: function () { return raiz.getAttribute('data-tema'); },
     definir: function (t) {
